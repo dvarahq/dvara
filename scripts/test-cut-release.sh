@@ -187,6 +187,8 @@ check "--execute refuses" '[ "$rc" != 0 ] && grep -q "refused: this month alread
 check "nothing reached origin" '[ "$(refs "$d")" = "$before" ]'
 CENTRAL_RELEASES_THIS_MONTH=4 cut "$d" "$X" --rc 1; rc=$?
 check "a candidate is not counted: it is not published to Central" '[ "$rc" = 0 ] && grep -q "not published to Maven Central" "$d/out.log" && ! grep -q "WOULD REFUSE: this month" "$d/out.log"'
+CENTRAL_RELEASES_THIS_MONTH=4 CENTRAL_BUDGET_OVERRIDE="a fix that cannot wait" cut "$d" "$X"; rc=$?
+check "the override passes the budget check, as release.yml's does" '[ "$rc" = 0 ] && grep -q "over the budget: CENTRAL_BUDGET_OVERRIDE is set (a fix that cannot wait)" "$d/out.log" && ! grep -q "WOULD REFUSE: this month" "$d/out.log"'
 
 echo "case: the script never pushes to main"
 check "no push to main was attempted in any case" '! grep -rq "push declined" "$WORK"/*/out.log'

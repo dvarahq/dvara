@@ -239,7 +239,12 @@ else
   if USED="$(python3 -B scripts/central-budget.py releases-this-month 2>/dev/null)"; then
     echo "   Maven Central releases this month: $USED of a budget of $MAX_RELEASES"
     if [ "$USED" -ge "$MAX_RELEASES" ]; then
-      guard "this month already has $USED releases on Maven Central (budget $MAX_RELEASES); release.yml would refuse the upload. Wait for next month, or set the repository variable CENTRAL_BUDGET_OVERRIDE to the reason"
+      if [ -n "${CENTRAL_BUDGET_OVERRIDE:-}" ]; then
+        # release.yml lets the upload through with the same variable, so this check does too.
+        echo "   over the budget: CENTRAL_BUDGET_OVERRIDE is set ($CENTRAL_BUDGET_OVERRIDE)"
+      else
+        guard "this month already has $USED releases on Maven Central (budget $MAX_RELEASES); release.yml would refuse the upload. Wait for next month, or set the repository variable CENTRAL_BUDGET_OVERRIDE to the reason"
+      fi
     fi
   else
     echo "   NOTE: could not read this month's Maven Central releases; release.yml checks again before uploading"
