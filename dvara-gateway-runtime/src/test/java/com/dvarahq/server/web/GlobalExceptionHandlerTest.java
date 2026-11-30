@@ -222,6 +222,25 @@ class GlobalExceptionHandlerTest {
     }
 
     // -------------------------------------------------------------------------
+    // handleGatewayException — a held request waiting for a person's decision
+    // -------------------------------------------------------------------------
+
+    @Test
+    void handleGatewayException_approvalParked_is409WithTheApprovalId() {
+        // Nothing changes until a person decides, so not a 5xx a client would retry at once.
+        HttpServletResponse response = mockResponse("trace-parked");
+        GatewayException ex = new GatewayException("POLICY_APPROVAL_PARKED",
+                "Not run: it waits for a person's approval.", java.util.Map.of("approval_id", "ap-1"));
+
+        ResponseEntity<ErrorResponse> result = handler.handleGatewayException(ex, mockRequest(), response);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(result.getBody().getError().getType()).isEqualTo("policy_approval_parked");
+        assertThat(result.getBody().getError().getCode()).isEqualTo("policy_approval_parked");
+        assertThat(result.getBody().getError().getDetails()).containsEntry("approval_id", "ap-1");
+    }
+
+    // -------------------------------------------------------------------------
     // handleGatewayException — unknown codes default to 502
     // -------------------------------------------------------------------------
 
@@ -360,7 +379,7 @@ class GlobalExceptionHandlerTest {
         assertThat(result.getBody().getError().getCode()).isEqualTo("provider_rate_limited");
     }
 
-    /** #53: a request the provider rejected is the caller's to fix: a 400, not a bad gateway. */
+    /** A request the provider rejected is the caller's to fix: a 400, not a bad gateway. */
     @Test
     void anUpstreamRejectionOfTheRequestIsReportedAsABadRequest() {
         for (int upstream : new int[] {400, 404, 413, 422}) {
@@ -373,7 +392,7 @@ class GlobalExceptionHandlerTest {
         }
     }
 
-    /** #53: a refused gateway credential or an upstream 5xx is not the caller's fault: still a 502. */
+    /** A refused gateway credential or an upstream 5xx is not the caller's fault: still a 502. */
     @Test
     void anUpstreamCredentialRefusalOrServerErrorIsStillABadGateway() {
         for (int upstream : new int[] {401, 403, 500, 503}) {

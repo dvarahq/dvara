@@ -118,6 +118,7 @@ public class PolicyEnforcementFilter implements ChatFilter {
                         + "), and this gateway has no approval gate, so it is refused.");
             }
             ChatRequest approved = approvalGate.get().hold(request, ctx, decision);
+            rememberApproval(decision);
             // Held, then approved: it runs, and what is recorded says it was allowed after a hold.
             ctx.setPolicyDecision(new PolicyDecision(true, decision.reason(), decision.policyId(), decision.ruleId(),
                     decision.warnings(), true));
@@ -132,11 +133,14 @@ public class PolicyEnforcementFilter implements ChatFilter {
         return request;
     }
 
-    /** Request attribute holding the context this request's policy was evaluated in (#7). */
+    /** Request attribute holding the context this request's policy was evaluated in. */
     public static final String POLICY_CONTEXT_ATTRIBUTE = "dvara.policy.context";
 
     /** Request attribute holding the model this request's policy was evaluated for. */
     static final String POLICY_MODEL_ATTRIBUTE = "dvara.policy.model";
+
+    /** Request attribute holding the hold a person approved for this request, if one did. */
+    static final String APPROVED_HOLD_ATTRIBUTE = "dvara.policy.approved-hold";
 
     /**
      * Keeps the context and the model on the request, so the model the dispatcher actually sends, and a route
@@ -151,10 +155,41 @@ public class PolicyEnforcementFilter implements ChatFilter {
                 if (model != null) {
                     attrs.setAttribute(POLICY_MODEL_ATTRIBUTE, model, RequestAttributes.SCOPE_REQUEST);
                 }
+                // An approval covers the evaluation it was given for, not a later one in the same request.
+                attrs.removeAttribute(APPROVED_HOLD_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
             } catch (IllegalStateException requestIsGone) {
                 // nothing to keep it on
             }
         }
+    }
+
+    private static void rememberApproval(PolicyDecision hold) {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs != null) {
+            try {
+                attrs.setAttribute(APPROVED_HOLD_ATTRIBUTE, hold, RequestAttributes.SCOPE_REQUEST);
+            } catch (IllegalStateException requestIsGone) {
+                // nothing to keep it on
+            }
+        }
+    }
+
+    /**
+     * Whether the policy's decision for the model a route actually sends, or a fallback, lets this request through.
+     * A person approved the rule that held this request, so the same rule holding the routed model asks a question
+     * already answered. A denial still refuses, and so does a hold by another rule, which nobody was asked about.
+     */
+    static boolean permits(PolicyDecision decision) {
+        if (decision.allowed()) {
+            return true;
+        }
+        if (!decision.approvalRequired() || decision.ruleId() == null) {
+            return false;
+        }
+        PolicyDecision approved = (PolicyDecision) remembered(APPROVED_HOLD_ATTRIBUTE);
+        return approved != null
+                && Objects.equals(approved.policyId(), decision.policyId())
+                && Objects.equals(approved.ruleId(), decision.ruleId());
     }
 
     /** The context this request's policy was evaluated in, or null when no policy was evaluated for it. */
@@ -199,7 +234,7 @@ public class PolicyEnforcementFilter implements ChatFilter {
     }
 
     /**
-     * The denial says what was refused as well as why (#29): the model as the client asked for it, and
+     * The denial says what was refused as well as why: the model as the client asked for it, and
      * the status the client gets. They were only on the request's GATEWAY_RESPONSE row, so an audit
      * view, report or SIEM subscriber reading denials on their own saw a denial with no subject.
      */
