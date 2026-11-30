@@ -168,6 +168,12 @@ public class GlobalExceptionHandler {
         } else if ("POLICY_DENIED".equals(code) || "POLICY_APPROVAL_UNAVAILABLE".equals(code)) {
             status = HttpStatus.FORBIDDEN;
             type = "policy_violation";
+        } else if ("POLICY_APPROVAL_PARKED".equals(code)) {
+            // An approval gate's answer when a held request was not decided in time and waits for a person.
+            // Retrying at once changes nothing until someone decides, so not a retryable 5xx. The gate puts
+            // the approval's id on the exception's details.
+            status = HttpStatus.CONFLICT;
+            type = "policy_approval_parked";
         } else if ("DATA_RESIDENCY_VIOLATION".equals(code)) {
             status = HttpStatus.FORBIDDEN;
             type = "data_residency_error";
@@ -283,7 +289,7 @@ public class GlobalExceptionHandler {
             status = HttpStatus.TOO_MANY_REQUESTS;
             type = "priority_throttle_error";
         } else if ("PROVIDER_REJECTED_REQUEST".equals(code)) {
-            // The provider rejected the request itself (#53): a 400 the caller can fix, not a 502 it
+            // The provider rejected the request itself: a 400 the caller can fix, not a 502 it
             // should retry. The message is the gateway's own, followed by the provider's own reason.
             status = HttpStatus.BAD_REQUEST;
             type = "invalid_request_error";

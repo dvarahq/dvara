@@ -24,6 +24,7 @@ import com.dvarahq.core.filter.FilterContext;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.MultimodalMessage;
+import com.dvarahq.core.policy.PolicyApprovalGate;
 import com.dvarahq.core.policy.PolicyDecision;
 import com.dvarahq.core.policy.PolicyEngine;
 import com.dvarahq.core.provider.LlmProvider;
@@ -60,6 +61,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -276,5 +278,143 @@ class PolicyPrimaryTargetGuardTest {
 
         verify(openai).chat(any());
         assertThat(audited).isEmpty();
+    }
+
+    // -------------------------------------------------------------------------
+    // A request a person approved after a policy rule held it
+    // -------------------------------------------------------------------------
+
+    /** The gate as a person who approves every held request. */
+    private static final PolicyApprovalGate APPROVES = (request, ctx, decision) -> request;
+
+    /** A policy that decides by the model alone. */
+    private static PolicyEngine byModel(Function<String, PolicyDecision> decide) {
+        return (ctx, request) -> decide.apply(request.getModel());
+    }
+
+    /** A hold by {@code rule} of the policy {@code holds}. */
+    private static PolicyDecision hold(String rule) {
+        return PolicyDecision.approvalRequired("held by " + rule, "holds", rule, List.of());
+    }
+
+    /** Runs the policy filter with a gate, so a held request is approved and goes on. */
+    private ChatRequest passPolicyFilterApproved(PolicyEngine policy, ChatRequest request) {
+        SecurityContext security = mock(SecurityContext.class);
+        when(security.currentUserId()).thenReturn(Optional.empty());
+        return new PolicyEnforcementFilter(policy, auditWriter, security, REGION, Optional.empty(), Optional.of(APPROVES))
+                .preDispatch(request, FilterContext.builder().workspaceId("ws-1").apiKey("key-1").build());
+    }
+
+    /** A route that sends the caller's model as named, with this fallback chain. */
+    private static RoutingEngine plainRoute(RouteConfig.FallbackTarget... chain) {
+        RouteConfig route = RouteConfig.builder().id("plain").modelPattern("gpt-4o")
+                .strategy(RouteConfig.Strategy.MODEL_PREFIX).providers(List.of())
+                .fallbacks(List.of(chain)).build();
+        return new RoutingEngine(new ModelPrefixRoutingStrategy(),
+                List.of(new RoutingEngine.ResolvedRoute(route, new ModelPrefixRoutingStrategy())));
+    }
+
+    @Test
+    void anApprovedHold_isSentOnThePinnedVersion_whenTheSameRuleHoldsIt() {
+        PolicyEngine policy = byModel(model -> hold("review"));
+        LlmProvider openai = provider("openai", "gpt");
+        when(openai.chat(any())).thenReturn(response(PINNED));
+        ProviderDispatcher d = dispatcher(policy, List.of(openai), pinningRoute());
+
+        d.chat(passPolicyFilterApproved(policy, request("gpt-4o")));
+
+        ArgumentCaptor<ChatRequest> sent = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(openai).chat(sent.capture());
+        assertThat(sent.getValue().getModel()).isEqualTo(PINNED);
+        assertThat(audited).isEmpty();
+    }
+
+    @Test
+    void anApprovedHold_fallsBackToAModelTheSameRuleHolds() {
+        PolicyEngine policy = byModel(model -> hold("review"));
+        LlmProvider openai = provider("openai", "gpt");
+        LlmProvider anthropic = provider("anthropic", "claude");
+        when(openai.chat(any())).thenThrow(new GatewayException("PROVIDER_ERROR", "openai is down"));
+        when(anthropic.chat(any())).thenReturn(response("claude-approved"));
+        ProviderDispatcher d = dispatcher(policy, List.of(openai, anthropic),
+                plainRoute(new RouteConfig.FallbackTarget("anthropic", "claude-approved")));
+
+        ChatResponse served = d.chat(passPolicyFilterApproved(policy, request("gpt-4o")));
+
+        assertThat(served.getModel()).isEqualTo("claude-approved");
+        assertThat(audited).isEmpty();
+    }
+
+    @Test
+    void anApprovedHold_isStillRefused_whenThePolicyDeniesThePinnedVersion() {
+        PolicyEngine policy = byModel(model -> PINNED.equals(model)
+                ? PolicyDecision.deny("model " + model + " is not approved", "models", "allowlist")
+                : hold("review"));
+        LlmProvider openai = provider("openai", "gpt");
+        ProviderDispatcher d = dispatcher(policy, List.of(openai), pinningRoute());
+
+        ChatRequest req = passPolicyFilterApproved(policy, request("gpt-4o"));
+
+        assertThatThrownBy(() -> d.chat(req))
+                .isInstanceOf(GatewayException.class)
+                .hasMessage("model " + PINNED + " is not approved")
+                .extracting(e -> ((GatewayException) e).getCode()).isEqualTo("POLICY_DENIED");
+        verify(openai, never()).chat(any());
+        assertOneDenialFor(PINNED);
+    }
+
+    @Test
+    void anApprovedHold_isRefused_whenAnotherRuleHoldsThePinnedVersion() {
+        PolicyEngine policy = byModel(model -> PINNED.equals(model) ? hold("review-pinned") : hold("review"));
+        LlmProvider openai = provider("openai", "gpt");
+        ProviderDispatcher d = dispatcher(policy, List.of(openai), pinningRoute());
+
+        ChatRequest req = passPolicyFilterApproved(policy, request("gpt-4o"));
+
+        assertThatThrownBy(() -> d.chat(req))
+                .isInstanceOf(GatewayException.class)
+                .hasMessage("held by review-pinned")
+                .extracting(e -> ((GatewayException) e).getCode()).isEqualTo("POLICY_DENIED");
+        verify(openai, never()).chat(any());
+    }
+
+    @Test
+    void anApprovedHold_doesNotFallBack_toAModelThePolicyDeniesOrAnotherRuleHolds() {
+        PolicyEngine policy = byModel(model -> switch (model) {
+            case "claude-denied" -> PolicyDecision.deny("model claude-denied is not approved", "models", "allowlist");
+            case "claude-held" -> hold("review-claude");
+            default -> hold("review");
+        });
+        LlmProvider openai = provider("openai", "gpt");
+        LlmProvider anthropic = provider("anthropic", "claude");
+        when(openai.chat(any())).thenThrow(new GatewayException("PROVIDER_ERROR", "openai is down"));
+        ProviderDispatcher d = dispatcher(policy, List.of(openai, anthropic), plainRoute(
+                new RouteConfig.FallbackTarget("anthropic", "claude-denied"),
+                new RouteConfig.FallbackTarget("anthropic", "claude-held")));
+
+        ChatRequest req = passPolicyFilterApproved(policy, request("gpt-4o"));
+
+        // Both targets skipped, so the caller gets the first provider's error.
+        assertThatThrownBy(() -> d.chat(req))
+                .isInstanceOf(GatewayException.class)
+                .hasMessage("openai is down");
+        verify(anthropic, never()).chat(any());
+    }
+
+    @Test
+    void anApprovalCoversOnlyTheRequestItWasGivenFor() {
+        // A second evaluation in the same request (an internal call, say) starts with nothing approved.
+        PolicyEngine holdsAll = byModel(model -> hold("review"));
+        passPolicyFilterApproved(holdsAll, request("gpt-4o"));
+        PolicyEngine holdsOnlyThePin = byModel(model -> PINNED.equals(model) ? hold("review") : PolicyDecision.ALLOW);
+        LlmProvider openai = provider("openai", "gpt");
+        ProviderDispatcher d = dispatcher(holdsOnlyThePin, List.of(openai), pinningRoute());
+
+        ChatRequest req = passPolicyFilterApproved(holdsOnlyThePin, request("gpt-4o"));
+
+        assertThatThrownBy(() -> d.chat(req))
+                .isInstanceOf(GatewayException.class)
+                .extracting(e -> ((GatewayException) e).getCode()).isEqualTo("POLICY_DENIED");
+        verify(openai, never()).chat(any());
     }
 }

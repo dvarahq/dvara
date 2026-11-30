@@ -38,6 +38,9 @@ import java.util.Objects;
  * request, nothing is recorded. When none does, {@link #refused} writes the one {@code POLICY_DENIED} event, as the
  * filter does. A model the filter already denied never reaches the dispatcher, so it is not recorded twice.
  *
+ * <p>A request a person approved after a rule held it is not held again by that rule for the model sent; a denial,
+ * or a hold by another rule, still refuses it.
+ *
  * <p>Asked in the order of the request filters: after a guard for a check that runs before the policy filter.
  */
 @Component
@@ -77,6 +80,6 @@ public class PolicyPrimaryTargetGuard implements PrimaryTargetGuard {
             return null;
         }
         PolicyDecision decision = policyEngine.evaluate(context, request);
-        return decision.allowed() ? null : decision;
+        return PolicyEnforcementFilter.permits(decision) ? null : decision;
     }
 }

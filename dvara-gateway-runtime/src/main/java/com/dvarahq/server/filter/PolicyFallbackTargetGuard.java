@@ -23,10 +23,11 @@ import com.dvarahq.core.resilience.FallbackTargetGuard;
 import org.springframework.stereotype.Component;
 
 /**
- * A route fallback to another model passes the same policy the request passed (#7 REQ-CPF-05, AC-CPF-05):
+ * A route fallback to another model passes the same policy the request passed:
  * a model allowlist that let {@code gpt-4o} through is asked again about {@code claude-…}. Evaluated in the
  * context the policy filter used for this request, and only evaluated: the denial is not audited again,
- * since nothing was denied to the caller; the target is just not used.
+ * since nothing was denied to the caller; the target is just not used. A request a person approved after a rule held
+ * it may fall back to a model the same rule holds; a denial, or a hold by another rule, still keeps it off.
  */
 @Component
 public class PolicyFallbackTargetGuard implements FallbackTargetGuard {
@@ -44,6 +45,6 @@ public class PolicyFallbackTargetGuard implements FallbackTargetGuard {
             return null;   // no policy was evaluated for this request, so none applies to its fallback
         }
         PolicyDecision decision = policyEngine.evaluate(context, request);
-        return decision.allowed() ? null : "policy: " + decision.reason();
+        return PolicyEnforcementFilter.permits(decision) ? null : "policy: " + decision.reason();
     }
 }
