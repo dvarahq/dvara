@@ -204,7 +204,7 @@ providers:
 </dependency>
 ```
 
-More in [Use it as a library](https://dvarahq.com/docs/open-source/library): the nine modules, and model calls your application
+More in [Use it as a library](https://dvarahq.com/docs/open-source/library): the twelve modules, and model calls your application
 makes for itself.
 
 ## Building
