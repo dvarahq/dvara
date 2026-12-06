@@ -84,11 +84,19 @@ reproduction steps matter more than usual. The same SLA and the same safe harbor
 
 ## Supported versions
 
-Security fixes land on the **latest released minor** and the **immediately previous minor**. Older
-versions are end-of-life; upgrade to a supported release rather than patching in place.
+Security and bug fixes land on the **latest release only**. Older releases get no fixes; upgrade to
+the latest release to take one. This holds for installs without internet access too.
 
 | Version | Supported |
 |---|---|
-| Latest minor (current release line) | ✅ security fixes |
-| Previous minor | ✅ security fixes |
+| Latest release | ✅ security and bug fixes |
 | Older | ❌ end-of-life |
+
+A feature or setting that is going away is announced in the release notes at least **4 weeks** before
+it is removed.
+
+## Advisories
+
+Fixed vulnerabilities are published as **GitHub Security Advisories** on this repository, with a CVE
+requested through GitHub. Dependabot alerts for vulnerable dependencies are checked every week;
+a fix ships in the next release.
