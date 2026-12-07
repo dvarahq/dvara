@@ -41,6 +41,20 @@ class PropertySecretProviderTest {
         assertThat(provider.getSecret("provider.openai.api-key")).hasValue("sk-openai-test");
     }
 
+    /** A named instance's key is read under its own name, and an unknown name has none. */
+    @Test
+    void getSecret_namedInstanceApiKey_isReadUnderItsName() {
+        GatewayProperties.InstanceConfig together = new GatewayProperties.InstanceConfig();
+        together.setApiKey("key-together");
+        properties.getProviders().getInstances().put("together", together);
+
+        PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
+
+        assertThat(provider.getSecret("provider.together.api-key")).hasValue("key-together");
+        assertThat(provider.getSecret("provider.fireworks.api-key")).isEmpty();
+        assertThat(provider.getSecret("provider.together.secret")).isEmpty();
+    }
+
     @Test
     void getSecret_anthropicApiKey_returnsPlainValue() {
         properties.getProviders().getAnthropic().setApiKey("sk-ant-test");

@@ -36,6 +36,7 @@ import com.dvarahq.providers.mock.MockProvider;
 import com.dvarahq.providers.mock.MockScenarioLoader;
 import com.dvarahq.providers.mock.MockScenarioWatcher;
 import com.dvarahq.providers.ollama.OllamaProvider;
+import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import org.slf4j.Logger;
@@ -272,6 +273,24 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
      * read on each call, never from this condition. A provider with neither gives the caller a clear 400
      * "no provider" error rather than a 502 from upstream. The same rule holds for every key-based provider below.
      */
+    /**
+     * The named instances of OpenAI-compatible hosts ({@code dvara.llm-gateway.providers.instances}), one provider bean
+     * each. Static, because it registers bean definitions before this configuration is created.
+     */
+    @Bean
+    static ProviderInstanceRegistrar providerInstanceRegistrar(Environment environment) {
+        return new ProviderInstanceRegistrar(environment);
+    }
+
+    /** One named instance, on the same client as every other provider. Called by {@link ProviderInstanceRegistrar}. */
+    OpenAiCompatibleInstanceProvider instanceProvider(String name, GatewayProperties.InstanceConfig config,
+                                                      SecretProvider secretProvider,
+                                                      RestClient.Builder restClientBuilder) {
+        RestClient.Builder builder = clientFor(name, restClientBuilder, secretProvider);
+        return new OpenAiCompatibleInstanceProvider(name, config.getModels(), secretProvider,
+                config.getBaseUrl().strip(), builder);
+    }
+
     @Bean
     @ConditionalOnMissingBean(OpenAiProvider.class)
     @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.openai.api-key:}') "

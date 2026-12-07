@@ -100,6 +100,9 @@ public final class GatewayYamlLoader {
                 String prefix = "providers[" + i + "]";
                 if (p.getType() == null || p.getType().isBlank()) {
                     errors.add(prefix + ".type: required field is missing");
+                } else if (YamlProviderInstances.isInstance(p)) {
+                    // A named instance is checked with the others below, since two must not share a name.
+                    continue;
                 } else {
                     YamlProviderType type = YamlProviderType.of(p.getType()).orElse(null);
                     if (type == null) {
@@ -112,6 +115,7 @@ public final class GatewayYamlLoader {
                     }
                 }
             }
+            errors.addAll(YamlProviderInstances.problems(config.getProviders()));
         }
 
         if (config.getRoutes() != null) {

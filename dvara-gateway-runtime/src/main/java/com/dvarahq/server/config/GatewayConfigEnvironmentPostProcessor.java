@@ -17,6 +17,7 @@ package com.dvarahq.server.config;
 
 import com.dvarahq.autoconfigure.config.yaml.GatewayYamlConfig;
 import com.dvarahq.autoconfigure.config.yaml.GatewayYamlLoader;
+import com.dvarahq.autoconfigure.config.yaml.YamlProviderInstances;
 import com.dvarahq.autoconfigure.config.yaml.YamlProviderType;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -167,6 +168,10 @@ public class GatewayConfigEnvironmentPostProcessor implements EnvironmentPostPro
 
     private void mapProviderToProperties(GatewayYamlConfig.ProviderEntry provider, Map<String, Object> props) {
         // Shares one table with the loader's validation, so a type the file accepts is a type this maps.
+        if (YamlProviderInstances.isInstance(provider)) {
+            YamlProviderInstances.mapTo(provider, props);
+            return;
+        }
         YamlProviderType.of(provider.getType()).ifPresent(type -> type.mapTo(provider, props));
     }
 

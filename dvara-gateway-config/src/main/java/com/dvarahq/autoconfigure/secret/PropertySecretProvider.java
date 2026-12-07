@@ -126,8 +126,18 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();
             case "provider.vertex-ai.credentials" -> properties.getProviders().getVertexAi().getCredentials();
-            default -> null;
+            default -> instanceKey(key);
         };
+    }
+
+    /** {@code provider.<name>.api-key} of a named instance, or null when no instance has that name. */
+    private String instanceKey(String key) {
+        if (!key.startsWith("provider.") || !key.endsWith(".api-key")) {
+            return null;
+        }
+        String name = key.substring("provider.".length(), key.length() - ".api-key".length());
+        GatewayProperties.InstanceConfig instance = properties.getProviders().getInstances().get(name);
+        return instance != null ? instance.getApiKey() : null;
     }
 
     private String decrypt(String ciphertext) {

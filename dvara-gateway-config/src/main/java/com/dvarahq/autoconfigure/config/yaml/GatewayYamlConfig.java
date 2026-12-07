@@ -95,6 +95,13 @@ public class GatewayYamlConfig {
 
         @JsonProperty("credentials_file")
         private String credentialsFile;
+
+        /**
+         * The models a named instance serves. An entry that lists models is a named instance: its {@code name} is the
+         * provider's name everywhere, and several instances of one type may stand side by side. An entry without
+         * models is the type's single provider, as before, and its {@code name} is not read.
+         */
+        private List<String> models;
     }
 
     @Data

@@ -60,6 +60,28 @@ public class GatewayProperties {
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
         private MockConfig     mock         = new MockConfig();
+        /**
+         * Named instances of an OpenAI-compatible provider, by instance name: several hosts of one type, each with its
+         * own base URL, key and models. The instance name is what routes, health, circuit breaking, rate limits and
+         * the usage record call the provider.
+         */
+        private java.util.Map<String, InstanceConfig> instances = new java.util.LinkedHashMap<>();
+    }
+
+    /** {@code dvara.llm-gateway.providers.instances.<name>}: one named instance of an OpenAI-compatible provider. */
+    @Data
+    public static class InstanceConfig {
+        /** The adapter the instance runs on. Only {@code openai-compatible} is accepted. */
+        private String type = "openai-compatible";
+        /** The host's API root, for example {@code https://api.together.xyz/v1}. Required. */
+        private String baseUrl;
+        /** The key sent as {@code Authorization: Bearer}. Read as the secret {@code provider.<name>.api-key}. */
+        private String apiKey;
+        /**
+         * The models this instance serves, as callers name them. A trailing {@code *} matches every model with that
+         * prefix. Required: an instance claims only the models listed here.
+         */
+        private java.util.List<String> models = new java.util.ArrayList<>();
     }
 
     /**
