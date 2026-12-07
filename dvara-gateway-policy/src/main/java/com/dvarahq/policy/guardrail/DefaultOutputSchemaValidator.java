@@ -67,7 +67,7 @@ public class DefaultOutputSchemaValidator implements OutputSchemaValidator {
     public OutputSchemaResult validate(ChatRequest request, ChatResponse response,
                                         String workspaceId, String routeId) {
         // Find matching schema config
-        OutputSchemaConfig config = resolveSchema(request.getModel(), routeId);
+        OutputSchemaConfig config = resolveSchema(request.getModel(), routeId, workspaceId);
         if (config == null || !config.isEnabled()) {
             return OutputSchemaResult.VALID;
         }
@@ -152,10 +152,27 @@ public class DefaultOutputSchemaValidator implements OutputSchemaValidator {
      * declaration order from {@code findAll()} decides — first match wins.
      */
     OutputSchemaConfig resolveSchema(String model, String routeId) {
+        return resolveSchema(model, routeId, null);
+    }
+
+    /**
+     * As {@link #resolveSchema(String, String)}, for a request of one workspace. A config that names another
+     * workspace is skipped. A config of this workspace beats every config that applies to every workspace; within
+     * each of the two groups the matching matrix above decides.
+     */
+    OutputSchemaConfig resolveSchema(String model, String routeId, String workspaceId) {
+        OutputSchemaConfig own = resolveAmong(model, routeId, config ->
+                config.getWorkspaceId() != null && config.getWorkspaceId().equals(workspaceId));
+        return own != null ? own : resolveAmong(model, routeId, config -> config.getWorkspaceId() == null);
+    }
+
+    private OutputSchemaConfig resolveAmong(String model, String routeId,
+                                            java.util.function.Predicate<OutputSchemaConfig> inScope) {
         OutputSchemaConfig bothAxisMatch = null;
         OutputSchemaConfig singleAxisMatch = null;
 
         for (OutputSchemaConfig config : schemaRepository.findAll()) {
+            if (!inScope.test(config)) continue;
             boolean hasRoute = config.getRouteId() != null;
             boolean hasModel = config.getModelPattern() != null;
             if (!hasRoute && !hasModel) continue;

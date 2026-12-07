@@ -36,6 +36,12 @@ public class OutputSchemaConfig {
     private String id;
     private String modelPattern;
     private String routeId;
+    /**
+     * The workspace this schema belongs to, or {@code null} for a schema that applies to every workspace. A
+     * workspace's own schema is preferred over one that applies to every workspace; a schema of another workspace
+     * never applies.
+     */
+    private String workspaceId;
     private Map<String, Object> schema;
     @Builder.Default
     private boolean enabled = true;

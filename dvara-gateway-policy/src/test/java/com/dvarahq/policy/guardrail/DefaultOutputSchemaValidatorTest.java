@@ -132,6 +132,56 @@ class DefaultOutputSchemaValidatorTest {
         assertThat(DefaultOutputSchemaValidator.matchesGlob("claude-*", "claude-3-opus")).isTrue();
     }
 
+    // --- workspace scope ---
+
+    private OutputSchemaConfig inWorkspace(String id, String workspaceId, String routeId, String modelPattern) {
+        OutputSchemaConfig config = scopedConfig(id, routeId, modelPattern);
+        config.setWorkspaceId(workspaceId);
+        return config;
+    }
+
+    @Test
+    void resolveSchema_aWorkspacesOwnSchemaBeatsOneForEveryWorkspace() {
+        OutputSchemaConfig everyone = scopedConfig("everyone", null, "gpt-*");
+        OutputSchemaConfig own = inWorkspace("own", "ws-a", null, "gpt-*");
+        when(schemaRepository.findAll()).thenReturn(List.of(everyone, own));
+
+        assertThat(validator.resolveSchema("gpt-4o", null, "ws-a")).isSameAs(own);
+        assertThat(validator.resolveSchema("gpt-4o", null, "ws-b")).isSameAs(everyone);
+    }
+
+    @Test
+    void resolveSchema_evenAMoreSpecificSchemaForEveryWorkspaceLosesToTheWorkspacesOwn() {
+        OutputSchemaConfig everyoneBoth = scopedConfig("everyone-both", "route-canary", "gpt-*");
+        OutputSchemaConfig ownModelOnly = inWorkspace("own", "ws-a", null, "gpt-*");
+        when(schemaRepository.findAll()).thenReturn(List.of(everyoneBoth, ownModelOnly));
+
+        assertThat(validator.resolveSchema("gpt-4o", "route-canary", "ws-a")).isSameAs(ownModelOnly);
+    }
+
+    @Test
+    void resolveSchema_anotherWorkspacesSchemaNeverApplies() {
+        OutputSchemaConfig other = inWorkspace("other", "ws-b", null, "gpt-*");
+        when(schemaRepository.findAll()).thenReturn(List.of(other));
+
+        assertThat(validator.resolveSchema("gpt-4o", null, "ws-a")).isNull();
+        assertThat(validator.resolveSchema("gpt-4o", null, null)).isNull();
+        assertThat(validator.resolveSchema("gpt-4o", null)).as("the two-argument form is for every workspace")
+                .isNull();
+    }
+
+    @Test
+    void validate_usesTheRequestsWorkspace() {
+        OutputSchemaConfig own = inWorkspace("own", "ws-a", null, "gpt-*");
+        own.setSchema(Map.of("type", "object", "required", List.of("answer")));
+        when(schemaRepository.findAll()).thenReturn(List.of(own));
+        ChatResponse response = buildResponse("{\"other\": 1}");
+        ChatRequest request = buildRequest("gpt-4o");
+
+        assertThat(validator.validate(request, response, "ws-a", null).valid()).isFalse();
+        assertThat(validator.validate(request, response, "ws-b", null).valid()).isTrue();
+    }
+
     // --- resolveSchema scope matrix ---
 
     @Test
