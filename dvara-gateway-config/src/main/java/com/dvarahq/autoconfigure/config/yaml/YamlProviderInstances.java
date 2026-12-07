@@ -33,7 +33,17 @@ import java.util.regex.Pattern;
  *     base_url: https://api.together.xyz/v1
  *     api_key: ${TOGETHER_API_KEY}
  *     models: [meta-llama/Llama-3.3-70B-Instruct-Turbo]
+ *   - name: fireworks
+ *     type: openai-compatible
+ *     preset: fireworks          # gives the hosted base_url
+ *     api_key: ${FIREWORKS_API_KEY}
+ *     models: [accounts/fireworks/models/*]
+ *     drop_fields: [parallel_tool_calls]
  * </pre>
+ *
+ * <p>{@code preset} names a known host and stands in for its {@code base_url}. Which presets exist, and whether one
+ * needs a base URL of its own (a self-hosted server does), is checked when the gateway starts, where the provider
+ * library is on the class path.
  *
  * <p>An entry is an instance when it lists {@code models}. An entry without them is the type's single provider, read
  * by {@link YamlProviderType} exactly as before, so a file written for one provider per type keeps working unchanged.
@@ -50,12 +60,16 @@ public final class YamlProviderInstances {
     /** Lower-case letters, digits and dashes, starting with a letter: the name is a property segment and a label. */
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,62}");
 
+    /** Request fields a host's quirks may never remove: without them there is no request. */
+    static final java.util.Set<String> NEVER_DROPPED = java.util.Set.of("messages", "model", "stream");
+
     private YamlProviderInstances() {
     }
 
     /** Whether the entry is a named instance rather than its type's single provider. */
     public static boolean isInstance(GatewayYamlConfig.ProviderEntry entry) {
-        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()));
+        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()))
+                || trim(entry.getPreset()) != null;
     }
 
     /**
@@ -94,8 +108,9 @@ public final class YamlProviderInstances {
                             + "]; each instance needs its own name");
                 }
             }
-            if (trim(entry.getBaseUrl()) == null) {
-                problems.add(prefix + ".base_url: required for a named instance, the host's API root");
+            if (trim(entry.getBaseUrl()) == null && trim(entry.getPreset()) == null) {
+                problems.add(prefix + ".base_url: required for a named instance, the host's API root, unless a "
+                        + "preset names the host");
             }
             if (trim(entry.getApiKey()) == null) {
                 problems.add(prefix + ".api_key: required for a named instance");
@@ -113,9 +128,22 @@ public final class YamlProviderInstances {
                     }
                 }
             }
+            List<String> drop = entry.getDropFields();
+            if (drop != null) {
+                for (int d = 0; d < drop.size(); d++) {
+                    String field = trim(drop.get(d));
+                    if (field == null) {
+                        problems.add(prefix + ".drop_fields[" + d + "]: must not be empty");
+                    } else if (NEVER_DROPPED.contains(field)) {
+                        problems.add(prefix + ".drop_fields[" + d + "]: '" + field + "' cannot be dropped, every "
+                                + "request needs it");
+                    }
+                }
+            }
             if (!isBlank(entry.getAccessKey()) || !isBlank(entry.getSecretKey()) || !isBlank(entry.getProject())
                     || !isBlank(entry.getCredentialsFile()) || !isBlank(entry.getRegion())) {
-                problems.add(prefix + ": a named instance reads name, type, base_url, api_key and models only");
+                problems.add(prefix + ": a named instance reads name, type, preset, base_url, api_key, models and "
+                        + "drop_fields only");
             }
         }
         return problems;
@@ -129,11 +157,16 @@ public final class YamlProviderInstances {
         }
         String p = PREFIX + name.toLowerCase(Locale.ROOT) + ".";
         props.put(p + "type", OPENAI_COMPATIBLE);
+        putIfNotBlank(props, p + "preset", entry.getPreset());
         putIfNotBlank(props, p + "base-url", entry.getBaseUrl());
         putIfNotBlank(props, p + "api-key", entry.getApiKey());
         List<String> models = entry.getModels() == null ? List.of() : entry.getModels();
         for (int m = 0; m < models.size(); m++) {
             putIfNotBlank(props, p + "models[" + m + "]", models.get(m));
+        }
+        List<String> drop = entry.getDropFields() == null ? List.of() : entry.getDropFields();
+        for (int d = 0; d < drop.size(); d++) {
+            putIfNotBlank(props, p + "drop-fields[" + d + "]", drop.get(d));
         }
     }
 

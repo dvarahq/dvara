@@ -213,6 +213,39 @@ An entry without `models` is its type's single provider, as before; its `name` i
 needs no change. To move a host you reached through `type: openai` with its `base_url` to an instance, give it a name
 of its own, set `type: openai-compatible`, list its models, and route its models to the new name.
 
+#### Presets for known hosts
+
+An instance may name a known host with `preset`, which stands in for its `base_url`. A preset changes nothing else:
+the adapter, the `Authorization: Bearer` key header and the capabilities declared are the same as for any instance.
+When an instance sets both, its own `base_url` wins.
+
+| Preset | Default `base_url` | Status |
+|---|---|---|
+| `vllm` | none: a server you run, so `base_url` is required. Without `--api-key` it ignores the key, so any value works | Tested against a stub |
+| `nvidia-nim` | `https://integrate.api.nvidia.com/v1` (NVIDIA's hosted API); a NIM in your own cluster sets its own | Tested against a stub |
+| `together` | `https://api.together.xyz/v1` | Tested against a stub |
+| `fireworks` | `https://api.fireworks.ai/inference/v1` | Tested against a stub |
+| `openrouter` | `https://openrouter.ai/api/v1` | Tested against a stub |
+
+A preset becomes **certified** once `CompatiblePresetLiveSmokeTest` passes against the real host: a chat, a stream
+that reports usage, and a tool call. The test runs only when that host's key and model are given (see the test for the
+variable names). Any other OpenAI-compatible host is **compatible but uncertified**: it runs as a named instance with
+an explicit `base_url`, and works as far as its API matches OpenAI's, but nobody has checked it here.
+
+A host that refuses a request field OpenAI accepts is handled with `drop_fields`: those top-level fields are removed
+from every request the instance sends. `messages`, `model` and `stream` cannot be dropped. Dropping `stream_options`
+stops streams asking for usage, so they are billed on the token estimate.
+
+```yaml
+providers:
+  - name: fireworks
+    type: openai-compatible
+    preset: fireworks
+    api_key: ${FIREWORKS_API_KEY}
+    models: ["accounts/fireworks/models/*"]
+    drop_fields: [parallel_tool_calls]
+```
+
 ## Use it as a library
 
 | You want | Add |

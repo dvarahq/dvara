@@ -73,7 +73,15 @@ public class GatewayProperties {
     public static class InstanceConfig {
         /** The adapter the instance runs on. Only {@code openai-compatible} is accepted. */
         private String type = "openai-compatible";
-        /** The host's API root, for example {@code https://api.together.xyz/v1}. Required. */
+        /**
+         * A known host, for example {@code together} or {@code vllm}: it gives the hosted API root, so
+         * {@code base-url} may be left out. Optional; a self-hosted preset ({@code vllm}) still needs a base URL.
+         */
+        private String preset;
+        /**
+         * The host's API root, for example {@code https://api.together.xyz/v1}. Required unless {@code preset} names
+         * a hosted service; when both are set, this wins.
+         */
         private String baseUrl;
         /** The key sent as {@code Authorization: Bearer}. Read as the secret {@code provider.<name>.api-key}. */
         private String apiKey;
@@ -82,6 +90,11 @@ public class GatewayProperties {
          * prefix. Required: an instance claims only the models listed here.
          */
         private java.util.List<String> models = new java.util.ArrayList<>();
+        /**
+         * Top-level request fields this host refuses, removed from every request the instance sends, for example
+         * {@code [parallel_tool_calls]}. {@code messages}, {@code model} and {@code stream} cannot be dropped.
+         */
+        private java.util.List<String> dropFields = new java.util.ArrayList<>();
     }
 
     /**

@@ -122,6 +122,53 @@ class YamlProviderInstancesTest {
                 .containsExactly("providers[0].models: list the models this instance serves");
     }
 
+    @Test
+    void aPresetStandsInForTheBaseUrl() {
+        GatewayYamlConfig.ProviderEntry entry = instance("fireworks", null, List.of("accounts/fireworks/models/*"));
+        entry.setPreset("fireworks");
+        GatewayYamlConfig config = new GatewayYamlConfig();
+        config.setProviders(List.of(entry));
+
+        assertThat(GatewayYamlLoader.validate(config)).isEmpty();
+        Map<String, Object> props = new HashMap<>();
+        YamlProviderInstances.mapTo(entry, props);
+        assertThat(props)
+                .containsEntry("dvara.llm-gateway.providers.instances.fireworks.preset", "fireworks")
+                .doesNotContainKey("dvara.llm-gateway.providers.instances.fireworks.base-url");
+    }
+
+    @Test
+    void withoutAPresetTheBaseUrlIsStillRequired() {
+        assertThat(YamlProviderInstances.problems(List.of(instance("together", null, List.of("m")))))
+                .containsExactly("providers[0].base_url: required for a named instance, the host's API root, "
+                        + "unless a preset names the host");
+    }
+
+    @Test
+    void dropFieldsMapUnderTheInstance() {
+        GatewayYamlConfig.ProviderEntry entry = instance("together", "https://a/v1", List.of("m"));
+        entry.setDropFields(List.of(" parallel_tool_calls ", "seed"));
+        Map<String, Object> props = new HashMap<>();
+        YamlProviderInstances.mapTo(entry, props);
+
+        assertThat(YamlProviderInstances.problems(List.of(entry))).isEmpty();
+        assertThat(props)
+                .containsEntry("dvara.llm-gateway.providers.instances.together.drop-fields[0]", "parallel_tool_calls")
+                .containsEntry("dvara.llm-gateway.providers.instances.together.drop-fields[1]", "seed");
+    }
+
+    @Test
+    void theFieldsEveryRequestNeedsCannotBeDropped() {
+        GatewayYamlConfig.ProviderEntry entry = instance("together", "https://a/v1", List.of("m"));
+        entry.setDropFields(List.of("messages", "model", "stream", ""));
+
+        assertThat(YamlProviderInstances.problems(List.of(entry))).containsExactly(
+                "providers[0].drop_fields[0]: 'messages' cannot be dropped, every request needs it",
+                "providers[0].drop_fields[1]: 'model' cannot be dropped, every request needs it",
+                "providers[0].drop_fields[2]: 'stream' cannot be dropped, every request needs it",
+                "providers[0].drop_fields[3]: must not be empty");
+    }
+
     private static GatewayYamlConfig.ProviderEntry instance(String name, String baseUrl, List<String> models) {
         GatewayYamlConfig.ProviderEntry entry = new GatewayYamlConfig.ProviderEntry();
         entry.setName(name);
