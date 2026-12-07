@@ -3,25 +3,25 @@
 Thank you for your interest. This document says what to expect before you spend
 time on a change.
 
-## The Contributor Licence Agreement
+## Sign your commits: the Developer Certificate of Origin
 
-**Most contributions need no paperwork at all.** Apache-2.0 section 5 provides
-that anything you submit for inclusion is under the terms of that licence unless
-you say otherwise, so a typo, a bug fix or a documentation change is accepted as
-it stands.
+**Contributions are accepted under Apache-2.0 and the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/).** There
+is no agreement to sign and nothing to do in advance.
 
-**For substantial contributions we may ask you to sign [CLA.md](CLA.md).** That
-is at DVARA Labs' discretion, and we will say so on the pull request — there is
-nothing to do in advance. Signing is a single comment; CLA.md gives the wording,
-and a person checks it rather than a bot.
+Each commit carries a sign-off line with your name and email:
 
-What the agreement adds, beyond what Apache-2.0 already grants, is the ability to
-relicense the project itself later and your representation that you are entitled
-to grant what you are granting. You keep your copyright either way.
+```
+Signed-off-by: Your Name <you@example.com>
+```
 
-Contributions made in the course of employment need a corporate agreement **in
-addition to** the individual one, not instead of it; [CLA.md](CLA.md) says how to
-start it.
+`git commit -s` adds it. To add it to commits you have already made, run
+`git rebase --signoff main`. By adding it you certify what the DCO says: that you
+wrote the change, or have the right to submit it under this project's licence.
+A check on every pull request refuses a commit without the line.
+
+You keep your copyright. Apache-2.0 section 5 already licenses anything you
+submit for inclusion; the sign-off records that you were entitled to submit it.
 
 ## Before you open a pull request
 
