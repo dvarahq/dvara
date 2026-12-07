@@ -27,6 +27,14 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp clean install
 
+      # Every runtime dependency must carry a licence this Apache-2.0 project can ship. A copyleft-only or
+      # unknown licence fails the build; a dual-licensed one passes on its permissive arm (THIRD-PARTY.md).
+      - name: Every runtime dependency's licence can ship
+        run: |
+          ./mvnw -B -ntp org.codehaus.mojo:license-maven-plugin:2.4.0:aggregate-add-third-party \
+            -Dlicense.excludedScopes=test,provided -Dlicense.thirdPartyFilename=THIRD-PARTY.txt
+          python3 scripts/check-dependency-licences.py target/generated-sources/license/THIRD-PARTY.txt
+
   # Build the image on every change and start it. Otherwise the Dockerfile ran for the first time at
   # a release, when a broken step can no longer be fixed before the tag. linux/amd64 only: the point
   # is to run every step once, not to publish.
