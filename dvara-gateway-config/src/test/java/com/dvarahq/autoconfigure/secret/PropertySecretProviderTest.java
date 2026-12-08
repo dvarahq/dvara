@@ -111,6 +111,7 @@ class PropertySecretProviderTest {
         keyed.put("moonshot", p.getMoonshot());
         keyed.put("chatglm", p.getChatglm());
         keyed.put("grok", p.getGrok());
+        keyed.put("nvidia-nim", p.getNvidiaNim());
         keyed.put("vllm", p.getVllm());
         keyed.forEach((name, config) -> config.setApiKey("key-for-" + name));
         PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());

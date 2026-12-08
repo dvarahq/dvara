@@ -29,6 +29,7 @@ import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
 import com.dvarahq.providers.mistral.MistralProvider;
 import com.dvarahq.providers.moonshot.MoonshotProvider;
+import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
@@ -133,6 +134,8 @@ public class ProviderFactory {
                 }
                 yield new VllmProvider(secret(), url, keyed(type, base));
             }
+            case "nvidia-nim" -> new NvidiaNimProvider(secret(), or(url, ProviderAutoConfiguration.NVIDIA_NIM_BASE_URL),
+                    keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
                         wiring.tlsOnly(type, base));

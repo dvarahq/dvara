@@ -52,6 +52,7 @@ public enum YamlProviderType {
     CHATGLM("chatglm", Switch.API_KEY, true, false),
     GROK("grok", Switch.API_KEY, true, false),
     VLLM("vllm", Switch.API_KEY, true, true),
+    NVIDIA_NIM("nvidia-nim", Switch.API_KEY, true, false),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
