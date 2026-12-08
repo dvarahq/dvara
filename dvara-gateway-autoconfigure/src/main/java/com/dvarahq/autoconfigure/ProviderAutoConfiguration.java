@@ -49,6 +49,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.beans.factory.ObjectProvider;
 import com.dvarahq.core.resilience.ProviderRateLimitTracker;
 import com.dvarahq.providers.support.ProviderRateLimitInterceptor;
+import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
@@ -518,6 +519,19 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : GROK_BASE_URL;
         RestClient.Builder builder = clientFor("grok", restClientBuilder, secretProvider);
         return new GrokProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(VllmProvider.class)
+    @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.vllm.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.vllm.enabled:false}' == 'true') "
+            + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.vllm.base-url:}')")
+    public VllmProvider vllmProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getVllm();
+        String baseUrl = cfg.getBaseUrl();
+        RestClient.Builder builder = clientFor("vllm", restClientBuilder, secretProvider);
+        return new VllmProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

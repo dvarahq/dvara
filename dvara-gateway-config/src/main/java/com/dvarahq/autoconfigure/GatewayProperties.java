@@ -56,6 +56,7 @@ public class GatewayProperties {
         private ProviderConfig moonshot     = new ProviderConfig();
         private ProviderConfig chatglm      = new ProviderConfig();
         private ProviderConfig grok         = new ProviderConfig();
+        private ProviderConfig vllm         = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();

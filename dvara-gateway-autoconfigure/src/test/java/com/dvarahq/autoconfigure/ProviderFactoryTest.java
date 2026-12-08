@@ -41,7 +41,11 @@ class ProviderFactoryTest {
         runner.withPropertyValues("dvara.llm-gateway.providers.vertex-ai.project=my-project").run(ctx -> {
             ProviderFactory factory = ctx.getBean(ProviderFactory.class);
             for (String type : ProviderFactory.TYPES) {
-                String url = type.equals("azure-openai") ? "https://example.openai.azure.com" : null;
+                String url = switch (type) {
+                    case "azure-openai" -> "https://example.openai.azure.com";
+                    case "vllm" -> "http://vllm.test:8000/v1";
+                    default -> null;
+                };
                 LlmProvider provider = factory.create(new ProviderFactory.Spec(type, url, null, null));
                 assertThat(provider.name()).as(type).isEqualTo(type);
             }
@@ -55,6 +59,9 @@ class ProviderFactoryTest {
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("azure-openai", " ", null, null)))
                     .withMessageContaining("base URL");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> factory.create(new ProviderFactory.Spec("vllm", null, null, null)))
+                    .withMessageContaining("vLLM needs a base URL");
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("acme", null, null, null)))
                     .withMessageContaining("Unknown provider type 'acme'");

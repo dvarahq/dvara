@@ -33,6 +33,7 @@ import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
+import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
@@ -126,6 +127,12 @@ public class ProviderFactory {
                     keyed(type, base));
             case "grok" -> new GrokProvider(secret(), or(url, ProviderAutoConfiguration.GROK_BASE_URL),
                     keyed(type, base));
+            case "vllm" -> {
+                if (url == null) {
+                    throw new IllegalArgumentException("vLLM needs a base URL.");
+                }
+                yield new VllmProvider(secret(), url, keyed(type, base));
+            }
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
                         wiring.tlsOnly(type, base));

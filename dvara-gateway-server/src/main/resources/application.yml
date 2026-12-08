@@ -122,6 +122,10 @@ dvara:
       grok:
         enabled: ${XAI_ENABLED:false}
         api-key: ${XAI_API_KEY:}
+      vllm:
+        enabled: ${VLLM_ENABLED:false}
+        api-key: ${VLLM_API_KEY:}
+        base-url: ${VLLM_BASE_URL:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

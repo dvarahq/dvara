@@ -88,7 +88,7 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(16);
+        assertThat(registered).hasSize(17);
     }
 
     /** Two providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
@@ -102,9 +102,12 @@ class YamlProviderTypeTest {
         assertThat(fromSource.values().stream().filter(b -> !b).count()).isEqualTo(2);
     }
 
-    /** Azure's condition needs base-url as well as the key; the table says so, and only for Azure. */
+    /**
+     * Azure's condition needs base-url as well as the key, and so does a self-hosted server's, which has no
+     * default address; the table says so, and only for those.
+     */
     @Test
-    void azureIsTheOnlyProviderWhoseConditionNeedsABaseUrl() {
+    void onlyAzureAndSelfHostedProvidersNeedABaseUrlToRegister() {
         for (Method m : ProviderAutoConfiguration.class.getDeclaredMethods()) {
             ConditionalOnExpression expr = m.getAnnotation(ConditionalOnExpression.class);
             if (expr == null) continue;
@@ -115,7 +118,7 @@ class YamlProviderTypeTest {
                     .as(matcher.group(1)).isEqualTo(needsUrl);
         }
         assertThat(java.util.Arrays.stream(YamlProviderType.values()).filter(YamlProviderType::baseUrlRequiredToRegister))
-                .containsExactly(YamlProviderType.AZURE_OPENAI);
+                .containsExactly(YamlProviderType.AZURE_OPENAI, YamlProviderType.VLLM);
     }
 
     /** The file is judged only on what it alone can decide: a base_url a fixed-endpoint provider would never read. */
