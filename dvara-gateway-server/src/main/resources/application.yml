@@ -132,6 +132,9 @@ dvara:
       together:
         enabled: ${TOGETHER_ENABLED:false}
         api-key: ${TOGETHER_API_KEY:}
+      fireworks:
+        enabled: ${FIREWORKS_ENABLED:false}
+        api-key: ${FIREWORKS_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

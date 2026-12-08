@@ -111,6 +111,7 @@ class PropertySecretProviderTest {
         keyed.put("moonshot", p.getMoonshot());
         keyed.put("chatglm", p.getChatglm());
         keyed.put("grok", p.getGrok());
+        keyed.put("fireworks", p.getFireworks());
         keyed.put("together", p.getTogether());
         keyed.put("nvidia-nim", p.getNvidiaNim());
         keyed.put("vllm", p.getVllm());

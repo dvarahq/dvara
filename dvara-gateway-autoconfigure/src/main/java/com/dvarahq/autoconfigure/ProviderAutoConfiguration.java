@@ -23,6 +23,7 @@ import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
+import com.dvarahq.providers.fireworks.FireworksProvider;
 import com.dvarahq.providers.gemini.GeminiProvider;
 import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
@@ -86,6 +87,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
+    static final String FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1";
     static final String TOGETHER_BASE_URL = "https://api.together.xyz/v1";
     static final String NVIDIA_NIM_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
@@ -560,6 +562,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : TOGETHER_BASE_URL;
         RestClient.Builder builder = clientFor("together", restClientBuilder, secretProvider);
         return new TogetherProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(FireworksProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.fireworks.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.fireworks.enabled:false}' == 'true'")
+    public FireworksProvider fireworksProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getFireworks();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : FIREWORKS_BASE_URL;
+        RestClient.Builder builder = clientFor("fireworks", restClientBuilder, secretProvider);
+        return new FireworksProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

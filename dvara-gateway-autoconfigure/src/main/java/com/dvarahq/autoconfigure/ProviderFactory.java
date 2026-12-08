@@ -24,6 +24,7 @@ import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
+import com.dvarahq.providers.fireworks.FireworksProvider;
 import com.dvarahq.providers.gemini.GeminiProvider;
 import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
@@ -138,6 +139,8 @@ public class ProviderFactory {
             case "nvidia-nim" -> new NvidiaNimProvider(secret(), or(url, ProviderAutoConfiguration.NVIDIA_NIM_BASE_URL),
                     keyed(type, base));
             case "together" -> new TogetherProvider(secret(), or(url, ProviderAutoConfiguration.TOGETHER_BASE_URL),
+                    keyed(type, base));
+            case "fireworks" -> new FireworksProvider(secret(), or(url, ProviderAutoConfiguration.FIREWORKS_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
