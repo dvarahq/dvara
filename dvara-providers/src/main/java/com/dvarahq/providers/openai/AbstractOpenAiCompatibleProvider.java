@@ -346,7 +346,9 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
         // request is billed on a TokenEstimator guess. The final chunk then carries `usage` with an
         // empty `choices` array, which the stream decoder folds into the chunk carrying the finish
         // reason.
-        body.put("stream_options", Map.of("include_usage", true));
+        if (asksForStreamUsage()) {
+            body.put("stream_options", Map.of("include_usage", true));
+        }
 
         return restClient.post()
                 .uri(chatUri(), chatUriVars(request))
@@ -368,6 +370,15 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
     // -------------------------------------------------------------------------
     // Body builder + content translation
     // -------------------------------------------------------------------------
+
+    /**
+     * Whether a stream asks the upstream for its usage ({@code stream_options.include_usage}). True for every
+     * provider that speaks OpenAI's API in full. A host that refuses the field turns it off; its streams are then
+     * billed on the token estimate, as the comment in {@link #streamChat} explains.
+     */
+    protected boolean asksForStreamUsage() {
+        return true;
+    }
 
     protected Map<String, Object> buildChatBody(ChatRequest request) {
         java.util.Set<String> customTools = request.getTools() == null || !takesCustomTools() ? java.util.Set.of()

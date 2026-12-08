@@ -287,8 +287,8 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
                                                       SecretProvider secretProvider,
                                                       RestClient.Builder restClientBuilder) {
         RestClient.Builder builder = clientFor(name, restClientBuilder, secretProvider);
-        return new OpenAiCompatibleInstanceProvider(name, config.getModels(), secretProvider,
-                config.getBaseUrl().strip(), builder);
+        return new OpenAiCompatibleInstanceProvider(name, config.getModels(), config.getDropFields(), secretProvider,
+                ProviderInstanceRegistrar.baseUrl(config), builder);
     }
 
     @Bean

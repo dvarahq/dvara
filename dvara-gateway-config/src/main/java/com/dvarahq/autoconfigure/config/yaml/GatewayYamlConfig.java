@@ -102,6 +102,16 @@ public class GatewayYamlConfig {
          * models is the type's single provider, as before, and its {@code name} is not read.
          */
         private List<String> models;
+
+        /**
+         * A named instance's known host, for example {@code together}: it gives the hosted API root, so
+         * {@code base_url} may be left out. Read only on a named instance.
+         */
+        private String preset;
+
+        /** Request fields a named instance's host refuses, removed from every request it sends. */
+        @JsonProperty("drop_fields")
+        private List<String> dropFields;
     }
 
     @Data

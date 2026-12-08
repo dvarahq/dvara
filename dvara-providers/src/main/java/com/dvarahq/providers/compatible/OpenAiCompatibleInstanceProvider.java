@@ -24,6 +24,8 @@ import com.dvarahq.providers.support.CredentialInterceptor;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * One named instance of an OpenAI-compatible host, such as a vLLM server, NVIDIA NIM, Together or Fireworks.
@@ -36,13 +38,27 @@ import java.util.List;
  * capabilities every OpenAI-compatible chat API has (streaming, tool calls, JSON mode) and nothing a host may lack:
  * no vision, structured outputs, batch or embeddings. A route that needs those goes to a provider that declares them.
  * Its context window defaults to 128,000 tokens; a smaller model's window belongs in {@code model_limits}.
+ *
+ * <p>A host that refuses a request field OpenAI accepts is handled with {@code drop_fields}: those top-level fields are
+ * removed from every request this instance sends. {@code messages}, {@code model} and {@code stream} can never be
+ * dropped. Dropping {@code stream_options} stops streams asking for usage, so they are billed on the token estimate.
  */
 public class OpenAiCompatibleInstanceProvider extends AbstractOpenAiCompatibleProvider {
 
+    /** Request fields an instance may never drop: without them there is no request. */
+    public static final Set<String> NEVER_DROPPED = Set.of("messages", "model", "stream");
+
     private final List<String> models;
+    private final Set<String> dropFields;
 
     public OpenAiCompatibleInstanceProvider(String name, List<String> models, SecretProvider secretProvider,
                                             String baseUrl, RestClient.Builder builder) {
+        this(name, models, List.of(), secretProvider, baseUrl, builder);
+    }
+
+    public OpenAiCompatibleInstanceProvider(String name, List<String> models, List<String> dropFields,
+                                            SecretProvider secretProvider, String baseUrl,
+                                            RestClient.Builder builder) {
         super(name, builder
                 .baseUrl(baseUrl)
                 .requestInterceptor(new CredentialInterceptor(
@@ -50,12 +66,50 @@ public class OpenAiCompatibleInstanceProvider extends AbstractOpenAiCompatiblePr
                         "Authorization", key -> "Bearer " + key))
                 .build());
         this.models = List.copyOf(models);
+        this.dropFields = checkedDropFields(dropFields);
     }
 
     /** Package-private constructor for unit tests. Accepts a pre-configured {@link RestClient}. */
     OpenAiCompatibleInstanceProvider(String name, List<String> models, RestClient restClient) {
+        this(name, models, List.of(), restClient);
+    }
+
+    /** Package-private constructor for unit tests, with fields to drop. */
+    OpenAiCompatibleInstanceProvider(String name, List<String> models, List<String> dropFields,
+                                     RestClient restClient) {
         super(name, restClient);
         this.models = List.copyOf(models);
+        this.dropFields = checkedDropFields(dropFields);
+    }
+
+    private static Set<String> checkedDropFields(List<String> fields) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (String field : fields == null ? List.<String>of() : fields) {
+            if (field == null || field.isBlank()) continue;
+            String f = field.strip();
+            if (NEVER_DROPPED.contains(f)) {
+                throw new IllegalArgumentException("'" + f + "' cannot be dropped: every request needs it");
+            }
+            out.add(f);
+        }
+        return Set.copyOf(out);
+    }
+
+    /** The request fields this instance removes before sending, as configured. */
+    public Set<String> dropFields() {
+        return dropFields;
+    }
+
+    @Override
+    protected Map<String, Object> buildChatBody(ChatRequest request) {
+        Map<String, Object> body = super.buildChatBody(request);
+        dropFields.forEach(body::remove);
+        return body;
+    }
+
+    @Override
+    protected boolean asksForStreamUsage() {
+        return !dropFields.contains("stream_options");
     }
 
     @Override

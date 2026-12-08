@@ -17,6 +17,7 @@ package com.dvarahq.autoconfigure;
 
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.ProviderTypes;
+import com.dvarahq.providers.compatible.CompatiblePreset;
 import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactory;
@@ -92,6 +93,21 @@ class ProviderInstanceRegistrar implements BeanDefinitionRegistryPostProcessor, 
                 beanFactory.getBean(RestClient.Builder.class));
     }
 
+    /**
+     * The instance's API root: its own {@code base-url} when set, otherwise its preset's hosted address, otherwise
+     * null.
+     */
+    static String baseUrl(GatewayProperties.InstanceConfig config) {
+        return baseUrl(config, CompatiblePreset.of(config.getPreset()).orElse(null));
+    }
+
+    private static String baseUrl(GatewayProperties.InstanceConfig config, CompatiblePreset preset) {
+        if (config.getBaseUrl() != null && !config.getBaseUrl().isBlank()) {
+            return config.getBaseUrl().strip();
+        }
+        return preset == null ? null : preset.defaultBaseUrl().orElse(null);
+    }
+
     static void check(String name, GatewayProperties.InstanceConfig config) {
         String where = PROPERTY + "." + name;
         if (!NAME.matcher(name).matches()) {
@@ -105,8 +121,21 @@ class ProviderInstanceRegistrar implements BeanDefinitionRegistryPostProcessor, 
         if (config == null || !"openai-compatible".equals(config.getType())) {
             throw new IllegalStateException(where + ".type: only openai-compatible has named instances");
         }
-        if (config.getBaseUrl() == null || config.getBaseUrl().isBlank()) {
-            throw new IllegalStateException(where + ".base-url: required, the host's API root");
+        CompatiblePreset preset = null;
+        if (config.getPreset() != null && !config.getPreset().isBlank()) {
+            preset = CompatiblePreset.of(config.getPreset()).orElseThrow(() -> new IllegalStateException(
+                    where + ".preset: '" + config.getPreset().strip() + "' is not a known host (valid: "
+                            + String.join(", ", CompatiblePreset.ids()) + ")"));
+        }
+        if (baseUrl(config, preset) == null) {
+            throw new IllegalStateException(where + ".base-url: required, the host's API root"
+                    + (preset == null ? "" : " (the " + preset.id() + " preset is self-hosted, so it has none)"));
+        }
+        for (String field : config.getDropFields() == null ? java.util.List.<String>of() : config.getDropFields()) {
+            if (field != null && OpenAiCompatibleInstanceProvider.NEVER_DROPPED.contains(field.strip())) {
+                throw new IllegalStateException(where + ".drop-fields: '" + field.strip()
+                        + "' cannot be dropped, every request needs it");
+            }
         }
         if (config.getModels() == null || config.getModels().isEmpty()
                 || config.getModels().stream().anyMatch(m -> m == null || m.isBlank())) {

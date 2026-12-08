@@ -83,6 +83,60 @@ class ProviderInstanceRegistrarTest {
                 assertThat(ctx).getFailure().hasMessageContaining("'openai' is a provider type"));
     }
 
+    @Test
+    void aHostedPresetGivesTheBaseUrl() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.my-together.preset=Together",
+                "dvara.llm-gateway.providers.instances.my-together.api-key=key-t",
+                "dvara.llm-gateway.providers.instances.my-together.models[0]=llama-3",
+                "dvara.llm-gateway.providers.instances.my-together.drop-fields[0]=parallel_tool_calls").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            GatewayProperties.InstanceConfig config = ctx.getBean(GatewayProperties.class).getProviders()
+                    .getInstances().get("my-together");
+            assertThat(ProviderInstanceRegistrar.baseUrl(config)).isEqualTo("https://api.together.xyz/v1");
+            OpenAiCompatibleInstanceProvider provider = (OpenAiCompatibleInstanceProvider)
+                    ctx.getBean(ProviderInstanceRegistrar.beanName("my-together"));
+            assertThat(provider.dropFields()).containsExactly("parallel_tool_calls");
+        });
+    }
+
+    @Test
+    void anInstancesOwnBaseUrlWinsOverItsPreset() {
+        GatewayProperties.InstanceConfig config = new GatewayProperties.InstanceConfig();
+        config.setPreset("nvidia-nim");
+        config.setBaseUrl(" http://nim.internal:8000/v1 ");
+
+        assertThat(ProviderInstanceRegistrar.baseUrl(config)).isEqualTo("http://nim.internal:8000/v1");
+    }
+
+    @Test
+    void aSelfHostedPresetStillNeedsABaseUrl() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.local.preset=vllm",
+                "dvara.llm-gateway.providers.instances.local.models[0]=qwen-*").run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining(
+                        "instances.local.base-url: required, the host's API root (the vllm preset is self-hosted"));
+    }
+
+    @Test
+    void anUnknownPresetStopsTheStartAndListsTheKnownOnes() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.x.preset=groq",
+                "dvara.llm-gateway.providers.instances.x.models[0]=m").run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("instances.x.preset: 'groq' is not a known host "
+                        + "(valid: vllm, nvidia-nim, together, fireworks, openrouter)"));
+    }
+
+    @Test
+    void droppingAFieldEveryRequestNeedsStopsTheStart() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.x.base-url=https://a/v1",
+                "dvara.llm-gateway.providers.instances.x.models[0]=m",
+                "dvara.llm-gateway.providers.instances.x.drop-fields[0]=messages").run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("instances.x.drop-fields: 'messages' cannot be "
+                        + "dropped"));
+    }
+
     private static LlmProvider byName(List<LlmProvider> providers, String name) {
         return providers.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
     }
