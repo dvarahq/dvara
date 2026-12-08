@@ -278,9 +278,9 @@ class GatewayConfigEnvironmentPostProcessorTest {
                 providers:
                   - type: openai
                     api_key: sk-openai
-                  - name: together
+                  - name: lab-host
                     type: openai-compatible
-                    base_url: https://api.together.example/v1
+                    base_url: https://llm.lab.example/v1
                     api_key: key-t
                     models: [llama-3]
                   - name: local-vllm
@@ -293,9 +293,9 @@ class GatewayConfigEnvironmentPostProcessorTest {
         new GatewayConfigEnvironmentPostProcessor().postProcessEnvironment(environment, null);
 
         assertThat(environment.getProperty("dvara.llm-gateway.providers.openai.api-key")).isEqualTo("sk-openai");
-        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.together.base-url"))
-                .isEqualTo("https://api.together.example/v1");
-        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.together.models[0]"))
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.lab-host.base-url"))
+                .isEqualTo("https://llm.lab.example/v1");
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.lab-host.models[0]"))
                 .isEqualTo("llama-3");
         assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.local-vllm.api-key"))
                 .isEqualTo("none");

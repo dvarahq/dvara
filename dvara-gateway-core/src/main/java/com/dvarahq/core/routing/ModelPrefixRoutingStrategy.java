@@ -66,6 +66,15 @@ public class ModelPrefixRoutingStrategy implements RoutingStrategy {
         map.put("moonshot", "MOONSHOT_API_KEY");
         map.put("glm", "ZHIPU_API_KEY");
         map.put("grok", "XAI_API_KEY");
+        map.put("perplexity", "PERPLEXITY_API_KEY");
+        map.put("sambanova", "SAMBANOVA_API_KEY");
+        map.put("cerebras", "CEREBRAS_API_KEY");
+        map.put("deepinfra", "DEEPINFRA_API_KEY");
+        map.put("openrouter", "OPENROUTER_API_KEY");
+        map.put("fireworks", "FIREWORKS_API_KEY");
+        map.put("together", "TOGETHER_API_KEY");
+        map.put("nim", "NVIDIA_API_KEY");
+        map.put("vllm", "VLLM_API_KEY");
         PREFIX_TO_ENV = Map.copyOf(map);
     }
 

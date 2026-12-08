@@ -21,18 +21,27 @@ import com.dvarahq.providers.ProviderTypes;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
+import com.dvarahq.providers.cerebras.CerebrasProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
+import com.dvarahq.providers.deepinfra.DeepInfraProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
+import com.dvarahq.providers.fireworks.FireworksProvider;
 import com.dvarahq.providers.gemini.GeminiProvider;
 import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
 import com.dvarahq.providers.mistral.MistralProvider;
 import com.dvarahq.providers.moonshot.MoonshotProvider;
+import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.openrouter.OpenRouterProvider;
+import com.dvarahq.providers.perplexity.PerplexityProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
+import com.dvarahq.providers.sambanova.SambaNovaProvider;
+import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
+import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
@@ -125,6 +134,28 @@ public class ProviderFactory {
             case "chatglm" -> new ChatGlmProvider(secret(), or(url, ProviderAutoConfiguration.CHATGLM_BASE_URL),
                     keyed(type, base));
             case "grok" -> new GrokProvider(secret(), or(url, ProviderAutoConfiguration.GROK_BASE_URL),
+                    keyed(type, base));
+            case "vllm" -> {
+                if (url == null) {
+                    throw new IllegalArgumentException("vLLM needs a base URL.");
+                }
+                yield new VllmProvider(secret(), url, keyed(type, base));
+            }
+            case "nvidia-nim" -> new NvidiaNimProvider(secret(), or(url, ProviderAutoConfiguration.NVIDIA_NIM_BASE_URL),
+                    keyed(type, base));
+            case "together" -> new TogetherProvider(secret(), or(url, ProviderAutoConfiguration.TOGETHER_BASE_URL),
+                    keyed(type, base));
+            case "fireworks" -> new FireworksProvider(secret(), or(url, ProviderAutoConfiguration.FIREWORKS_BASE_URL),
+                    keyed(type, base));
+            case "openrouter" -> new OpenRouterProvider(secret(), or(url, ProviderAutoConfiguration.OPENROUTER_BASE_URL),
+                    keyed(type, base));
+            case "deepinfra" -> new DeepInfraProvider(secret(), or(url, ProviderAutoConfiguration.DEEPINFRA_BASE_URL),
+                    keyed(type, base));
+            case "cerebras" -> new CerebrasProvider(secret(), or(url, ProviderAutoConfiguration.CEREBRAS_BASE_URL),
+                    keyed(type, base));
+            case "sambanova" -> new SambaNovaProvider(secret(), or(url, ProviderAutoConfiguration.SAMBANOVA_BASE_URL),
+                    keyed(type, base));
+            case "perplexity" -> new PerplexityProvider(secret(), or(url, ProviderAutoConfiguration.PERPLEXITY_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),

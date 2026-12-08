@@ -56,6 +56,15 @@ public class GatewayProperties {
         private ProviderConfig moonshot     = new ProviderConfig();
         private ProviderConfig chatglm      = new ProviderConfig();
         private ProviderConfig grok         = new ProviderConfig();
+        private ProviderConfig vllm         = new ProviderConfig();
+        private ProviderConfig nvidiaNim    = new ProviderConfig();
+        private ProviderConfig together     = new ProviderConfig();
+        private ProviderConfig fireworks    = new ProviderConfig();
+        private ProviderConfig openrouter   = new ProviderConfig();
+        private ProviderConfig deepinfra    = new ProviderConfig();
+        private ProviderConfig cerebras     = new ProviderConfig();
+        private ProviderConfig sambanova    = new ProviderConfig();
+        private ProviderConfig perplexity   = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
@@ -73,15 +82,7 @@ public class GatewayProperties {
     public static class InstanceConfig {
         /** The adapter the instance runs on. Only {@code openai-compatible} is accepted. */
         private String type = "openai-compatible";
-        /**
-         * A known host, for example {@code together} or {@code vllm}: it gives the hosted API root, so
-         * {@code base-url} may be left out. Optional; a self-hosted preset ({@code vllm}) still needs a base URL.
-         */
-        private String preset;
-        /**
-         * The host's API root, for example {@code https://api.together.xyz/v1}. Required unless {@code preset} names
-         * a hosted service; when both are set, this wins.
-         */
+        /** The host's API root, for example {@code http://vllm.internal:8000/v1}. Required. */
         private String baseUrl;
         /** The key sent as {@code Authorization: Bearer}. Read as the secret {@code provider.<name>.api-key}. */
         private String apiKey;

@@ -20,14 +20,20 @@ import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
+import com.dvarahq.providers.cerebras.CerebrasProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
+import com.dvarahq.providers.deepinfra.DeepInfraProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
+import com.dvarahq.providers.fireworks.FireworksProvider;
 import com.dvarahq.providers.gemini.GeminiProvider;
 import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
 import com.dvarahq.providers.mistral.MistralProvider;
 import com.dvarahq.providers.moonshot.MoonshotProvider;
+import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
+import com.dvarahq.providers.openrouter.OpenRouterProvider;
+import com.dvarahq.providers.perplexity.PerplexityProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
 import com.dvarahq.providers.mock.MatcherEvaluator;
@@ -38,6 +44,8 @@ import com.dvarahq.providers.mock.MockScenarioWatcher;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.sambanova.SambaNovaProvider;
+import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +57,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.beans.factory.ObjectProvider;
 import com.dvarahq.core.resilience.ProviderRateLimitTracker;
 import com.dvarahq.providers.support.ProviderRateLimitInterceptor;
+import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
@@ -83,6 +92,14 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
+    static final String PERPLEXITY_BASE_URL = "https://api.perplexity.ai";
+    static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
+    static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
+    static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
+    static final String OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+    static final String FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1";
+    static final String TOGETHER_BASE_URL = "https://api.together.xyz/v1";
+    static final String NVIDIA_NIM_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
     /**
      * Per-credential upstream rate-limit tracker, applied to each secret-based provider's RestClient
@@ -518,6 +535,115 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : GROK_BASE_URL;
         RestClient.Builder builder = clientFor("grok", restClientBuilder, secretProvider);
         return new GrokProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(VllmProvider.class)
+    @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.vllm.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.vllm.enabled:false}' == 'true') "
+            + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.vllm.base-url:}')")
+    public VllmProvider vllmProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getVllm();
+        String baseUrl = cfg.getBaseUrl();
+        RestClient.Builder builder = clientFor("vllm", restClientBuilder, secretProvider);
+        return new VllmProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(NvidiaNimProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.nvidia-nim.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.nvidia-nim.enabled:false}' == 'true'")
+    public NvidiaNimProvider nvidiaNimProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getNvidiaNim();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : NVIDIA_NIM_BASE_URL;
+        RestClient.Builder builder = clientFor("nvidia-nim", restClientBuilder, secretProvider);
+        return new NvidiaNimProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(TogetherProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.together.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.together.enabled:false}' == 'true'")
+    public TogetherProvider togetherProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getTogether();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : TOGETHER_BASE_URL;
+        RestClient.Builder builder = clientFor("together", restClientBuilder, secretProvider);
+        return new TogetherProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(FireworksProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.fireworks.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.fireworks.enabled:false}' == 'true'")
+    public FireworksProvider fireworksProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getFireworks();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : FIREWORKS_BASE_URL;
+        RestClient.Builder builder = clientFor("fireworks", restClientBuilder, secretProvider);
+        return new FireworksProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(OpenRouterProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.openrouter.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.openrouter.enabled:false}' == 'true'")
+    public OpenRouterProvider openRouterProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getOpenrouter();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : OPENROUTER_BASE_URL;
+        RestClient.Builder builder = clientFor("openrouter", restClientBuilder, secretProvider);
+        return new OpenRouterProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(DeepInfraProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.deepinfra.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.deepinfra.enabled:false}' == 'true'")
+    public DeepInfraProvider deepInfraProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getDeepinfra();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : DEEPINFRA_BASE_URL;
+        RestClient.Builder builder = clientFor("deepinfra", restClientBuilder, secretProvider);
+        return new DeepInfraProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(CerebrasProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.cerebras.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.cerebras.enabled:false}' == 'true'")
+    public CerebrasProvider cerebrasProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getCerebras();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : CEREBRAS_BASE_URL;
+        RestClient.Builder builder = clientFor("cerebras", restClientBuilder, secretProvider);
+        return new CerebrasProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SambaNovaProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.sambanova.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.sambanova.enabled:false}' == 'true'")
+    public SambaNovaProvider sambaNovaProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getSambanova();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : SAMBANOVA_BASE_URL;
+        RestClient.Builder builder = clientFor("sambanova", restClientBuilder, secretProvider);
+        return new SambaNovaProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(PerplexityProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.perplexity.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.perplexity.enabled:false}' == 'true'")
+    public PerplexityProvider perplexityProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getPerplexity();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : PERPLEXITY_BASE_URL;
+        RestClient.Builder builder = clientFor("perplexity", restClientBuilder, secretProvider);
+        return new PerplexityProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

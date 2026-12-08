@@ -122,6 +122,34 @@ dvara:
       grok:
         enabled: ${XAI_ENABLED:false}
         api-key: ${XAI_API_KEY:}
+      vllm:
+        enabled: ${VLLM_ENABLED:false}
+        api-key: ${VLLM_API_KEY:}
+        base-url: ${VLLM_BASE_URL:}
+      nvidia-nim:
+        enabled: ${NVIDIA_ENABLED:false}
+        api-key: ${NVIDIA_API_KEY:}
+      together:
+        enabled: ${TOGETHER_ENABLED:false}
+        api-key: ${TOGETHER_API_KEY:}
+      fireworks:
+        enabled: ${FIREWORKS_ENABLED:false}
+        api-key: ${FIREWORKS_API_KEY:}
+      openrouter:
+        enabled: ${OPENROUTER_ENABLED:false}
+        api-key: ${OPENROUTER_API_KEY:}
+      deepinfra:
+        enabled: ${DEEPINFRA_ENABLED:false}
+        api-key: ${DEEPINFRA_API_KEY:}
+      cerebras:
+        enabled: ${CEREBRAS_ENABLED:false}
+        api-key: ${CEREBRAS_API_KEY:}
+      sambanova:
+        enabled: ${SAMBANOVA_ENABLED:false}
+        api-key: ${SAMBANOVA_API_KEY:}
+      perplexity:
+        enabled: ${PERPLEXITY_ENABLED:false}
+        api-key: ${PERPLEXITY_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

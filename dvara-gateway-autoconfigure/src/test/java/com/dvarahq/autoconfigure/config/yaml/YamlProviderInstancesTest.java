@@ -30,7 +30,7 @@ class YamlProviderInstancesTest {
     void twoInstancesOfOneTypeAreValid() {
         GatewayYamlConfig config = new GatewayYamlConfig();
         config.setProviders(List.of(
-                instance("together", "https://api.together.xyz/v1", List.of("meta-llama/Llama-3.3-70B")),
+                instance("lab-host", "https://llm.lab.example/v1", List.of("meta-llama/Llama-3.3-70B")),
                 instance("local-vllm", "http://vllm:8000/v1", List.of("qwen-*"))));
 
         assertThat(GatewayYamlLoader.validate(config)).isEmpty();
@@ -52,25 +52,25 @@ class YamlProviderInstancesTest {
     @Test
     void anInstanceMapsUnderItsName() {
         Map<String, Object> props = new HashMap<>();
-        YamlProviderInstances.mapTo(instance("together", " https://api.together.xyz/v1 ",
+        YamlProviderInstances.mapTo(instance("lab-host", " https://llm.lab.example/v1 ",
                 List.of("llama-3", "mixtral-*")), props);
 
         assertThat(props)
-                .containsEntry("dvara.llm-gateway.providers.instances.together.type", "openai-compatible")
-                .containsEntry("dvara.llm-gateway.providers.instances.together.base-url", "https://api.together.xyz/v1")
-                .containsEntry("dvara.llm-gateway.providers.instances.together.api-key", "key-together")
-                .containsEntry("dvara.llm-gateway.providers.instances.together.models[0]", "llama-3")
-                .containsEntry("dvara.llm-gateway.providers.instances.together.models[1]", "mixtral-*")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.type", "openai-compatible")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.base-url", "https://llm.lab.example/v1")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.api-key", "key-lab-host")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.models[0]", "llama-3")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.models[1]", "mixtral-*")
                 .doesNotContainKey("dvara.llm-gateway.providers.openai.api-key");
     }
 
     @Test
     void twoInstancesMayNotShareAName() {
         List<String> problems = YamlProviderInstances.problems(List.of(
-                instance("together", "https://a/v1", List.of("m1")),
-                instance("together", "https://b/v1", List.of("m2"))));
+                instance("lab-host", "https://a/v1", List.of("m1")),
+                instance("lab-host", "https://b/v1", List.of("m2"))));
 
-        assertThat(problems).containsExactly("providers[1].name: 'together' is already the name of providers[0]; "
+        assertThat(problems).containsExactly("providers[1].name: 'lab-host' is already the name of providers[0]; "
                 + "each instance needs its own name");
     }
 
@@ -111,7 +111,7 @@ class YamlProviderInstancesTest {
     @Test
     void openaiCompatibleWithoutModelsIsStillCheckedAsAnInstance() {
         GatewayYamlConfig.ProviderEntry entry = new GatewayYamlConfig.ProviderEntry();
-        entry.setName("together");
+        entry.setName("lab-host");
         entry.setType("openai-compatible");
         entry.setBaseUrl("https://a/v1");
         entry.setApiKey("k");
@@ -123,43 +123,50 @@ class YamlProviderInstancesTest {
     }
 
     @Test
-    void aPresetStandsInForTheBaseUrl() {
-        GatewayYamlConfig.ProviderEntry entry = instance("fireworks", null, List.of("accounts/fireworks/models/*"));
+    void aRemovedPresetIsNamedWithTheProviderThatReplacedIt() {
+        GatewayYamlConfig.ProviderEntry entry = instance("fw", null, List.of("accounts/fireworks/models/*"));
         entry.setPreset("fireworks");
-        GatewayYamlConfig config = new GatewayYamlConfig();
-        config.setProviders(List.of(entry));
 
-        assertThat(GatewayYamlLoader.validate(config)).isEmpty();
-        Map<String, Object> props = new HashMap<>();
-        YamlProviderInstances.mapTo(entry, props);
-        assertThat(props)
-                .containsEntry("dvara.llm-gateway.providers.instances.fireworks.preset", "fireworks")
-                .doesNotContainKey("dvara.llm-gateway.providers.instances.fireworks.base-url");
+        assertThat(YamlProviderInstances.problems(List.of(entry))).containsExactly(
+                "providers[0].preset: presets were removed. fireworks is now a provider of its own: set "
+                        + "FIREWORKS_API_KEY (or FIREWORKS_ENABLED=true) and route models as fireworks/<model>, or "
+                        + "give this instance its own base URL.");
     }
 
     @Test
-    void withoutAPresetTheBaseUrlIsStillRequired() {
-        assertThat(YamlProviderInstances.problems(List.of(instance("together", null, List.of("m")))))
-                .containsExactly("providers[0].base_url: required for a named instance, the host's API root, "
-                        + "unless a preset names the host");
+    void aRemovedPresetBesideABaseUrlStillMaps() {
+        GatewayYamlConfig.ProviderEntry entry = instance("fw", "https://llm.lab.example/v1", List.of("m"));
+        entry.setPreset("fireworks");
+
+        assertThat(YamlProviderInstances.problems(List.of(entry))).isEmpty();
+        Map<String, Object> props = new HashMap<>();
+        YamlProviderInstances.mapTo(entry, props);
+        assertThat(props).containsEntry("dvara.llm-gateway.providers.instances.fw.base-url",
+                "https://llm.lab.example/v1").doesNotContainKey("dvara.llm-gateway.providers.instances.fw.preset");
+    }
+
+    @Test
+    void aNamedInstanceNeedsABaseUrl() {
+        assertThat(YamlProviderInstances.problems(List.of(instance("lab-host", null, List.of("m")))))
+                .containsExactly("providers[0].base_url: required for a named instance, the host's API root");
     }
 
     @Test
     void dropFieldsMapUnderTheInstance() {
-        GatewayYamlConfig.ProviderEntry entry = instance("together", "https://a/v1", List.of("m"));
+        GatewayYamlConfig.ProviderEntry entry = instance("lab-host", "https://a/v1", List.of("m"));
         entry.setDropFields(List.of(" parallel_tool_calls ", "seed"));
         Map<String, Object> props = new HashMap<>();
         YamlProviderInstances.mapTo(entry, props);
 
         assertThat(YamlProviderInstances.problems(List.of(entry))).isEmpty();
         assertThat(props)
-                .containsEntry("dvara.llm-gateway.providers.instances.together.drop-fields[0]", "parallel_tool_calls")
-                .containsEntry("dvara.llm-gateway.providers.instances.together.drop-fields[1]", "seed");
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.drop-fields[0]", "parallel_tool_calls")
+                .containsEntry("dvara.llm-gateway.providers.instances.lab-host.drop-fields[1]", "seed");
     }
 
     @Test
     void theFieldsEveryRequestNeedsCannotBeDropped() {
-        GatewayYamlConfig.ProviderEntry entry = instance("together", "https://a/v1", List.of("m"));
+        GatewayYamlConfig.ProviderEntry entry = instance("lab-host", "https://a/v1", List.of("m"));
         entry.setDropFields(List.of("messages", "model", "stream", ""));
 
         assertThat(YamlProviderInstances.problems(List.of(entry))).containsExactly(

@@ -104,8 +104,8 @@ public class GatewayYamlConfig {
         private List<String> models;
 
         /**
-         * A named instance's known host, for example {@code together}: it gives the hosted API root, so
-         * {@code base_url} may be left out. Read only on a named instance.
+         * Removed: the known hosts are providers of their own. Read only so that a file which still sets it gets one
+         * plain line naming the provider that replaced it.
          */
         private String preset;
 

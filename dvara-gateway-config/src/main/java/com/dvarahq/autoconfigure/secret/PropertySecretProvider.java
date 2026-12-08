@@ -123,6 +123,15 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.moonshot.api-key" -> properties.getProviders().getMoonshot().getApiKey();
             case "provider.chatglm.api-key" -> properties.getProviders().getChatglm().getApiKey();
             case "provider.grok.api-key" -> properties.getProviders().getGrok().getApiKey();
+            case "provider.vllm.api-key" -> properties.getProviders().getVllm().getApiKey();
+            case "provider.nvidia-nim.api-key" -> properties.getProviders().getNvidiaNim().getApiKey();
+            case "provider.together.api-key" -> properties.getProviders().getTogether().getApiKey();
+            case "provider.fireworks.api-key" -> properties.getProviders().getFireworks().getApiKey();
+            case "provider.openrouter.api-key" -> properties.getProviders().getOpenrouter().getApiKey();
+            case "provider.deepinfra.api-key" -> properties.getProviders().getDeepinfra().getApiKey();
+            case "provider.cerebras.api-key" -> properties.getProviders().getCerebras().getApiKey();
+            case "provider.sambanova.api-key" -> properties.getProviders().getSambanova().getApiKey();
+            case "provider.perplexity.api-key" -> properties.getProviders().getPerplexity().getApiKey();
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();
             case "provider.vertex-ai.credentials" -> properties.getProviders().getVertexAi().getCredentials();
