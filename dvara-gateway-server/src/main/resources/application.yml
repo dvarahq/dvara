@@ -141,6 +141,9 @@ dvara:
       deepinfra:
         enabled: ${DEEPINFRA_ENABLED:false}
         api-key: ${DEEPINFRA_API_KEY:}
+      cerebras:
+        enabled: ${CEREBRAS_ENABLED:false}
+        api-key: ${CEREBRAS_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

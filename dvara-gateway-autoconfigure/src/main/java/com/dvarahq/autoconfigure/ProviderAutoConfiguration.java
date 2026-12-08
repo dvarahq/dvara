@@ -20,6 +20,7 @@ import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
+import com.dvarahq.providers.cerebras.CerebrasProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
 import com.dvarahq.providers.deepinfra.DeepInfraProvider;
@@ -89,6 +90,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
+    static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
     static final String OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
     static final String FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1";
@@ -602,6 +604,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : DEEPINFRA_BASE_URL;
         RestClient.Builder builder = clientFor("deepinfra", restClientBuilder, secretProvider);
         return new DeepInfraProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(CerebrasProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.cerebras.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.cerebras.enabled:false}' == 'true'")
+    public CerebrasProvider cerebrasProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getCerebras();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : CEREBRAS_BASE_URL;
+        RestClient.Builder builder = clientFor("cerebras", restClientBuilder, secretProvider);
+        return new CerebrasProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

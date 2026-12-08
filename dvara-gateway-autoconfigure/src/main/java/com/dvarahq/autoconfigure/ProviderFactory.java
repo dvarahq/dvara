@@ -21,6 +21,7 @@ import com.dvarahq.providers.ProviderTypes;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
+import com.dvarahq.providers.cerebras.CerebrasProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
 import com.dvarahq.providers.deepinfra.DeepInfraProvider;
@@ -147,6 +148,8 @@ public class ProviderFactory {
             case "openrouter" -> new OpenRouterProvider(secret(), or(url, ProviderAutoConfiguration.OPENROUTER_BASE_URL),
                     keyed(type, base));
             case "deepinfra" -> new DeepInfraProvider(secret(), or(url, ProviderAutoConfiguration.DEEPINFRA_BASE_URL),
+                    keyed(type, base));
+            case "cerebras" -> new CerebrasProvider(secret(), or(url, ProviderAutoConfiguration.CEREBRAS_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
