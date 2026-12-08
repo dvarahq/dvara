@@ -33,17 +33,16 @@ import java.util.regex.Pattern;
  *     base_url: https://api.together.xyz/v1
  *     api_key: ${TOGETHER_API_KEY}
  *     models: [meta-llama/Llama-3.3-70B-Instruct-Turbo]
- *   - name: fireworks
+ *   - name: lab-vllm
  *     type: openai-compatible
- *     preset: fireworks          # gives the hosted base_url
- *     api_key: ${FIREWORKS_API_KEY}
- *     models: [accounts/fireworks/models/*]
+ *     base_url: http://vllm.internal:8000/v1
+ *     api_key: ${LAB_VLLM_API_KEY}
+ *     models: [meta-llama/*]
  *     drop_fields: [parallel_tool_calls]
  * </pre>
  *
- * <p>{@code preset} names a known host and stands in for its {@code base_url}. Which presets exist, and whether one
- * needs a base URL of its own (a self-hosted server does), is checked when the gateway starts, where the provider
- * library is on the class path.
+ * <p>A named instance is compatible but uncertified: it runs any host that speaks OpenAI's chat API, without the
+ * per-host handling a host's own adapter has. A host with an adapter is configured as that provider instead.
  *
  * <p>An entry is an instance when it lists {@code models}. An entry without them is the type's single provider, read
  * by {@link YamlProviderType} exactly as before, so a file written for one provider per type keeps working unchanged.
@@ -68,8 +67,7 @@ public final class YamlProviderInstances {
 
     /** Whether the entry is a named instance rather than its type's single provider. */
     public static boolean isInstance(GatewayYamlConfig.ProviderEntry entry) {
-        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()))
-                || trim(entry.getPreset()) != null;
+        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()));
     }
 
     /**
@@ -108,9 +106,8 @@ public final class YamlProviderInstances {
                             + "]; each instance needs its own name");
                 }
             }
-            if (trim(entry.getBaseUrl()) == null && trim(entry.getPreset()) == null) {
-                problems.add(prefix + ".base_url: required for a named instance, the host's API root, unless a "
-                        + "preset names the host");
+            if (trim(entry.getBaseUrl()) == null) {
+                problems.add(prefix + ".base_url: required for a named instance, the host's API root");
             }
             if (trim(entry.getApiKey()) == null) {
                 problems.add(prefix + ".api_key: required for a named instance");
@@ -142,7 +139,7 @@ public final class YamlProviderInstances {
             }
             if (!isBlank(entry.getAccessKey()) || !isBlank(entry.getSecretKey()) || !isBlank(entry.getProject())
                     || !isBlank(entry.getCredentialsFile()) || !isBlank(entry.getRegion())) {
-                problems.add(prefix + ": a named instance reads name, type, preset, base_url, api_key, models and "
+                problems.add(prefix + ": a named instance reads name, type, base_url, api_key, models and "
                         + "drop_fields only");
             }
         }
@@ -157,7 +154,6 @@ public final class YamlProviderInstances {
         }
         String p = PREFIX + name.toLowerCase(Locale.ROOT) + ".";
         props.put(p + "type", OPENAI_COMPATIBLE);
-        putIfNotBlank(props, p + "preset", entry.getPreset());
         putIfNotBlank(props, p + "base-url", entry.getBaseUrl());
         putIfNotBlank(props, p + "api-key", entry.getApiKey());
         List<String> models = entry.getModels() == null ? List.of() : entry.getModels();

@@ -73,15 +73,7 @@ public class GatewayProperties {
     public static class InstanceConfig {
         /** The adapter the instance runs on. Only {@code openai-compatible} is accepted. */
         private String type = "openai-compatible";
-        /**
-         * A known host, for example {@code together} or {@code vllm}: it gives the hosted API root, so
-         * {@code base-url} may be left out. Optional; a self-hosted preset ({@code vllm}) still needs a base URL.
-         */
-        private String preset;
-        /**
-         * The host's API root, for example {@code https://api.together.xyz/v1}. Required unless {@code preset} names
-         * a hosted service; when both are set, this wins.
-         */
+        /** The host's API root, for example {@code http://vllm.internal:8000/v1}. Required. */
         private String baseUrl;
         /** The key sent as {@code Authorization: Bearer}. Read as the secret {@code provider.<name>.api-key}. */
         private String apiKey;

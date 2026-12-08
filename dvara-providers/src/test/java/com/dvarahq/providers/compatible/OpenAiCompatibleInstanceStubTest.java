@@ -22,8 +22,6 @@ import com.dvarahq.core.model.SseChunk;
 import com.dvarahq.core.model.ToolDefinition;
 import com.dvarahq.core.secret.SecretProvider;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -42,14 +40,14 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Each preset against a stub of its host: a chat, a stream and a tool call, sent to the preset's address with the
- * instance's key. A live run against the real hosts is {@code CompatiblePresetLiveSmokeTest}, which needs real keys
- * and runs only when they are given.
+ * A named OpenAI-compatible instance against a stub host: a chat, a stream and a tool call, sent to the instance's
+ * base URL with its key, and the request fields it drops. A named instance is compatible but uncertified; a host with
+ * its own adapter is tested in that adapter's package.
  */
-class CompatiblePresetStubSmokeTest {
+class OpenAiCompatibleInstanceStubTest {
 
-    /** The address used for the self-hosted preset, which has none of its own. */
-    private static final String SELF_HOSTED = "http://vllm.test:8000/v1";
+    private static final String NAME = "lab-host";
+    private static final String BASE_URL = "http://lab-host.test:8000/v1";
 
     private static final String ANSWER = """
             {"id":"c1","object":"chat.completion","created":1,"model":"m",
@@ -76,12 +74,11 @@ class CompatiblePresetStubSmokeTest {
 
             """;
 
-    @ParameterizedTest
-    @EnumSource(CompatiblePreset.class)
-    void chat(CompatiblePreset preset) {
-        Stub stub = stub(preset);
+    @Test
+    void chat() {
+        Stub stub = stub(List.of());
         stub.server.expect(requestTo(stub.baseUrl + "/chat/completions"))
-                .andExpect(header("Authorization", "Bearer key-" + preset.id()))
+                .andExpect(header("Authorization", "Bearer key-" + NAME))
                 .andExpect(jsonPath("$.model").value("m"))
                 .andRespond(withSuccess(ANSWER, MediaType.APPLICATION_JSON));
 
@@ -92,12 +89,11 @@ class CompatiblePresetStubSmokeTest {
         assertThat(response.getUsage().getTotalTokens()).isEqualTo(4);
     }
 
-    @ParameterizedTest
-    @EnumSource(CompatiblePreset.class)
-    void stream(CompatiblePreset preset) {
-        Stub stub = stub(preset);
+    @Test
+    void stream() {
+        Stub stub = stub(List.of());
         stub.server.expect(requestTo(stub.baseUrl + "/chat/completions"))
-                .andExpect(header("Authorization", "Bearer key-" + preset.id()))
+                .andExpect(header("Authorization", "Bearer key-" + NAME))
                 .andExpect(jsonPath("$.stream").value(true))
                 .andExpect(jsonPath("$.stream_options.include_usage").value(true))
                 .andRespond(withSuccess(STREAM, MediaType.TEXT_EVENT_STREAM));
@@ -110,10 +106,9 @@ class CompatiblePresetStubSmokeTest {
                 .satisfies(u -> assertThat(u.getTotalTokens()).isEqualTo(5)));
     }
 
-    @ParameterizedTest
-    @EnumSource(CompatiblePreset.class)
-    void toolCall(CompatiblePreset preset) {
-        Stub stub = stub(preset);
+    @Test
+    void toolCall() {
+        Stub stub = stub(List.of());
         stub.server.expect(requestTo(stub.baseUrl + "/chat/completions"))
                 .andExpect(jsonPath("$.tools[0].function.name").value("get_weather"))
                 .andRespond(withSuccess(TOOL_ANSWER, MediaType.APPLICATION_JSON));
@@ -134,7 +129,7 @@ class CompatiblePresetStubSmokeTest {
     /** A host that refuses a field: it is removed from the chat body, and the rest is sent as before. */
     @Test
     void droppedFieldsAreNotSent() {
-        Stub stub = stub(CompatiblePreset.TOGETHER, List.of("seed", "user"));
+        Stub stub = stub(List.of("seed", "user"));
         stub.server.expect(requestTo(stub.baseUrl + "/chat/completions"))
                 .andExpect(jsonPath("$.seed").doesNotExist())
                 .andExpect(jsonPath("$.user").doesNotExist())
@@ -149,7 +144,7 @@ class CompatiblePresetStubSmokeTest {
     /** Dropping stream_options stops a stream asking for usage; the stream itself still runs. */
     @Test
     void droppingStreamOptionsStopsAskingForUsage() {
-        Stub stub = stub(CompatiblePreset.VLLM, List.of("stream_options"));
+        Stub stub = stub(List.of("stream_options"));
         stub.server.expect(requestTo(stub.baseUrl + "/chat/completions"))
                 .andExpect(jsonPath("$.stream").value(true))
                 .andExpect(jsonPath("$.stream_options").doesNotExist())
@@ -180,19 +175,14 @@ class CompatiblePresetStubSmokeTest {
         return out;
     }
 
-    private static Stub stub(CompatiblePreset preset) {
-        return stub(preset, List.of());
-    }
-
-    private static Stub stub(CompatiblePreset preset, List<String> dropFields) {
-        String baseUrl = preset.defaultBaseUrl().orElse(SELF_HOSTED);
+    private static Stub stub(List<String> dropFields) {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SecretProvider secrets = key -> Optional.of("key-" + preset.id())
-                .filter(k -> key.equals("provider." + preset.id() + ".api-key"));
-        var provider = new OpenAiCompatibleInstanceProvider(preset.id(), List.of("m"), dropFields, secrets, baseUrl,
+        SecretProvider secrets = key -> Optional.of("key-" + NAME)
+                .filter(k -> key.equals("provider." + NAME + ".api-key"));
+        var provider = new OpenAiCompatibleInstanceProvider(NAME, List.of("m"), dropFields, secrets, BASE_URL,
                 builder);
-        return new Stub(baseUrl, server, provider);
+        return new Stub(BASE_URL, server, provider);
     }
 
     private record Stub(String baseUrl, MockRestServiceServer server, OpenAiCompatibleInstanceProvider provider) {

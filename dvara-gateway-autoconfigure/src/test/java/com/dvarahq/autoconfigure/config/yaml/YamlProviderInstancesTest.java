@@ -123,25 +123,9 @@ class YamlProviderInstancesTest {
     }
 
     @Test
-    void aPresetStandsInForTheBaseUrl() {
-        GatewayYamlConfig.ProviderEntry entry = instance("fireworks", null, List.of("accounts/fireworks/models/*"));
-        entry.setPreset("fireworks");
-        GatewayYamlConfig config = new GatewayYamlConfig();
-        config.setProviders(List.of(entry));
-
-        assertThat(GatewayYamlLoader.validate(config)).isEmpty();
-        Map<String, Object> props = new HashMap<>();
-        YamlProviderInstances.mapTo(entry, props);
-        assertThat(props)
-                .containsEntry("dvara.llm-gateway.providers.instances.fireworks.preset", "fireworks")
-                .doesNotContainKey("dvara.llm-gateway.providers.instances.fireworks.base-url");
-    }
-
-    @Test
-    void withoutAPresetTheBaseUrlIsStillRequired() {
+    void aNamedInstanceNeedsABaseUrl() {
         assertThat(YamlProviderInstances.problems(List.of(instance("together", null, List.of("m")))))
-                .containsExactly("providers[0].base_url: required for a named instance, the host's API root, "
-                        + "unless a preset names the host");
+                .containsExactly("providers[0].base_url: required for a named instance, the host's API root");
     }
 
     @Test
