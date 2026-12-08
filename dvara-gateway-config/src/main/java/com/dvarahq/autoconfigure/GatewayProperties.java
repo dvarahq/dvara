@@ -63,6 +63,7 @@ public class GatewayProperties {
         private ProviderConfig openrouter   = new ProviderConfig();
         private ProviderConfig deepinfra    = new ProviderConfig();
         private ProviderConfig cerebras     = new ProviderConfig();
+        private ProviderConfig sambanova    = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();

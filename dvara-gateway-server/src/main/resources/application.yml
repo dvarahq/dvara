@@ -144,6 +144,9 @@ dvara:
       cerebras:
         enabled: ${CEREBRAS_ENABLED:false}
         api-key: ${CEREBRAS_API_KEY:}
+      sambanova:
+        enabled: ${SAMBANOVA_ENABLED:false}
+        api-key: ${SAMBANOVA_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

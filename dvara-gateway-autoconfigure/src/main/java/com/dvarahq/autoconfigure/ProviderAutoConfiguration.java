@@ -43,6 +43,7 @@ import com.dvarahq.providers.mock.MockScenarioWatcher;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import org.slf4j.Logger;
@@ -90,6 +91,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
+    static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
     static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
     static final String OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
@@ -616,6 +618,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : CEREBRAS_BASE_URL;
         RestClient.Builder builder = clientFor("cerebras", restClientBuilder, secretProvider);
         return new CerebrasProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SambaNovaProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.sambanova.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.sambanova.enabled:false}' == 'true'")
+    public SambaNovaProvider sambaNovaProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getSambanova();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : SAMBANOVA_BASE_URL;
+        RestClient.Builder builder = clientFor("sambanova", restClientBuilder, secretProvider);
+        return new SambaNovaProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

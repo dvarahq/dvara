@@ -37,6 +37,7 @@ import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.openrouter.OpenRouterProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
+import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import com.dvarahq.providers.vllm.VllmProvider;
@@ -150,6 +151,8 @@ public class ProviderFactory {
             case "deepinfra" -> new DeepInfraProvider(secret(), or(url, ProviderAutoConfiguration.DEEPINFRA_BASE_URL),
                     keyed(type, base));
             case "cerebras" -> new CerebrasProvider(secret(), or(url, ProviderAutoConfiguration.CEREBRAS_BASE_URL),
+                    keyed(type, base));
+            case "sambanova" -> new SambaNovaProvider(secret(), or(url, ProviderAutoConfiguration.SAMBANOVA_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
