@@ -59,6 +59,7 @@ public enum YamlProviderType {
     DEEPINFRA("deepinfra", Switch.API_KEY, true, false),
     CEREBRAS("cerebras", Switch.API_KEY, true, false),
     SAMBANOVA("sambanova", Switch.API_KEY, true, false),
+    PERPLEXITY("perplexity", Switch.API_KEY, true, false),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
