@@ -135,6 +135,9 @@ dvara:
       fireworks:
         enabled: ${FIREWORKS_ENABLED:false}
         api-key: ${FIREWORKS_API_KEY:}
+      openrouter:
+        enabled: ${OPENROUTER_ENABLED:false}
+        api-key: ${OPENROUTER_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

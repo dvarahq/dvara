@@ -33,6 +33,7 @@ import com.dvarahq.providers.moonshot.MoonshotProvider;
 import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.openrouter.OpenRouterProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
@@ -141,6 +142,8 @@ public class ProviderFactory {
             case "together" -> new TogetherProvider(secret(), or(url, ProviderAutoConfiguration.TOGETHER_BASE_URL),
                     keyed(type, base));
             case "fireworks" -> new FireworksProvider(secret(), or(url, ProviderAutoConfiguration.FIREWORKS_BASE_URL),
+                    keyed(type, base));
+            case "openrouter" -> new OpenRouterProvider(secret(), or(url, ProviderAutoConfiguration.OPENROUTER_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),

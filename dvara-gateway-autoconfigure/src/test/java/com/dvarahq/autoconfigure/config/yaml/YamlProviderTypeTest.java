@@ -88,7 +88,7 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(20);
+        assertThat(registered).hasSize(21);
     }
 
     /** Two providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */

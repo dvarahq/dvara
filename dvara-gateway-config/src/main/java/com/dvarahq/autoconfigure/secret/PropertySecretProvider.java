@@ -127,6 +127,7 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.nvidia-nim.api-key" -> properties.getProviders().getNvidiaNim().getApiKey();
             case "provider.together.api-key" -> properties.getProviders().getTogether().getApiKey();
             case "provider.fireworks.api-key" -> properties.getProviders().getFireworks().getApiKey();
+            case "provider.openrouter.api-key" -> properties.getProviders().getOpenrouter().getApiKey();
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();
             case "provider.vertex-ai.credentials" -> properties.getProviders().getVertexAi().getCredentials();

@@ -60,6 +60,7 @@ public class GatewayProperties {
         private ProviderConfig nvidiaNim    = new ProviderConfig();
         private ProviderConfig together     = new ProviderConfig();
         private ProviderConfig fireworks    = new ProviderConfig();
+        private ProviderConfig openrouter   = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
