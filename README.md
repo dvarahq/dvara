@@ -164,7 +164,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM and Ollama, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI and Ollama, plus a mock provider for tests and demos.
 [Details per provider](https://dvarahq.com/docs/open-source/apis#supported-providers) ·
 [provider docs](https://dvarahq.com/docs/providers).
 
@@ -190,6 +190,7 @@ providers:
 | Qwen | ✅ | — | — | — | — |
 | vLLM | ✅ | ✅ | ✅ | ✅ | — |
 | NVIDIA NIM | ✅ | — | ✅ | — | — |
+| Together AI | ✅ | ✅ | ✅ | ✅ | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
 
 A host with an OpenAI-compatible chat API and no adapter of its own runs as a named instance. A named instance is

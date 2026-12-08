@@ -33,6 +33,7 @@ import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
+import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.beans.factory.ObjectProvider;
@@ -135,6 +136,8 @@ public class ProviderFactory {
                 yield new VllmProvider(secret(), url, keyed(type, base));
             }
             case "nvidia-nim" -> new NvidiaNimProvider(secret(), or(url, ProviderAutoConfiguration.NVIDIA_NIM_BASE_URL),
+                    keyed(type, base));
+            case "together" -> new TogetherProvider(secret(), or(url, ProviderAutoConfiguration.TOGETHER_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),

@@ -44,15 +44,15 @@ class PropertySecretProviderTest {
     /** A named instance's key is read under its own name, and an unknown name has none. */
     @Test
     void getSecret_namedInstanceApiKey_isReadUnderItsName() {
-        GatewayProperties.InstanceConfig together = new GatewayProperties.InstanceConfig();
-        together.setApiKey("key-together");
-        properties.getProviders().getInstances().put("together", together);
+        GatewayProperties.InstanceConfig lab = new GatewayProperties.InstanceConfig();
+        lab.setApiKey("key-lab");
+        properties.getProviders().getInstances().put("lab-host", lab);
 
         PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
 
-        assertThat(provider.getSecret("provider.together.api-key")).hasValue("key-together");
-        assertThat(provider.getSecret("provider.fireworks.api-key")).isEmpty();
-        assertThat(provider.getSecret("provider.together.secret")).isEmpty();
+        assertThat(provider.getSecret("provider.lab-host.api-key")).hasValue("key-lab");
+        assertThat(provider.getSecret("provider.other-host.api-key")).isEmpty();
+        assertThat(provider.getSecret("provider.lab-host.secret")).isEmpty();
     }
 
     @Test
@@ -111,6 +111,7 @@ class PropertySecretProviderTest {
         keyed.put("moonshot", p.getMoonshot());
         keyed.put("chatglm", p.getChatglm());
         keyed.put("grok", p.getGrok());
+        keyed.put("together", p.getTogether());
         keyed.put("nvidia-nim", p.getNvidiaNim());
         keyed.put("vllm", p.getVllm());
         keyed.forEach((name, config) -> config.setApiKey("key-for-" + name));

@@ -129,6 +129,9 @@ dvara:
       nvidia-nim:
         enabled: ${NVIDIA_ENABLED:false}
         api-key: ${NVIDIA_API_KEY:}
+      together:
+        enabled: ${TOGETHER_ENABLED:false}
+        api-key: ${TOGETHER_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

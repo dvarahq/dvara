@@ -39,6 +39,7 @@ import com.dvarahq.providers.mock.MockScenarioWatcher;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +86,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
+    static final String TOGETHER_BASE_URL = "https://api.together.xyz/v1";
     static final String NVIDIA_NIM_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
     /**
@@ -546,6 +548,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : NVIDIA_NIM_BASE_URL;
         RestClient.Builder builder = clientFor("nvidia-nim", restClientBuilder, secretProvider);
         return new NvidiaNimProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(TogetherProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.together.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.together.enabled:false}' == 'true'")
+    public TogetherProvider togetherProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getTogether();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : TOGETHER_BASE_URL;
+        RestClient.Builder builder = clientFor("together", restClientBuilder, secretProvider);
+        return new TogetherProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

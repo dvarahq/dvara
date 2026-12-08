@@ -41,22 +41,22 @@ class ProviderInstanceRegistrarTest {
     @Test
     void twoInstancesOfOneTypeServeDifferentModels() {
         runner.withPropertyValues(
-                "dvara.llm-gateway.providers.instances.together.base-url=https://api.together.example/v1",
-                "dvara.llm-gateway.providers.instances.together.api-key=key-t",
-                "dvara.llm-gateway.providers.instances.together.models[0]=llama-3",
+                "dvara.llm-gateway.providers.instances.lab-host.base-url=https://llm.lab.example/v1",
+                "dvara.llm-gateway.providers.instances.lab-host.api-key=key-t",
+                "dvara.llm-gateway.providers.instances.lab-host.models[0]=llama-3",
                 "dvara.llm-gateway.providers.instances.local-vllm.base-url=http://vllm:8000/v1",
                 "dvara.llm-gateway.providers.instances.local-vllm.api-key=none",
                 "dvara.llm-gateway.providers.instances.local-vllm.models[0]=qwen-*",
                 "dvara.llm-gateway.providers.openai.api-key=sk-openai").run(ctx -> {
             assertThat(ctx).hasNotFailed();
             List<LlmProvider> providers = ctx.getBean(ProviderRegistry.class).current();
-            assertThat(providers).extracting(LlmProvider::name).contains("openai", "together", "local-vllm");
-            assertThat(ctx.getBean(ProviderInstanceRegistrar.beanName("together")))
+            assertThat(providers).extracting(LlmProvider::name).contains("openai", "lab-host", "local-vllm");
+            assertThat(ctx.getBean(ProviderInstanceRegistrar.beanName("lab-host")))
                     .isInstanceOf(OpenAiCompatibleInstanceProvider.class);
-            LlmProvider together = byName(providers, "together");
+            LlmProvider lab = byName(providers, "lab-host");
             LlmProvider vllm = byName(providers, "local-vllm");
-            assertThat(together.supports(chat("llama-3"))).isTrue();
-            assertThat(together.supports(chat("qwen-2.5"))).isFalse();
+            assertThat(lab.supports(chat("llama-3"))).isTrue();
+            assertThat(lab.supports(chat("qwen-2.5"))).isFalse();
             assertThat(vllm.supports(chat("qwen-2.5"))).isTrue();
         });
     }
@@ -70,9 +70,9 @@ class ProviderInstanceRegistrarTest {
     @Test
     void anInstanceWithoutModelsStopsTheStartAndNamesIt() {
         runner.withPropertyValues(
-                "dvara.llm-gateway.providers.instances.together.base-url=https://api.together.example/v1").run(ctx ->
+                "dvara.llm-gateway.providers.instances.lab-host.base-url=https://llm.lab.example/v1").run(ctx ->
                 assertThat(ctx).getFailure()
-                        .hasMessageContaining("dvara.llm-gateway.providers.instances.together.models"));
+                        .hasMessageContaining("dvara.llm-gateway.providers.instances.lab-host.models"));
     }
 
     @Test
