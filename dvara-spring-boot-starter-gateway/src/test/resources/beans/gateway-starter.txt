@@ -377,6 +377,7 @@ propertySourcesPlaceholderConfigurer | org.springframework.context.support.Prope
 providerDispatcher | com.dvarahq.server.service.ProviderDispatcher
 providerFactory | com.dvarahq.autoconfigure.ProviderFactory
 providerHealthRegistry | com.dvarahq.autoconfigure.resilience.Resilience4jProviderHealthRegistry
+providerInstanceRegistrar | com.dvarahq.autoconfigure.ProviderInstanceRegistrar
 providerRegistry | com.dvarahq.core.provider.ProviderRegistry$1
 publicApi | org.springdoc.core.models.GroupedOpenApi
 rateLimitServletFilter | com.dvarahq.server.web.RateLimitServletFilter

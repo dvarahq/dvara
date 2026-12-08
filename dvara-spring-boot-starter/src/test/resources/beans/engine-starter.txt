@@ -99,6 +99,7 @@ propertySecretProvider | com.dvarahq.autoconfigure.secret.PropertySecretProvider
 propertySourcesPlaceholderConfigurer | org.springframework.context.support.PropertySourcesPlaceholderConfigurer
 providerFactory | com.dvarahq.autoconfigure.ProviderFactory
 providerHealthRegistry | com.dvarahq.autoconfigure.resilience.Resilience4jProviderHealthRegistry
+providerInstanceRegistrar | com.dvarahq.autoconfigure.ProviderInstanceRegistrar
 providerRegistry | com.dvarahq.core.provider.ProviderRegistry$1
 regionContext | com.dvarahq.autoconfigure.region.PropertyRegionContext
 regionHealthRegistry | com.dvarahq.autoconfigure.region.SingleRegionHealthRegistry

@@ -188,6 +188,30 @@ providers:
 | Cohere, Groq | ✅ | ✅ | ✅ | — | — |
 | DeepSeek, Moonshot, ChatGLM | ✅ | — | ✅ | — | — |
 | Qwen | ✅ | — | — | — | — |
+| A named OpenAI-compatible host | ✅ | — | ✅ | — | — |
+
+Any host with an OpenAI-compatible chat API (vLLM, NVIDIA NIM, Together, Fireworks and others) runs as a named
+instance. Several can stand side by side, each with its own name, base URL, key and models. The name is the provider's
+name in routes, health, circuit breaking, rate limits and the audit log. An instance serves only the models it lists:
+an exact id, or a prefix ending in `*`. Set a smaller context window for one of its models under `model_limits`.
+
+```yaml
+providers:
+  - name: together
+    type: openai-compatible
+    base_url: https://api.together.xyz/v1
+    api_key: ${TOGETHER_API_KEY}
+    models: [meta-llama/Llama-3.3-70B-Instruct-Turbo]
+  - name: local-vllm
+    type: openai-compatible
+    base_url: http://vllm:8000/v1
+    api_key: ${VLLM_API_KEY}
+    models: ["qwen2.5-*"]
+```
+
+An entry without `models` is its type's single provider, as before; its `name` is not read, so an existing file
+needs no change. To move a host you reached through `type: openai` with its `base_url` to an instance, give it a name
+of its own, set `type: openai-compatible`, list its models, and route its models to the new name.
 
 ## Use it as a library
 

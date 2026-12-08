@@ -271,6 +271,38 @@ class GatewayConfigEnvironmentPostProcessorTest {
                 .isEqualTo("true");
     }
 
+    /** Two named instances of one type become two property blocks under their names, beside the type's provider. */
+    @Test
+    void namedInstancesInTheFileBecomeInstanceProperties() throws IOException {
+        StandardEnvironment environment = environmentWith("""
+                providers:
+                  - type: openai
+                    api_key: sk-openai
+                  - name: together
+                    type: openai-compatible
+                    base_url: https://api.together.example/v1
+                    api_key: key-t
+                    models: [llama-3]
+                  - name: local-vllm
+                    type: openai-compatible
+                    base_url: http://vllm:8000/v1
+                    api_key: none
+                    models: [qwen-*]
+                """);
+
+        new GatewayConfigEnvironmentPostProcessor().postProcessEnvironment(environment, null);
+
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.openai.api-key")).isEqualTo("sk-openai");
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.together.base-url"))
+                .isEqualTo("https://api.together.example/v1");
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.together.models[0]"))
+                .isEqualTo("llama-3");
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.local-vllm.api-key"))
+                .isEqualTo("none");
+        assertThat(environment.getProperty("dvara.llm-gateway.providers.instances.local-vllm.models[0]"))
+                .isEqualTo("qwen-*");
+    }
+
     private StandardEnvironment environmentWith(String yaml) throws IOException {
         Path file = dir.resolve("gateway.yaml");
         Files.writeString(file, yaml);
