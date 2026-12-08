@@ -103,6 +103,12 @@ public class GatewayYamlConfig {
          */
         private List<String> models;
 
+        /**
+         * Removed: the known hosts are providers of their own. Read only so that a file which still sets it gets one
+         * plain line naming the provider that replaced it.
+         */
+        private String preset;
+
         /** Request fields a named instance's host refuses, removed from every request it sends. */
         @JsonProperty("drop_fields")
         private List<String> dropFields;

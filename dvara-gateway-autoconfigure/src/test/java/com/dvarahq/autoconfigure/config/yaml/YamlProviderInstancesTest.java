@@ -123,6 +123,29 @@ class YamlProviderInstancesTest {
     }
 
     @Test
+    void aRemovedPresetIsNamedWithTheProviderThatReplacedIt() {
+        GatewayYamlConfig.ProviderEntry entry = instance("fw", null, List.of("accounts/fireworks/models/*"));
+        entry.setPreset("fireworks");
+
+        assertThat(YamlProviderInstances.problems(List.of(entry))).containsExactly(
+                "providers[0].preset: presets were removed. fireworks is now a provider of its own: set "
+                        + "FIREWORKS_API_KEY (or FIREWORKS_ENABLED=true) and route models as fireworks/<model>, or "
+                        + "give this instance its own base URL.");
+    }
+
+    @Test
+    void aRemovedPresetBesideABaseUrlStillMaps() {
+        GatewayYamlConfig.ProviderEntry entry = instance("fw", "https://llm.lab.example/v1", List.of("m"));
+        entry.setPreset("fireworks");
+
+        assertThat(YamlProviderInstances.problems(List.of(entry))).isEmpty();
+        Map<String, Object> props = new HashMap<>();
+        YamlProviderInstances.mapTo(entry, props);
+        assertThat(props).containsEntry("dvara.llm-gateway.providers.instances.fw.base-url",
+                "https://llm.lab.example/v1").doesNotContainKey("dvara.llm-gateway.providers.instances.fw.preset");
+    }
+
+    @Test
     void aNamedInstanceNeedsABaseUrl() {
         assertThat(YamlProviderInstances.problems(List.of(instance("together", null, List.of("m")))))
                 .containsExactly("providers[0].base_url: required for a named instance, the host's API root");

@@ -15,6 +15,8 @@
  */
 package com.dvarahq.autoconfigure.config.yaml;
 
+import com.dvarahq.autoconfigure.RemovedPresets;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -59,6 +61,8 @@ public final class YamlProviderInstances {
     /** Lower-case letters, digits and dashes, starting with a letter: the name is a property segment and a label. */
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,62}");
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(YamlProviderInstances.class);
+
     /** Request fields a host's quirks may never remove: without them there is no request. */
     static final java.util.Set<String> NEVER_DROPPED = java.util.Set.of("messages", "model", "stream");
 
@@ -67,7 +71,8 @@ public final class YamlProviderInstances {
 
     /** Whether the entry is a named instance rather than its type's single provider. */
     public static boolean isInstance(GatewayYamlConfig.ProviderEntry entry) {
-        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()));
+        return entry.getModels() != null || OPENAI_COMPATIBLE.equalsIgnoreCase(trim(entry.getType()))
+                || trim(entry.getPreset()) != null;
     }
 
     /**
@@ -98,7 +103,7 @@ public final class YamlProviderInstances {
                         + "starting with a letter");
             } else if (YamlProviderType.of(name).isPresent() || OPENAI_COMPATIBLE.equals(name)) {
                 problems.add(prefix + ".name: '" + name + "' is a provider type; give the instance a name of its "
-                        + "own, such as the host's");
+                        + "own, such as the host's" + RemovedPresets.adapter(name).map(a -> ". " + a).orElse(""));
             } else {
                 Integer first = firstByName.putIfAbsent(name, i);
                 if (first != null) {
@@ -107,7 +112,8 @@ public final class YamlProviderInstances {
                 }
             }
             if (trim(entry.getBaseUrl()) == null) {
-                problems.add(prefix + ".base_url: required for a named instance, the host's API root");
+                problems.add(RemovedPresets.notice(prefix + ".preset", entry.getPreset())
+                        .orElse(prefix + ".base_url: required for a named instance, the host's API root"));
             }
             if (trim(entry.getApiKey()) == null) {
                 problems.add(prefix + ".api_key: required for a named instance");
@@ -152,6 +158,7 @@ public final class YamlProviderInstances {
         if (name == null) {
             return;
         }
+        RemovedPresets.notice("providers." + name + ".preset", entry.getPreset()).ifPresent(LOG::warn);
         String p = PREFIX + name.toLowerCase(Locale.ROOT) + ".";
         props.put(p + "type", OPENAI_COMPATIBLE);
         putIfNotBlank(props, p + "base-url", entry.getBaseUrl());

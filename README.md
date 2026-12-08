@@ -209,6 +209,10 @@ An entry without `models` is its type's single provider, as before; its `name` i
 needs no change. To move a host you reached through `type: openai` with its `base_url` to an instance, give it a name
 of its own, set `type: openai-compatible`, list its models, and route its models to the new name.
 
+The `preset` key of 1.20.0 is gone: vLLM, NVIDIA NIM, Together, Fireworks and OpenRouter are providers of their own.
+An instance that still sets `preset` gets one line at startup naming the provider that replaced it and the environment
+variables that switch it on.
+
 A host that refuses a request field OpenAI accepts is handled with `drop_fields`: those top-level fields are removed
 from every request the instance sends. `messages`, `model` and `stream` cannot be dropped. Dropping `stream_options`
 stops streams asking for usage, so they are billed on the token estimate.

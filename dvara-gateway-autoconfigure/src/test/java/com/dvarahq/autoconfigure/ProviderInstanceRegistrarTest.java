@@ -101,6 +101,26 @@ class ProviderInstanceRegistrarTest {
     }
 
     @Test
+    void aRemovedPresetWithoutABaseUrlStopsTheStartNamingItsProvider() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.lab.preset=together",
+                "dvara.llm-gateway.providers.instances.lab.models[0]=llama-3").run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining(
+                        "instances.lab.preset: presets were removed. together is now a provider of its own: set "
+                                + "TOGETHER_API_KEY (or TOGETHER_ENABLED=true)"));
+    }
+
+    @Test
+    void aRemovedPresetBesideABaseUrlStillStarts() {
+        runner.withPropertyValues(
+                "dvara.llm-gateway.providers.instances.lab.preset=vllm",
+                "dvara.llm-gateway.providers.instances.lab.base-url=http://lab.internal:8000/v1",
+                "dvara.llm-gateway.providers.instances.lab.api-key=k",
+                "dvara.llm-gateway.providers.instances.lab.models[0]=llama-3").run(ctx ->
+                assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
     void anInstanceWithoutABaseUrlStopsTheStart() {
         runner.withPropertyValues(
                 "dvara.llm-gateway.providers.instances.local.models[0]=qwen-*").run(ctx ->

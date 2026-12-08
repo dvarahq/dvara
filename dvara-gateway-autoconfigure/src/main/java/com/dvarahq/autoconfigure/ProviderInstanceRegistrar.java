@@ -50,6 +50,8 @@ class ProviderInstanceRegistrar implements BeanDefinitionRegistryPostProcessor, 
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,62}");
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ProviderInstanceRegistrar.class);
+
     private final Environment environment;
     private BeanFactory beanFactory;
 
@@ -69,7 +71,7 @@ class ProviderInstanceRegistrar implements BeanDefinitionRegistryPostProcessor, 
                 .orElse(Map.of());
         for (Map.Entry<String, GatewayProperties.InstanceConfig> e : instances.entrySet()) {
             String name = e.getKey();
-            check(name, e.getValue());
+            check(name, e.getValue(), environment.getProperty(PROPERTY + "." + name + ".preset"));
             RootBeanDefinition definition = new RootBeanDefinition(OpenAiCompatibleInstanceProvider.class,
                     () -> build(name));
             registry.registerBeanDefinition(beanName(name), definition);
@@ -97,15 +99,27 @@ class ProviderInstanceRegistrar implements BeanDefinitionRegistryPostProcessor, 
         return config.getBaseUrl() != null && !config.getBaseUrl().isBlank() ? config.getBaseUrl().strip() : null;
     }
 
-    static void check(String name, GatewayProperties.InstanceConfig config) {
+    /**
+     * Stops the start on an instance that cannot work, with a message naming it. A {@code preset} left over from
+     * before the presets were removed is answered with one line naming the provider that replaced it: a warning when
+     * the instance has its own base URL and still works, the reason for stopping when it has none.
+     */
+    static void check(String name, GatewayProperties.InstanceConfig config, String preset) {
         String where = PROPERTY + "." + name;
         if (!NAME.matcher(name).matches()) {
             throw new IllegalStateException(where + ": the instance name must be lower-case letters, digits and "
                     + "dashes, starting with a letter");
         }
+        java.util.Optional<String> removedPreset = RemovedPresets.notice(where + ".preset", preset);
+        if (removedPreset.isPresent()) {
+            if (config == null || baseUrl(config) == null) {
+                throw new IllegalStateException(removedPreset.get());
+            }
+            LOG.warn(removedPreset.get());
+        }
         if (ProviderTypes.ALL.contains(name) || "mock".equals(name) || "openai-compatible".equals(name)) {
             throw new IllegalStateException(where + ": '" + name + "' is a provider type; give the instance a name "
-                    + "of its own");
+                    + "of its own" + RemovedPresets.adapter(name).map(a -> ". " + a).orElse(""));
         }
         if (config == null || !"openai-compatible".equals(config.getType())) {
             throw new IllegalStateException(where + ".type: only openai-compatible has named instances");
