@@ -23,6 +23,7 @@ import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
+import com.dvarahq.providers.deepinfra.DeepInfraProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
 import com.dvarahq.providers.fireworks.FireworksProvider;
 import com.dvarahq.providers.gemini.GeminiProvider;
@@ -144,6 +145,8 @@ public class ProviderFactory {
             case "fireworks" -> new FireworksProvider(secret(), or(url, ProviderAutoConfiguration.FIREWORKS_BASE_URL),
                     keyed(type, base));
             case "openrouter" -> new OpenRouterProvider(secret(), or(url, ProviderAutoConfiguration.OPENROUTER_BASE_URL),
+                    keyed(type, base));
+            case "deepinfra" -> new DeepInfraProvider(secret(), or(url, ProviderAutoConfiguration.DEEPINFRA_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),

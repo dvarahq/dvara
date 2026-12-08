@@ -56,6 +56,7 @@ public enum YamlProviderType {
     TOGETHER("together", Switch.API_KEY, true, false),
     FIREWORKS("fireworks", Switch.API_KEY, true, false),
     OPENROUTER("openrouter", Switch.API_KEY, true, false),
+    DEEPINFRA("deepinfra", Switch.API_KEY, true, false),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
