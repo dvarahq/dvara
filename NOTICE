@@ -17,13 +17,13 @@ not travel with the artifact. It matters here because `dvara-gateway-server`
 publishes a repackaged jar with the `app` classifier that physically contains
 every runtime dependency named below.
 
-A licence audit of the 121 distinct compile- and runtime-scope dependencies found
-no artifact that cannot be redistributed in an Apache-2.0 product, and no
-artifact without a declared licence. The obligations that do apply are set out
-here.
+A licence audit of the compile- and runtime-scope dependencies found no artifact
+that cannot be redistributed in an Apache-2.0 product, and no artifact without a
+declared licence. The obligations that do apply are set out here; the complete,
+generated list is THIRD-PARTY-NOTICES.md.
 
 --------------------------------------------------------------------------------
-Apache License, Version 2.0 — 108 artifacts
+Apache License, Version 2.0
 --------------------------------------------------------------------------------
 
 Including Spring Boot and the Spring Framework, the Jackson libraries, Apache
@@ -33,10 +33,10 @@ SnakeYAML, Bucket4j, springdoc-openapi, jtokkit's dependencies and OpenTelemetry
 Several of these ship a NOTICE file of their own, whose contents this
 distribution is required to propagate under section 4(d) of the Apache License.
 Those notices are reproduced in the `META-INF` directory of each bundled jar and
-travel with it.
+travel with it, and THIRD-PARTY-NOTICES.md carries each of them word for word.
 
 --------------------------------------------------------------------------------
-MIT License — 5 artifacts
+MIT License
 --------------------------------------------------------------------------------
 
   org.slf4j:slf4j-api              Copyright (c) 2004-2023 QOS.ch Sarl
@@ -68,7 +68,7 @@ carries the MIT notice above: part of its LogstashBasicMarker.java is copied
 from SLF4J, Copyright (c) 2004-2023 QOS.ch Sarl.
 
 --------------------------------------------------------------------------------
-Eclipse Public License 2.0 — 4 artifacts, each dual-licensed
+Eclipse Public License 2.0 — each dual-licensed
 --------------------------------------------------------------------------------
 
 Each of these is offered under two licences. **This distribution elects the
@@ -89,7 +89,7 @@ redistributed unmodified, in binary form. Source is available from the upstream
 projects: https://github.com/qos-ch/logback and https://github.com/jakartaee.
 
 --------------------------------------------------------------------------------
-Eclipse Distribution License 1.0 (BSD 3-Clause) — 2 artifacts
+Eclipse Distribution License 1.0 (BSD 3-Clause)
 --------------------------------------------------------------------------------
 
   jakarta.activation:jakarta.activation-api   Copyright (c) 2018 Oracle and/or
@@ -119,7 +119,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-BSD 2-Clause — 1 artifact
+BSD 2-Clause
 --------------------------------------------------------------------------------
 
   org.hdrhistogram:HdrHistogram    Copyright (c) 2012, 2013, 2014, 2015, 2016
@@ -132,7 +132,7 @@ list of conditions are retained. THIS SOFTWARE IS PROVIDED "AS IS" AND ANY
 EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.
 
 --------------------------------------------------------------------------------
-Public domain — 1 artifact
+Public domain
 --------------------------------------------------------------------------------
 
   aopalliance:aopalliance
@@ -144,18 +144,15 @@ Spring AOP, and it is an interface-only jar.
 
 ================================================================================
 
-The authoritative, generated list of every dependency and its declared licence is
-THIRD-PARTY.md, produced by the build and committed so that it can
-be read without one:
+The authoritative list of every runtime dependency, the licence this distribution
+takes it under, the NOTICE file of each dependency that ships one, and the licence
+text of each dependency not under Apache-2.0 is THIRD-PARTY-NOTICES.md. It is
+generated from each artifact's own licence metadata and jar, and the build fails
+when it is not current:
 
-  ./mvnw org.codehaus.mojo:license-maven-plugin:2.4.0:add-third-party \
-    -Dlicense.excludedScopes=test,provided
-
-That run reads each artifact's own licence metadata rather than inferring from its
-name, which is the check this file's earlier audit could not make: an MPL, CDDL,
-EPL or copyleft artifact with an innocuous name would have passed a name-based
-sweep. It also reports artifacts whose licence cannot be resolved at all, and none
-were found — every one of the 121 declares a licence.
+  ./mvnw org.codehaus.mojo:license-maven-plugin:2.4.0:aggregate-add-third-party \
+    -Dlicense.excludedScopes=test,provided -Dlicense.thirdPartyFilename=THIRD-PARTY.txt
+  python3 scripts/third-party-notices.py target/generated-sources/license/THIRD-PARTY.txt
 
 Nothing above supersedes the licence an artifact itself declares; where the two
 differ, the artifact's own licence governs.
