@@ -70,22 +70,29 @@ public class ProviderDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(ProviderDispatcher.class);
 
-    // OTel GenAI semantic-convention `gen_ai.system` values, keyed on the lower-cased
+    // OTel GenAI semantic-convention `gen_ai.provider.name` values, keyed on the lower-cased
     // DVARA provider name. Providers with an enumerated semconv value are mapped; the
     // OpenAI-compatible long-tail (qwen/moonshot/chatglm/ollama/mock, …) falls back to
     // the lower-cased brand slug.
-    private static final Map<String, String> GEN_AI_SYSTEM = Map.ofEntries(
+    private static final Map<String, String> GEN_AI_PROVIDER_NAME = Map.ofEntries(
             Map.entry("openai", "openai"),
             Map.entry("anthropic", "anthropic"),
             Map.entry("bedrock", "aws.bedrock"),
-            Map.entry("azure-openai", "az.ai.openai"),
+            Map.entry("azure-openai", "azure.ai.openai"),
             Map.entry("gemini", "gcp.gemini"),
             Map.entry("vertex-ai", "gcp.vertex_ai"),
             Map.entry("cohere", "cohere"),
             Map.entry("mistral", "mistral_ai"),
             Map.entry("deepseek", "deepseek"),
             Map.entry("groq", "groq"),
-            Map.entry("grok", "xai"));
+            Map.entry("grok", "x_ai"));
+
+    // The convention deprecated `gen_ai.system` for `gen_ai.provider.name`, and renamed two
+    // values on the way. `gen_ai.system` is still sent, with its old values, so dashboards
+    // built on it keep working; these are the two that differ.
+    private static final Map<String, String> GEN_AI_SYSTEM_OLD_VALUES = Map.of(
+            "azure-openai", "az.ai.openai",
+            "grok", "xai");
 
     /** Asked on every use, so providers added or removed at runtime are seen at once. */
     private final com.dvarahq.core.provider.ProviderRegistry registry;
@@ -192,6 +199,7 @@ public class ProviderDispatcher {
             ProviderCall<ChatResponse> fallbackCall = (p, r) -> {
                 long fbStart = System.nanoTime();
                 ChatResponse fbResponse = p.chat(ProviderShapes.forProvider(p, r));
+                nameServingProvider(obs, p.name());
                 long fbLatencyMs = (System.nanoTime() - fbStart) / 1_000_000;
                 if (latencyTracker != null) {
                     latencyTracker.record(p.name(), r.getModel(), fbLatencyMs);
@@ -262,15 +270,19 @@ public class ProviderDispatcher {
         addGenAiRequestAttrs(obs, primary.name(), req.getModel(), "chat", req.getMaxTokens(), req.getTemperature());
         addSessionId(obs);
         long startNanos = System.nanoTime();
+        ProviderCall<Iterator<SseChunk>> fallbackCall = (p, r) -> {
+            Iterator<SseChunk> stream = p.streamChat(ProviderShapes.forProvider(p, r));
+            nameServingProvider(obs, p.name());
+            return stream;
+        };
         return obs.observe(() -> {
             if (refusal != null) {
                 // Nothing is opened on the refused target; the route's chain may take the call.
-                return afterRefusal(refusal, req, primary, routingCtx, startNanos, (p, r) -> p.streamChat(ProviderShapes.forProvider(p, r)));
+                return afterRefusal(refusal, req, primary, routingCtx, startNanos, fallbackCall);
             }
             if (selection.unavailable() != null) {
                 // The route's provider is paused: nothing is opened on it, and the route's chain takes the call.
-                return attemptFallback(req, primary, selection.unavailable(), routingCtx, startNanos,
-                        (p, r) -> p.streamChat(ProviderShapes.forProvider(p, r)));
+                return attemptFallback(req, primary, selection.unavailable(), routingCtx, startNanos, fallbackCall);
             }
             try {
                 Iterator<SseChunk> stream = primary.streamChat(ProviderShapes.forProvider(primary, req));
@@ -282,7 +294,7 @@ public class ProviderDispatcher {
                 // Only while opening the stream (#7 REQ-CPF-08): once an iterator is returned, a failure
                 // reading it is the caller's, and no second provider starts.
                 if (isFallbackEligible(e)) {
-                    return attemptFallback(req, primary, e, routingCtx, startNanos, (p, r) -> p.streamChat(ProviderShapes.forProvider(p, r)));
+                    return attemptFallback(req, primary, e, routingCtx, startNanos, fallbackCall);
                 }
                 throw e;
             }
@@ -420,7 +432,9 @@ public class ProviderDispatcher {
                             // fallback, and the failed primary's credential does not.
                             setProviderAttribute(fallback.name());
                             clearCredentialFingerprint();
-                            return fallback.embed(request);
+                            EmbeddingResponse served = fallback.embed(request);
+                            nameServingProvider(obs, fallback.name());
+                            return served;
                         } catch (GatewayException fe) {
                             log.warn("Embedding fallback provider [{}] also failed: {}", fallback.name(), fe.getMessage());
                         }
@@ -1059,10 +1073,32 @@ public class ProviderDispatcher {
         }
     }
 
-    /** Maps a DVARA provider name to its OTel GenAI {@code gen_ai.system} value (lower-cased fallback). */
+    /** Maps a DVARA provider name to its OTel GenAI {@code gen_ai.provider.name} value (lower-cased fallback). */
+    private static String genAiProviderName(String providerName) {
+        String key = providerName == null ? "" : providerName.toLowerCase(Locale.ROOT);
+        return GEN_AI_PROVIDER_NAME.getOrDefault(key, key);
+    }
+
+    /** The deprecated {@code gen_ai.system} value: the provider name, with the two values the convention renamed. */
     private static String genAiSystem(String providerName) {
         String key = providerName == null ? "" : providerName.toLowerCase(Locale.ROOT);
-        return GEN_AI_SYSTEM.getOrDefault(key, key);
+        return GEN_AI_SYSTEM_OLD_VALUES.getOrDefault(key, genAiProviderName(providerName));
+    }
+
+    /**
+     * Names on the span the provider that sends the answer. The span starts with the first provider tried; after a
+     * failover the provider that answered replaces it, so the trace shows who served the call. The requested model
+     * stays as it was asked for, and the served model is on the response attributes.
+     */
+    private void nameServingProvider(Observation obs, String providerName) {
+        obs.lowCardinalityKeyValue("provider", providerName);
+        addGenAiProviderAttrs(obs, providerName);
+    }
+
+    private void addGenAiProviderAttrs(Observation obs, String providerName) {
+        if (!genaiSemconvEnabled) return;
+        obs.lowCardinalityKeyValue("gen_ai.provider.name", genAiProviderName(providerName));
+        obs.lowCardinalityKeyValue("gen_ai.system", genAiSystem(providerName));
     }
 
     /**
@@ -1070,7 +1106,8 @@ public class ProviderDispatcher {
      * alongside (never replacing) the existing provider/model attributes. Gated by
      * {@code management.tracing.genai-semconv.enabled} (default true).
      *
-     * <p>{@code gen_ai.system}, {@code gen_ai.request.model} and
+     * <p>{@code gen_ai.provider.name} (and the deprecated {@code gen_ai.system}, kept for dashboards that read it),
+     * {@code gen_ai.request.model} and
      * {@code gen_ai.operation.name} are low-cardinality (bounded sets). The
      * request-specific {@code max_tokens}/{@code temperature} are emitted as
      * high-cardinality so they land on the span without inflating metric tag
@@ -1079,7 +1116,7 @@ public class ProviderDispatcher {
     private void addGenAiRequestAttrs(Observation obs, String providerName, String model,
                                       String operation, Integer maxTokens, Double temperature) {
         if (!genaiSemconvEnabled) return;
-        obs.lowCardinalityKeyValue("gen_ai.system", genAiSystem(providerName));
+        addGenAiProviderAttrs(obs, providerName);
         if (model != null) obs.lowCardinalityKeyValue("gen_ai.request.model", model);
         obs.lowCardinalityKeyValue("gen_ai.operation.name", operation);
         if (maxTokens != null) obs.highCardinalityKeyValue("gen_ai.request.max_tokens", String.valueOf(maxTokens));

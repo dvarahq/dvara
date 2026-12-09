@@ -56,7 +56,8 @@ import static org.mockito.Mockito.when;
  * The OTel GenAI semantic-convention ({@code gen_ai.*}) attributes on the provider spans: they are
  * emitted alongside the existing provider/model/token attributes, {@code gen_ai.system} maps to the
  * convention's value, and they are suppressed when
- * {@code management.tracing.genai-semconv.enabled} is false.
+ * {@code management.tracing.genai-semconv.enabled} is false. After a failover the span names the provider that
+ * answered, not the first one tried.
  */
 class GenAiSemconvTracingTest {
 
@@ -85,9 +86,9 @@ class GenAiSemconvTracingTest {
         observationRegistry = TestObservationRegistry.create();
     }
 
-    private ProviderDispatcher dispatcher(LlmProvider provider) {
+    private ProviderDispatcher dispatcher(LlmProvider... providers) {
         return new ProviderDispatcher(
-                List.of(provider), DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
+                List.of(providers), DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
                 TEST_METRICS, observationRegistry, TEST_LATENCY_TRACKER,
                 TEST_CANARY_COLLECTOR, TestProviders.of(TEST_COST_ESTIMATOR), TEST_SHADOW_DISPATCHER);
     }
@@ -200,6 +201,117 @@ class GenAiSemconvTracingTest {
                 .hasLowCardinalityKeyValue("provider", "OpenAI")
                 .hasLowCardinalityKeyValue("model", "gpt-4o")
                 .hasHighCardinalityKeyValue("input_tokens", "10");
+    }
+
+    @Test
+    void chat_emitsProviderNameAlongsideSystem() {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("OpenAI");
+        when(provider.supports(any())).thenReturn(true);
+        when(provider.chat(any())).thenReturn(chatResponse("resp-1", "gpt-4o", "stop"));
+
+        dispatcher(provider).chat(chatRequest("gpt-4o", null, null));
+
+        TestObservationRegistryAssert.assertThat(observationRegistry)
+                .hasObservationWithNameEqualTo("gateway.provider.chat")
+                .that()
+                .hasLowCardinalityKeyValue("gen_ai.provider.name", "openai")
+                .hasLowCardinalityKeyValue("gen_ai.system", "openai");
+    }
+
+    @Test
+    void genAiProviderName_usesTheCurrentConventionValues() {
+        // The two names the convention changed when gen_ai.system became gen_ai.provider.name.
+        assertProviderName("azure-openai", "azure.ai.openai", "az.ai.openai");
+        assertProviderName("Grok", "x_ai", "xai");
+        // The rest are the same under both keys.
+        assertProviderName("bedrock", "aws.bedrock", "aws.bedrock");
+        assertProviderName("Qwen", "qwen", "qwen");
+    }
+
+    @Test
+    void chat_afterFailover_spanNamesTheProviderThatAnswered() {
+        LlmProvider primary = mock(LlmProvider.class);
+        when(primary.name()).thenReturn("OpenAI");
+        when(primary.supports(any())).thenReturn(true);
+        when(primary.chat(any())).thenThrow(new com.dvarahq.core.exception.GatewayException("PROVIDER_ERROR", "down"));
+        LlmProvider backup = mock(LlmProvider.class);
+        when(backup.name()).thenReturn("anthropic");
+        when(backup.supports(any())).thenReturn(true);
+        when(backup.chat(any())).thenReturn(chatResponse("resp-2", "gpt-4o", "stop"));
+
+        dispatcher(primary, backup).chat(chatRequest("gpt-4o", null, null));
+
+        TestObservationRegistryAssert.assertThat(observationRegistry)
+                .hasObservationWithNameEqualTo("gateway.provider.chat")
+                .that()
+                .hasLowCardinalityKeyValue("provider", "anthropic")
+                .hasLowCardinalityKeyValue("gen_ai.provider.name", "anthropic")
+                .hasLowCardinalityKeyValue("gen_ai.system", "anthropic")
+                .hasLowCardinalityKeyValue("gen_ai.request.model", "gpt-4o");
+    }
+
+    @Test
+    void stream_afterFailover_spanNamesTheProviderThatAnswered() {
+        LlmProvider primary = mock(LlmProvider.class);
+        when(primary.name()).thenReturn("OpenAI");
+        when(primary.supports(any())).thenReturn(true);
+        when(primary.streamChat(any())).thenThrow(new com.dvarahq.core.exception.GatewayException("PROVIDER_ERROR", "down"));
+        LlmProvider backup = mock(LlmProvider.class);
+        when(backup.name()).thenReturn("anthropic");
+        when(backup.supports(any())).thenReturn(true);
+        when(backup.streamChat(any())).thenReturn(List.of(
+                SseChunk.builder().id("id").model("gpt-4o").delta("Hi").done(false).build()).iterator());
+
+        Iterator<SseChunk> result = dispatcher(primary, backup).streamChat(chatRequest("gpt-4o", null, null));
+        assertThat(result.hasNext()).isTrue();
+
+        TestObservationRegistryAssert.assertThat(observationRegistry)
+                .hasObservationWithNameEqualTo("gateway.provider.stream")
+                .that()
+                .hasLowCardinalityKeyValue("provider", "anthropic")
+                .hasLowCardinalityKeyValue("gen_ai.provider.name", "anthropic");
+    }
+
+    @Test
+    void embed_afterFailover_spanNamesTheProviderThatAnswered() {
+        LlmProvider primary = mock(LlmProvider.class);
+        when(primary.name()).thenReturn("OpenAI");
+        when(primary.supportsEmbedding("text-embedding-3-small")).thenReturn(true);
+        when(primary.embed(any())).thenThrow(new com.dvarahq.core.exception.GatewayException("PROVIDER_ERROR", "down"));
+        LlmProvider backup = mock(LlmProvider.class);
+        when(backup.name()).thenReturn("azure-openai");
+        when(backup.supportsEmbedding("text-embedding-3-small")).thenReturn(true);
+        when(backup.embed(any())).thenReturn(
+                EmbeddingResponse.builder().model("text-embedding-3-small").data(List.of()).build());
+
+        dispatcher(primary, backup).embed(
+                EmbeddingRequest.builder().model("text-embedding-3-small").input("hi").build());
+
+        TestObservationRegistryAssert.assertThat(observationRegistry)
+                .hasObservationWithNameEqualTo("gateway.provider.embed")
+                .that()
+                .hasLowCardinalityKeyValue("provider", "azure-openai")
+                .hasLowCardinalityKeyValue("gen_ai.provider.name", "azure.ai.openai")
+                .hasLowCardinalityKeyValue("gen_ai.system", "az.ai.openai");
+    }
+
+    private void assertProviderName(String providerName, String expectedProviderName, String expectedSystem) {
+        TestObservationRegistry reg = TestObservationRegistry.create();
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn(providerName);
+        when(provider.supports(any())).thenReturn(true);
+        when(provider.chat(any())).thenReturn(chatResponse("r", "m", "stop"));
+        ProviderDispatcher d = new ProviderDispatcher(
+                List.of(provider), DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
+                TEST_METRICS, reg, TEST_LATENCY_TRACKER,
+                TEST_CANARY_COLLECTOR, TestProviders.of(TEST_COST_ESTIMATOR), TEST_SHADOW_DISPATCHER);
+        d.chat(chatRequest("m", null, null));
+        TestObservationRegistryAssert.assertThat(reg)
+                .hasObservationWithNameEqualTo("gateway.provider.chat")
+                .that()
+                .hasLowCardinalityKeyValue("gen_ai.provider.name", expectedProviderName)
+                .hasLowCardinalityKeyValue("gen_ai.system", expectedSystem);
     }
 
     private void assertSystem(String providerName, String expectedSystem) {
