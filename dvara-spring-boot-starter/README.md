@@ -12,8 +12,9 @@ auto-configuration does the rest.
 ```
 
 Snapshot versions are not published to Maven Central. Run `./mvnw install` at the root of this
-repository and this one lands in your local Maven repository; a tagged release is published to
-Central.
+repository and this one lands in your local Maven repository. Every release is on GitHub Packages,
+and about one a month is also on Maven Central. A version that is only on GitHub Packages needs a
+token to read it; the [root README](../README.md#where-the-releases-are) says how.
 
 There is no component scan to add and no configuration class to import. A plain
 `@SpringBootApplication` gets these beans:

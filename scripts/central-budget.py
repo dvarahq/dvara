@@ -25,8 +25,9 @@ Three commands:
       Measures a bundle built with -Ddvara.central.skipUpload=true and refuses it if it is over the
       per-release budget, or if this month already has the budgeted number of releases.
 
-scripts/cut-release.sh runs releases-this-month when it plans a release; release.yml runs
-check-bundle before it uploads anything.
+scripts/cut-release.sh runs releases-this-month when it plans a release for Central; release.yml
+runs check-bundle before it uploads anything to Central. A release that check-bundle refuses goes
+to GitHub Packages only.
 
 Environment:
   CENTRAL_BUDGET_OVERRIDE     a reason; the check reports what is over and passes. For a release
@@ -117,9 +118,10 @@ def check_bundle(bundle, version):
     if reason:
         print(f"passing anyway: CENTRAL_BUDGET_OVERRIDE ({reason})")
         return 0
-    print("Nothing was uploaded. Wait for next month, make the bundle smaller, or set the repository")
-    print("variable CENTRAL_BUDGET_OVERRIDE to the reason (after telling central-support@sonatype.com)")
-    print("and re-run the release.")
+    print("Nothing was uploaded to Central; release.yml publishes the release to GitHub Packages only.")
+    print("To put it on Central, wait for next month and cut the next release with PUBLISH_TO_CENTRAL,")
+    print("make the bundle smaller, or set the repository variable CENTRAL_BUDGET_OVERRIDE to the")
+    print("reason (after telling central-support@sonatype.com) and re-run the release.")
     return 1
 
 

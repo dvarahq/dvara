@@ -77,23 +77,39 @@ Requires **JDK 25** and Maven 3.9+ (or the bundled `./mvnw`).
 
 For maintainers.
 
-A pushed version tag builds, tests, publishes the artifacts to Maven Central, attaches the runnable
-jar to a GitHub Release and publishes the image. The upload is released at once, and a version on
-Central can never be deleted or replaced, so the tag is the point of no return.
+A pushed version tag builds, tests, publishes the Maven artifacts, attaches the runnable jar to a
+GitHub Release and publishes the image. Where the Maven artifacts go:
+
+- **GitHub Packages, every release.** `https://maven.pkg.github.com/dvarahq/dvara`. The release
+  workflow publishes them with its own `GITHUB_TOKEN`, so this needs no secret. Reading them needs
+  a token, even though the repository is public: GitHub asks for one for every Maven read. The
+  README says how a user sets it up.
+- **Maven Central, about once a month.** A release goes there as well only when the repository
+  variable `PUBLISH_TO_CENTRAL` is `true` (Settings → Secrets and variables → Actions → Variables).
+  Set it before that release is tagged and delete it once the release has run. The upload is
+  released at once, and a version on Central can never be deleted or replaced, so for that release
+  the tag is the point of no return.
 
 Maven Central limits each organization's releases per calendar month (UTC): 7 releases, 1,000 files
 and 80 MB, shared with every other project the organization publishes. So:
 
-- A release candidate (`--rc`) is not published to Central. It gets the image and a GitHub
-  prerelease with the runnable jar.
+- A release candidate (`--rc`) is published to neither Maven repository. It gets the image and a
+  GitHub prerelease with the runnable jar.
 - The runnable jar (`-app.jar`, about 53 MB) is attached to the GitHub Release, not uploaded to
-  Central. Snapshots still carry it.
-- The budget is 4 releases a month, each at most 180 files and 15 MB. `scripts/cut-release.sh`
-  shows how many releases this month has used, and release.yml measures the bundle and refuses the
-  upload when a release would go over
-  (`scripts/central-budget.py`). For a release that cannot wait, such as a security fix, tell
-  central-support@sonatype.com first, then set the repository variable `CENTRAL_BUDGET_OVERRIDE`
-  to the reason and re-run the release. Delete the variable afterwards.
+  either Maven repository. Snapshots still carry it.
+- The budget is 4 releases a month, each at most 180 files and 15 MB. For a Central release,
+  `scripts/cut-release.sh` shows how many releases this month has used, and release.yml measures
+  the bundle (`scripts/central-budget.py`). A release that would go over is not uploaded to
+  Central: it goes to GitHub Packages only, and the run shows a warning. For a release that must be
+  on Central anyway, such as a security fix, tell central-support@sonatype.com first, then set the
+  repository variable `CENTRAL_BUDGET_OVERRIDE` to the reason and cut the release. Delete the
+  variable afterwards.
+
+Unlike a version on Central, a version on GitHub Packages can be deleted from the package's page,
+but a build that has already resolved it keeps its copy. To publish an existing tag to GitHub
+Packages, for example one released before this, run **release** from the Actions tab with the tag
+and `github-packages` ticked. A version that is there already is left as it is. That run also
+rebuilds the tag's image and updates its GitHub Release, as a run for an existing tag always does.
 
 `scripts/cut-release.sh` makes the tag. It opens a pull request that sets the version, waits for
 the `build` and `gate` checks, squash-merges it and tags the merge commit. A second pull request
