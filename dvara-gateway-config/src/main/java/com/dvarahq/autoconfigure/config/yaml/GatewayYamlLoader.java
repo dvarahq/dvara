@@ -338,6 +338,8 @@ public final class GatewayYamlLoader {
             }
         }
 
+        errors.addAll(YamlBudgetSections.problems(config, servedWorkspaces));
+
         return errors;
     }
 
@@ -416,7 +418,7 @@ public final class GatewayYamlLoader {
      * this file serves: a typo scopes the entry to a workspace no request carries, so it applies to
      * nothing while the boot log still counts it as loaded. No workspace means every workspace.
      */
-    private static void reportWorkspace(List<String> errors, String field, String workspace, Set<String> served) {
+    static void reportWorkspace(List<String> errors, String field, String workspace, Set<String> served) {
         if (blank(workspace)) {
             return;
         }

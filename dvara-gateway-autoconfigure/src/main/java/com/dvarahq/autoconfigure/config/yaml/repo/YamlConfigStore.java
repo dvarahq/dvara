@@ -87,9 +87,18 @@ public final class YamlConfigStore {
     private final List<OutputSchemaConfig> schemas;
     private final Map<String, PromptTemplate> templatesById;
     private final List<PromptTemplate> templates;
+    private final java.util.Set<String> sectionsReadElsewhere;
 
     public YamlConfigStore(GatewayYamlConfig config) {
         Instant now = Instant.now();
+        java.util.Set<String> elsewhere = new java.util.LinkedHashSet<>();
+        if (!nullSafe(config.getBudgetCaps()).isEmpty()) {
+            elsewhere.add("budget_caps");
+        }
+        if (!nullSafe(config.getModelPrices()).isEmpty()) {
+            elsewhere.add("model_prices");
+        }
+        this.sectionsReadElsewhere = java.util.Collections.unmodifiableSet(elsewhere);
         Map<String, Workspace> workspaces = new LinkedHashMap<>();
         Map<String, Map<String, String>> credentials = new LinkedHashMap<>();
 
@@ -349,6 +358,14 @@ public final class YamlConfigStore {
 
     private static <T> List<T> nullSafe(List<T> list) {
         return list != null ? list : List.of();
+    }
+
+    /**
+     * The sections this file declares that the store does not serve: {@code budget_caps} and
+     * {@code model_prices}, when present and not empty. A {@code GatewayYamlSectionReader} reads them.
+     */
+    public java.util.Set<String> sectionsReadElsewhere() {
+        return sectionsReadElsewhere;
     }
 
     public Map<String, Workspace> workspacesById() {

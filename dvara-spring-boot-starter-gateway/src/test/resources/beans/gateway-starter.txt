@@ -492,5 +492,6 @@ yamlPolicyRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlPolicyRepo
 yamlPromptTemplateRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlPromptTemplateRepository
 yamlRoutePublisher | com.dvarahq.autoconfigure.config.yaml.repo.YamlRoutePublisher
 yamlRouteRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlRouteRepository
+yamlSectionsNothingReads | org.springframework.beans.factory.SmartInitializingSingleton
 yamlWorkspaceCredentials | com.dvarahq.core.secret.WorkspaceCredentialSource
 yamlWorkspaceRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlWorkspaceRepository
