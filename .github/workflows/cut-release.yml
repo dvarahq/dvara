@@ -82,7 +82,9 @@ jobs:
           RC: ${{ inputs.rc }}
           CONFIRM: ${{ inputs.confirm }}
           NEXT: ${{ inputs.next }}
-          # The reason a release goes over the monthly Maven Central budget, as release.yml reads it.
+          # Whether the release goes to Maven Central as well as GitHub Packages, and the reason it
+          # may go over the monthly Central budget, as release.yml reads them.
+          PUBLISH_TO_CENTRAL: ${{ vars.PUBLISH_TO_CENTRAL }}
           CENTRAL_BUDGET_OVERRIDE: ${{ vars.CENTRAL_BUDGET_OVERRIDE }}
         run: |
           args=("$VERSION")

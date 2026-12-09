@@ -254,6 +254,39 @@ providers:
 More in [Use it as a library](https://dvarahq.com/docs/open-source/library): the twelve modules, and model calls your application
 makes for itself.
 
+### Where the releases are
+
+Every release is on [GitHub Packages](https://github.com/orgs/dvarahq/packages?repo_name=dvara). About
+one release a month is also on Maven Central, because Central limits how many releases an
+organization can publish each month. The
+[Maven Central versions page](https://central.sonatype.com/artifact/com.dvarahq/dvara-spring-boot-starter/versions)
+lists the ones that are there. A version on Maven Central needs no setup.
+
+A version that is only on GitHub Packages needs the repository and a token. GitHub asks for a token
+to read any Maven package, even one from a public repository. Create a personal access token
+(classic) with the `read:packages` scope, and add it to `~/.m2/settings.xml`:
+
+```xml
+<servers>
+  <server>
+    <id>dvara</id>
+    <username>YOUR_GITHUB_USER</username>
+    <password>YOUR_TOKEN</password>
+  </server>
+</servers>
+```
+
+Then add the repository to your `pom.xml`, with the same id:
+
+```xml
+<repositories>
+  <repository>
+    <id>dvara</id>
+    <url>https://maven.pkg.github.com/dvarahq/dvara</url>
+  </repository>
+</repositories>
+```
+
 ## Building
 
 JDK 25. The Maven wrapper is included:

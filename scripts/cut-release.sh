@@ -5,13 +5,15 @@
 # development version. Main accepts changes only through pull requests with passing checks, so
 # nothing here pushes to main.
 #
-# A tag publishes: release.yml builds the tagged commit, releases it on Maven Central, pushes the
-# image and creates the GitHub Release. A release candidate is not published to Central, which
-# counts every release against a monthly limit; it gets the image and a GitHub prerelease. Central
-# allows the organization 7 releases a month and the budget here is 4 (scripts/central-budget.py);
-# the plan says how many this month has used. A version on Central can never be replaced, so this prints
-# its whole plan and changes nothing unless --execute is given, and every check that can refuse
-# runs before anything is pushed.
+# A tag publishes: release.yml builds the tagged commit, publishes it to GitHub Packages, pushes the
+# image and creates the GitHub Release. It releases it on Maven Central as well only when
+# PUBLISH_TO_CENTRAL is `true` (the repository variable for release.yml; the environment here). A
+# release candidate goes to neither Maven repository; it gets the image and a GitHub prerelease.
+# Central allows the organization 7 releases a month and the budget here is 4
+# (scripts/central-budget.py); for a Central release the plan says how many this month has used, and
+# a release over the budget goes to GitHub Packages only. A version on Central can never be replaced,
+# so this prints its whole plan and changes nothing unless --execute is given, and every check that
+# can refuse runs before anything is pushed.
 #
 #   scripts/cut-release.sh 1.8.5 --rc 1              # plan only
 #   scripts/cut-release.sh 1.8.5 --rc 1 --execute    # tag 1.8.5-rc1, main opens 1.8.5-SNAPSHOT
@@ -36,7 +38,7 @@ while [ $# -gt 0 ]; do
     --rc) RC="${2:-}"; shift 2 ;;
     --execute) EXECUTE=1; shift ;;
     --next) NEXT_ARG="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) VERSION="$1"; shift ;;
   esac
@@ -229,11 +231,16 @@ if [ "$CURRENT" != "$VERSION-SNAPSHOT" ]; then
   echo "   NOTE: main works towards ${CURRENT%-SNAPSHOT}, and this cuts $TAG"
 fi
 
-# Maven Central counts the organization's releases per calendar month. release.yml measures the
-# bundle and refuses the upload when the budget is used up; this says so before anything is tagged.
+# Maven Central counts the organization's releases per calendar month. A release goes there only
+# when PUBLISH_TO_CENTRAL is `true`; release.yml measures the bundle and, over the budget, publishes
+# to GitHub Packages only. This says so before anything is tagged.
+CENTRAL_OVER=0
 if [ -n "$RC" ]; then
-  echo "   $TAG is a release candidate: not published to Maven Central"
+  echo "   $TAG is a release candidate: published to neither GitHub Packages nor Maven Central"
+elif [ "${PUBLISH_TO_CENTRAL:-}" != "true" ]; then
+  echo "   Maven artifacts: GitHub Packages only (PUBLISH_TO_CENTRAL is not true)"
 else
+  echo "   Maven artifacts: GitHub Packages and Maven Central (PUBLISH_TO_CENTRAL is true)"
   # -B: no __pycache__, which would leave the working tree unclean for the checks below.
   MAX_RELEASES="$(python3 -B scripts/central-budget.py budget)"
   if USED="$(python3 -B scripts/central-budget.py releases-this-month 2>/dev/null)"; then
@@ -243,7 +250,10 @@ else
         # release.yml lets the upload through with the same variable, so this check does too.
         echo "   over the budget: CENTRAL_BUDGET_OVERRIDE is set ($CENTRAL_BUDGET_OVERRIDE)"
       else
-        guard "this month already has $USED releases on Maven Central (budget $MAX_RELEASES); release.yml would refuse the upload. Wait for next month, or set the repository variable CENTRAL_BUDGET_OVERRIDE to the reason"
+        CENTRAL_OVER=1
+        echo "   WARNING: this month already has $USED releases on Maven Central (budget $MAX_RELEASES);"
+        echo "   release.yml will publish $TAG to GitHub Packages only. To put it on Central anyway, set"
+        echo "   the repository variable CENTRAL_BUDGET_OVERRIDE to the reason before tagging"
       fi
     fi
   else
@@ -386,9 +396,12 @@ fi
 step "After"
 if [ -n "$RC" ]; then
   echo "   release.yml pushes the $TAG image and creates the GitHub prerelease; a candidate is not"
-  echo "   published to Maven Central. Watch it with:"
+  echo "   published to any Maven repository. Watch it with:"
+elif [ "${PUBLISH_TO_CENTRAL:-}" = "true" ] && [ "$CENTRAL_OVER" = "0" ]; then
+  echo "   release.yml publishes $TAG to GitHub Packages and Maven Central, pushes the image and"
+  echo "   creates the GitHub Release. Watch it with:"
 else
-  echo "   release.yml publishes $TAG to Maven Central, pushes the image and creates the GitHub"
+  echo "   release.yml publishes $TAG to GitHub Packages, pushes the image and creates the GitHub"
   echo "   Release. Watch it with:"
 fi
 echo "     gh run list -R $REPO --workflow release.yml --branch $TAG --limit 1"
