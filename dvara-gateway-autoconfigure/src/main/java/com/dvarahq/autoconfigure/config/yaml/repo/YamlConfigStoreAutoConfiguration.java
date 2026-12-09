@@ -17,6 +17,7 @@ package com.dvarahq.autoconfigure.config.yaml.repo;
 
 import com.dvarahq.autoconfigure.config.yaml.GatewayYamlConfig;
 import com.dvarahq.autoconfigure.config.yaml.GatewayYamlLoader;
+import com.dvarahq.autoconfigure.config.yaml.GatewayYamlSectionReader;
 import com.dvarahq.core.apikey.ApiKeyRepository;
 import com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository;
 import com.dvarahq.core.secret.WorkspaceCredentialSource;
@@ -33,6 +34,8 @@ import com.dvarahq.core.routing.RoutingStrategyFactory;
 import com.dvarahq.core.workspace.WorkspaceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
@@ -40,7 +43,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Serves configuration from {@code gateway.yaml} rather than from a database or a control plane.
@@ -105,6 +110,34 @@ public class YamlConfigStoreAutoConfiguration {
         return store;
     }
 
+    /**
+     * Says at startup which declared sections nothing in this build reads: {@code budget_caps} and
+     * {@code model_prices} are checked when the file loads, and enforced only by a module that
+     * registers a {@link GatewayYamlSectionReader} for them. Run once every bean exists, so a reader
+     * created after the store is still seen.
+     */
+    @Bean
+    public SmartInitializingSingleton yamlSectionsNothingReads(YamlConfigStore store,
+                                                               ObjectProvider<GatewayYamlSectionReader> readers) {
+        return () -> {
+            List<String> unread = unreadSections(store.sectionsReadElsewhere(), readers.orderedStream().toList());
+            if (!unread.isEmpty()) {
+                log.warn("gateway.yaml declares {} and NOTHING IN THIS BUILD READS THEM: they are checked, "
+                        + "and then no budget is enforced and no call is priced from them. Remove them, or "
+                        + "run a distribution of this gateway that has a budget module.", unread);
+            }
+        };
+    }
+
+    /** The sections in {@code declared} that no reader names, in the order they were declared. */
+    static List<String> unreadSections(Set<String> declared, List<GatewayYamlSectionReader> readers) {
+        Set<String> read = new HashSet<>();
+        for (GatewayYamlSectionReader reader : readers) {
+            read.addAll(reader.sections());
+        }
+        return declared.stream().filter(section -> !read.contains(section)).toList();
+    }
+
     @Bean
     public WorkspaceRepository yamlWorkspaceRepository(YamlConfigStore store) {
         return new YamlWorkspaceRepository(store);
@@ -163,9 +196,10 @@ public class YamlConfigStoreAutoConfiguration {
     // database. They are @ConditionalOnMissingBean, so anything supplying a real one wins, and
     // their names do not start with "yaml". Which repositories are file-backed is decided by
     // whether anything in this build reads them: output schemas and prompt templates have consumers
-    // here (DefaultOutputSchemaValidator, DefaultPromptTemplateResolver); model pricing, budget
-    // caps, semantic cache, golden prompts and prompt experiments do not, so a file entry for them
-    // would configure nothing.
+    // here (DefaultOutputSchemaValidator, DefaultPromptTemplateResolver); semantic cache, golden
+    // prompts and prompt experiments do not, so a file entry for them would configure nothing.
+    // Budget caps and model prices are sections of the file, read by a budget module when one is
+    // present (yamlSectionsNothingReads above).
 
     @Bean
     @ConditionalOnMissingBean

@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -30,6 +31,9 @@ import java.util.Map;
  * {@code rate_limits} and {@code model_limits} into Spring properties; the file config store reads {@code workspaces},
  * {@code api_keys}, {@code routes}, {@code policies}, {@code output_schemas} and
  * {@code prompt_templates} and serves them as repositories for the whole life of the process.
+ *
+ * <p>{@code budget_caps} and {@code model_prices} are checked when the file loads, and are read by a
+ * budget module when one is present. Without one, the gateway says at startup that nothing reads them.
  */
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -55,6 +59,14 @@ public class GatewayYamlConfig {
     /** Per-model context windows and output limits; each becomes {@code dvara.llm-gateway.model-limits[n]}. */
     @JsonProperty("model_limits")
     private List<ModelLimitEntry> modelLimits;
+
+    /** Spending limits per API key and per workspace. */
+    @JsonProperty("budget_caps")
+    private List<BudgetCapEntry> budgetCaps;
+
+    /** What each model costs, so a call can be priced against a budget. */
+    @JsonProperty("model_prices")
+    private List<ModelPriceEntry> modelPrices;
 
     /**
      * Retained only so that a file carrying {@code require_api_key:} is refused by name instead of
@@ -331,5 +343,67 @@ public class GatewayYamlConfig {
         /** Optional: the most tokens the model can produce in one answer, shown on the model list. */
         @JsonProperty("output_tokens")
         private Integer outputTokens;
+    }
+
+    /**
+     * A spending limit for one API key or one workspace, in US dollars, over a period.
+     *
+     * <p>{@code api_key} is the name of an {@code api_keys} entry, which is that key's id. A cap that
+     * names a key covers that key's calls; one that names only a workspace covers every key in it. A
+     * cap for the whole gateway is not supported here.
+     *
+     * <p>The period is {@code monthly} when absent; {@code daily} and {@code weekly} are allowed. A
+     * period that never resets is refused. By default a day, a week (from Monday) and a month start at
+     * midnight UTC.
+     */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class BudgetCapEntry {
+
+        /** The cap's id: it names the cap in a refusal and in the response headers. */
+        private String id;
+
+        private String workspace;
+
+        @JsonProperty("api_key")
+        private String apiKey;
+
+        @JsonProperty("limit_usd")
+        private BigDecimal limitUsd;
+
+        /** {@code monthly}, {@code daily} or {@code weekly}; absent means monthly. */
+        private String period;
+
+        /** The share of the limit, in percent, at which a warning is given. Absent means 80. */
+        @JsonProperty("soft_limit_pct")
+        private Integer softLimitPct;
+
+        /** The period in upper case, with the default applied: {@code MONTHLY}, {@code DAILY} or {@code WEEKLY}. */
+        public String periodOrDefault() {
+            return period == null || period.isBlank() ? "MONTHLY" : period.strip().toUpperCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /**
+     * What one model costs on one provider, in US dollars per million tokens.
+     *
+     * <p>{@code provider} is the provider's name as routes write it, since one model can cost
+     * differently on two providers. A model with no price here is served, and its cost is unknown
+     * rather than zero.
+     */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ModelPriceEntry {
+
+        /** The model as the caller sends it. An exact name: a {@code *} is not accepted. */
+        private String model;
+
+        private String provider;
+
+        @JsonProperty("input_per_million")
+        private BigDecimal inputPerMillion;
+
+        @JsonProperty("output_per_million")
+        private BigDecimal outputPerMillion;
     }
 }
