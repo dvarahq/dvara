@@ -7,7 +7,7 @@ auto-configuration does the rest.
 <dependency>
     <groupId>com.dvarahq</groupId>
     <artifactId>dvara-spring-boot-starter</artifactId>
-    <version>1.24.0</version>
+    <version>1.25.0</version>
 </dependency>
 ```
 
