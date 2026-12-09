@@ -314,6 +314,31 @@ class AnthropicProviderTest {
         server.verify();
     }
 
+    /**
+     * Anthropic takes one system prompt, so every system message goes into it, in the order sent, with a blank
+     * line between them. Keeping only one would drop the caller's other instructions without a word.
+     */
+    @Test
+    void chat_twoSystemMessages_bothReachTheSystemPromptInOrder() {
+        server.expect(requestTo(containsString("/v1/messages")))
+              .andExpect(jsonPath("$.system").value("Answer in French.\n\nBe brief."))
+              .andExpect(jsonPath("$.messages.length()").value(1))
+              .andExpect(jsonPath("$.messages[0].role").value("user"))
+              .andRespond(withSuccess(anthropicSuccessBody("msg-5", "end_turn", "Oui.", 12, 2), MediaType.APPLICATION_JSON));
+
+        provider.chat(ChatRequest.builder()
+                .model("claude-sonnet-4-5")
+                .messages(List.of(
+                        MultimodalMessage.builder().role("system")
+                                .content(List.of(new ContentBlock.TextBlock("Answer in French."))).build(),
+                        MultimodalMessage.builder().role("system")
+                                .content(List.of(new ContentBlock.TextBlock("Be brief."))).build(),
+                        MultimodalMessage.user("Can you help?")))
+                .build());
+
+        server.verify();
+    }
+
     // -------------------------------------------------------------------------
     // chat() — errors
     // -------------------------------------------------------------------------

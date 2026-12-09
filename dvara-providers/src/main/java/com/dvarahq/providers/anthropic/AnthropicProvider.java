@@ -363,15 +363,18 @@ public class AnthropicProvider extends AbstractLlmProvider {
 
     private Map<String, Object> buildBody(ChatRequest request) {
         List<Map<String, Object>> messages = new ArrayList<>();
-        String systemPrompt = null;
+        // Anthropic takes one system prompt, so every system message goes into it, in the order sent, with a
+        // blank line between them.
+        List<String> systemParts = new ArrayList<>();
 
         for (MultimodalMessage msg : request.getMessages()) {
             if ("system".equals(msg.getRole())) {
-                systemPrompt = extractText(msg);
+                systemParts.add(extractText(msg));
             } else {
                 messages.add(buildAnthropicMessage(msg));
             }
         }
+        String systemPrompt = systemParts.isEmpty() ? null : String.join("\n\n", systemParts);
 
         ResponseFormat format = request.getResponseFormat();
 
