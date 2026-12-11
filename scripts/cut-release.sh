@@ -103,6 +103,8 @@ cd "$ROOT" || die "cannot enter $ROOT"
 # Every commit and the tag are made as grabdoc whatever this machine's git configuration says. The
 # gate rejects any other pusher, and a release commit by somebody else would be refused after the
 # tag had already been pushed.
+# Both commits are signed off (-s): the gate refuses a pull request with a commit that has no
+# Signed-off-by line.
 GIT_NAME="grabdoc"
 GIT_EMAIL="grabdoc@users.noreply.github.com"
 GIT=(git -c "user.name=$GIT_NAME" -c "user.email=$GIT_EMAIL")
@@ -289,7 +291,7 @@ if [ "$EXECUTE" = "1" ]; then
   [ -n "$staged" ] || die "the version change staged nothing"
   echo "$staged" | grep -qv 'pom\.xml$' && die "something other than a pom is staged: $staged"
 fi
-run "${GIT[@]}" commit -q -m "$RELEASE_TITLE"
+run "${GIT[@]}" commit -q -s -m "$RELEASE_TITLE"
 # In plan mode nothing is committed; the placeholder keeps the printed steps readable.
 RELEASE_COMMIT="<the Release commit>"
 [ "$EXECUTE" = "1" ] && RELEASE_COMMIT="$(git rev-parse HEAD)"
@@ -306,7 +308,7 @@ if [ "$EXECUTE" = "1" ]; then
   staged="$(git diff --cached --name-only)"
   echo "$staged" | grep -qvE '(^|/)pom\.xml$|(^|/)README\.md$' && die "something other than the poms and README is staged: $staged"
 fi
-run "${GIT[@]}" commit -q -m "$NEXT_TITLE"
+run "${GIT[@]}" commit -q -s -m "$NEXT_TITLE"
 NEXT_COMMIT="<the README and snapshot commit>"
 [ "$EXECUTE" = "1" ] && NEXT_COMMIT="$(git rev-parse HEAD)"
 
