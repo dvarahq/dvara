@@ -27,8 +27,8 @@ import java.util.Map;
  *
  * <p>Only an Anthropic provider reads it. When {@link #body()} is set, that provider sends the caller's body
  * on as it came, with only the governed edits (see {@link AnthropicMessagesBody}). Any other provider is
- * sent the gateway's translation. Extended thinking changes the answer, so a request that asks for it is
- * refused on another provider ({@link #anthropicOnly()}). What only tunes how Anthropic serves the call — a
+ * sent the gateway's translation. Extended thinking, tool search and deferred tools change the answer, so a
+ * request that asks for them is refused on another provider ({@link #anthropicOnly()}). What only tunes how Anthropic serves the call — a
  * top-level field the gateway does not model, a block type it does not read, {@code cache_control}, the beta
  * header — is left out for another provider ({@link #ignoredByOthers()}).</p>
  *
@@ -65,7 +65,14 @@ public record AnthropicPassthrough(Map<String, Object> thinking, Map<String, Obj
 
     /** What in this request only an Anthropic provider can serve, in plain words; empty when any provider can. */
     public List<String> anthropicOnly() {
-        return asksForThinking() ? List.of("extended thinking") : List.of();
+        List<String> out = new ArrayList<>();
+        if (asksForThinking()) {
+            out.add("extended thinking");
+        }
+        if (body != null) {
+            out.addAll(body.anthropicOnly());
+        }
+        return out;
     }
 
     /**

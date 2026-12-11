@@ -903,7 +903,10 @@ public class AnthropicProvider extends AbstractLlmProvider {
          * no content, and the stream ends on message_stop rather than on message_delta.
          */
         private final boolean passthrough;
-        /** Content-block index → its type, so an event of a block the gateway does not read is marked opaque. */
+        /**
+         * Content-block index → its type, so an event of a block the gateway does not read is marked opaque, and
+         * the input of a server tool's call is not read as a tool call's arguments.
+         */
         private final Map<Integer, String> blockTypes = new LinkedHashMap<>();
         private String stopFinishReason;
         private ChatResponse.Usage stopUsage;
@@ -970,10 +973,10 @@ public class AnthropicProvider extends AbstractLlmProvider {
 
                     String data = line.substring(6).trim();
                     JsonNode node = JsonMapper.instance().readTree(data);
+                    if ("content_block_start".equals(currentEvent) && node.hasNonNull("index")) {
+                        blockTypes.put(node.get("index").asInt(), node.path("content_block").path("type").asText(""));
+                    }
                     if (passthrough) {
-                        if ("content_block_start".equals(currentEvent) && node.hasNonNull("index")) {
-                            blockTypes.put(node.get("index").asInt(), node.path("content_block").path("type").asText(""));
-                        }
                         String blockType = node.hasNonNull("index") && currentEvent.startsWith("content_block_")
                                 ? blockTypes.get(node.get("index").asInt()) : null;
                         event = new AnthropicEvent(currentEvent, data, blockType != null && !READ_BLOCKS.contains(blockType));
@@ -1030,6 +1033,12 @@ public class AnthropicProvider extends AbstractLlmProvider {
                                         ? ThinkingDelta.text(thought, delta.path("thinking").asText(""))
                                         : ThinkingDelta.signature(thought, delta.path("signature").asText(""));
                                 return emit(SseChunk.builder().id(messageId).model(model).thinking(fragment).done(false).build());
+                            }
+                            if ("input_json_delta".equals(deltaType) && serverToolInput(node)) {
+                                // The input of a call that runs at Anthropic (server_tool_use): not a tool call
+                                // the caller runs, and not text.
+                                if (passthrough) return skip();
+                                continue;
                             }
                             if ("input_json_delta".equals(deltaType) && !jsonSchemaMode) {
                                 String partial = delta.path("partial_json").asText(null);
@@ -1169,6 +1178,12 @@ public class AnthropicProvider extends AbstractLlmProvider {
         }
 
         /** The tool-call index a fragment continues; it must continue a block that was opened. */
+        /** Whether the event continues a block that was opened as something other than a tool_use block. */
+        private boolean serverToolInput(JsonNode event) {
+            String type = event.hasNonNull("index") ? blockTypes.get(event.get("index").asInt()) : null;
+            return type != null && !"tool_use".equals(type);
+        }
+
         private int continuedToolIndex(JsonNode event) {
             Integer index = event.hasNonNull("index") ? toolIndexes.get(event.get("index").asInt()) : null;
             if (index == null) {

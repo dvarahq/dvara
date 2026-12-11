@@ -120,7 +120,8 @@ public class ChatRequest {
     /**
      * What a caller of the Anthropic Messages API sent that only an Anthropic provider can take: extended
      * thinking, request fields the gateway does not model, and the {@code anthropic-beta} header. Null for
-     * every other doorway. The dispatcher refuses a request that asks for thinking on any other provider.
+     * every other doorway. The dispatcher refuses a request that asks for thinking or tool search on any other
+     * provider.
      */
     private AnthropicPassthrough anthropic;
     /**
@@ -146,8 +147,8 @@ public class ChatRequest {
     }
 
     /**
-     * What in this request only an Anthropic provider can serve, in plain words: extended thinking, and thinking
-     * blocks in the history (only Anthropic can read them back). Empty when any provider can serve it.
+     * What in this request only an Anthropic provider can serve, in plain words: extended thinking, tool search
+     * and deferred tools, and thinking blocks in the history (only Anthropic can read them back). Empty when any provider can serve it.
      */
     public java.util.List<String> anthropicOnly() {
         java.util.List<String> out = new java.util.ArrayList<>();

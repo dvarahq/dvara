@@ -62,6 +62,10 @@ public class MessagesRequest {
     @JsonProperty("stop_sequences")
     private List<String> stopSequences;
 
+    /**
+     * Tools the caller defines, and Anthropic's tool search tools. Tool search and {@code defer_loading} go on to
+     * an Anthropic provider and are refused on any other; every other server tool is refused.
+     */
     private List<Map<String, Object>> tools;
 
     @JsonProperty("tool_choice")

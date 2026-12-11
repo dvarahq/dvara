@@ -57,6 +57,25 @@ class AnthropicMessagesBodyTest {
     }
 
     @Test
+    void toolSearchAndDeferredToolsAreWhatOnlyAnthropicServes_namedByTheirField() {
+        AnthropicMessagesBody body = AnthropicMessagesBody.parse("""
+                {"model": "claude-x", "max_tokens": 100,
+                 "tools": [{"name": "read_file", "input_schema": {"type": "object"}},
+                           {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
+                           {"name": "get_weather", "input_schema": {"type": "object"}, "defer_loading": true},
+                           {"name": "send_mail", "input_schema": {"type": "object"}, "defer_loading": false}],
+                 "messages": [{"role": "user", "content": "hi"}]}
+                """.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(body.anthropicOnly()).containsExactly(
+                "tools.1: tool search (tool_search_tool_bm25_20251119)", "tools.2.defer_loading on tool get_weather");
+        assertThat(new AnthropicPassthrough(null, null, null, body).anthropicOnly())
+                .containsExactly("tools.1: tool search (tool_search_tool_bm25_20251119)",
+                        "tools.2.defer_loading on tool get_weather");
+        assertThat(body().anthropicOnly()).as("plain tools are for any provider").isEmpty();
+    }
+
+    @Test
     void theViewReadsEveryPieceOfTextInOrder_withTheSystemMessageAtItsPlace() {
         List<MultimodalMessage> view = body().messages();
 
