@@ -659,6 +659,50 @@ class ResponsesMappingTest {
     }
 
     @Test
+    void aDeferredTool_isLeftForOpenAisResponsesApi_namingTheField() {
+        ChatRequest internal = controller.toInternal(ResponseRequest.builder().model("m").input("hi")
+                .tools(List.of(Map.of("type", "tool_search"),
+                        Map.of("type", "function", "name", "get_weather", "defer_loading", true),
+                        Map.of("type", "function", "name", "read_file", "defer_loading", false),
+                        Map.of("type", "namespace", "name", "crm", "tools", List.of(
+                                Map.of("type", "function", "name", "find_customer"),
+                                Map.of("type", "function", "name", "close_ticket", "defer_loading", true)))))
+                .build());
+
+        assertThat(internal.getResponsesApiOnly()).containsExactly("a tool_search the provider runs",
+                "tools.1.defer_loading on tool get_weather", "tools.3.tools.1.defer_loading on tool close_ticket");
+    }
+
+    @Test
+    void aClientRunSearchWithDeferredTools_isLeftForOpenAisResponsesApi() {
+        ChatRequest internal = controller.toInternal(ResponseRequest.builder().model("m").input("hi")
+                .tools(List.of(Map.of("type", "tool_search", "execution", "client"),
+                        Map.of("type", "function", "name", "get_weather", "defer_loading", true)))
+                .build());
+
+        assertThat(internal.getResponsesApiOnly()).containsExactly("tools.1.defer_loading on tool get_weather");
+    }
+
+    @Test
+    void aToolASearchFound_isLoadedAlready_andAnyRouteServesIt() {
+        ResponseRequest r = ResponseRequest.builder().model("m")
+                .tools(List.of(Map.of("type", "tool_search", "execution", "client")))
+                .input(List.of(Map.of("role", "user", "content", "weather?"),
+                        Map.of("type", "tool_search_call", "call_id", "ts_1", "execution", "client",
+                                "arguments", Map.of("query", "weather"), "status", "completed"),
+                        Map.of("type", "tool_search_output", "call_id", "ts_1", "execution", "client", "status", "completed",
+                                "tools", List.of(Map.of("type", "function", "name", "get_weather", "defer_loading", true,
+                                        "parameters", Map.of("type", "object"))))))
+                .build();
+
+        ChatRequest internal = controller.toInternal(r);
+
+        assertThat(internal.getTools()).extracting(com.dvarahq.core.model.ToolDefinition::getName)
+                .containsExactly("tool_search", "get_weather");
+        assertThat(internal.getResponsesApiOnly()).isEmpty();
+    }
+
+    @Test
     void parallelToolCallsFalseAndReasoningContext_areAccepted() {
         ResponseRequest r = ResponseRequest.builder().model("m").input("hi").parallelToolCalls(false)
                 .reasoning(Map.of("effort", "low", "context", "all_turns")).build();

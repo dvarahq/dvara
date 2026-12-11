@@ -2052,6 +2052,57 @@ class ChatCompletionControllerTest {
         assertThat(body.indexOf("*** End Patch")).isLessThan(body.indexOf("\"finish_reason\":\"tool_calls\""));
     }
 
+    // -------- tool search and deferred tools: never sent up front --------
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+            "{\"type\": \"function\", \"defer_loading\": true, \"function\": {\"name\": \"get_weather\"}} | tools.1.defer_loading",
+            "{\"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"defer_loading\": true}} | tools.1.function.defer_loading",
+            "{\"type\": \"custom\", \"custom\": {\"name\": \"apply_patch\", \"defer_loading\": true}} | tools.1.custom.defer_loading"})
+    void aDeferredTool_isRefusedOnEveryRoute_namingTheField(String tool, String field) throws Exception {
+        for (String model : List.of("gpt-4o", "claude-sonnet-4-5")) {
+            mockMvc.perform(post("/v1/chat/completions").contentType(MediaType.APPLICATION_JSON).content("""
+                            {"model": "%s", "messages": [{"role": "user", "content": "weather in Paris?"}],
+                             "tools": [{"type": "function", "function": {"name": "read_file"}}, %s]}
+                            """.formatted(model, tool)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("unsupported_capability"))
+                    .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.startsWith(field + " is not served")))
+                    .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("/v1/messages")));
+        }
+        verify(dispatcher, org.mockito.Mockito.never()).chat(any());
+        verify(dispatcher, org.mockito.Mockito.never()).streamChat(any());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "tool_search", "tool_search_tool_regex_20251119", "tool_search_tool_bm25_20251119"})
+    void aToolSearchTool_isRefused_namingTheFieldAndWhereItIsServed(String type) throws Exception {
+        mockMvc.perform(post("/v1/chat/completions").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"model": "claude-sonnet-4-5", "messages": [{"role": "user", "content": "hi"}],
+                         "tools": [{"type": "%s", "name": "search"}]}
+                        """.formatted(type)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("unsupported_capability"))
+                .andExpect(jsonPath("$.error.message").value(
+                        org.hamcrest.Matchers.startsWith("tools.0: tool search (" + type + ")")))
+                .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("/v1/responses")));
+        verify(dispatcher, org.mockito.Mockito.never()).chat(any());
+    }
+
+    @Test
+    void deferLoadingFalse_asksForNothing_andTheToolIsSent() throws Exception {
+        when(dispatcher.chat(any())).thenReturn(chatResponse("c", "gpt-4o", "ok"));
+
+        mockMvc.perform(post("/v1/chat/completions").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}],
+                         "tools": [{"type": "function", "defer_loading": false, "function": {"name": "get_weather"}}]}
+                        """))
+                .andExpect(status().isOk());
+
+        verify(dispatcher).chat(argThat(r -> r.getTools().size() == 1 && "get_weather".equals(r.getTools().get(0).getName())));
+    }
+
     @Test
     void aToolOfAnotherType_isRefusedNotDropped() throws Exception {
         mockMvc.perform(post("/v1/chat/completions").contentType(MediaType.APPLICATION_JSON).content("""

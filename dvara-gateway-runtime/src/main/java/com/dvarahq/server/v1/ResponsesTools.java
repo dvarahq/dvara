@@ -49,6 +49,10 @@ import java.util.Map;
  * <p>A built-in tool type (web search, file search, code interpreter, computer use, image generation,
  * a remote MCP server, a shell) runs at the provider, where nothing it reads or returns passes the
  * gateway's checks, so it is refused with {@code UNSUPPORTED_CAPABILITY}.</p>
+ *
+ * <p>A tool with {@code defer_loading: true}, and a {@code tool_search} the provider runs, go on as they came on a
+ * route to OpenAI's Responses API, and are refused on any other route, naming the field and the provider. A
+ * translated request would send a deferred tool up front, so it is never served that way.</p>
  */
 final class ResponsesTools {
 
@@ -146,14 +150,20 @@ final class ResponsesTools {
                 if (namespace.isBlank() || !(tool.get("tools") instanceof List<?> inner)) {
                     throw invalid("a namespace tool needs a name and a tools list");
                 }
-                for (Object in : inner) {
-                    if (!(in instanceof Map<?, ?> innerTool)) {
+                for (int j = 0; j < inner.size(); j++) {
+                    if (!(inner.get(j) instanceof Map<?, ?> innerTool)) {
                         throw invalid("each tool of namespace " + namespace + " must be an object");
+                    }
+                    if (!fromInput) {
+                        deferred(innerTool, "tools." + i + ".tools." + j, responsesOnly);
                     }
                     ToolDefinition d = one(innerTool, namespace, names, responsesOnly);
                     if (d != null) read.add(d);
                 }
             } else {
+                if (!fromInput) {
+                    deferred(tool, "tools." + i, responsesOnly);
+                }
                 ToolDefinition d = one(tool, null, names, responsesOnly);
                 if (d != null) read.add(d);
             }
@@ -166,6 +176,19 @@ final class ResponsesTools {
             }
         }
         return new Read(out.isEmpty() ? null : out, names, List.copyOf(new java.util.LinkedHashSet<>(responsesOnly)));
+    }
+
+    /**
+     * A tool the request declares with {@code defer_loading: true} is loaded only when a tool search finds it.
+     * OpenAI's Responses API does that search; a translation would send the tool up front, which is a different
+     * request, so it is named in {@code responsesOnly}: served as it came on a route to that API, refused elsewhere.
+     * A tool a {@code tool_search_output} or {@code additional_tools} item brings is loaded already, so only the
+     * request's own {@code tools} are read here.
+     */
+    private static void deferred(Map<?, ?> tool, String field, List<String> responsesOnly) {
+        if (Boolean.TRUE.equals(tool.get("defer_loading"))) {
+            responsesOnly.add(field + ".defer_loading on tool " + string(tool.get("name")));
+        }
     }
 
     /**
