@@ -326,6 +326,7 @@ public class ResponsesController {
             Exception failure = null;
             ChatExecutionService.Attribution who = openedBy;
             Relay relay = new Relay(emitter, seq);
+            boolean recorded = false;
             try {
                 Iterator<SseChunk> reading = resumed;
 
@@ -372,6 +373,15 @@ public class ResponsesController {
                                 output.append(call.argumentsFragment());
                             }
                         }
+                    }
+                    // The last chunk: the usage row and the cost record are saved before anything from it is
+                    // written, so before response.completed, whether relayed or the gateway's own. A save that
+                    // fails ends the response failed instead, below.
+                    if (chunk.isDone() && !recorded && !completed.get()) {
+                        recorded = true;
+                        executionService.recordStreamBeforeLastEvent(httpRequest, streamRequest, output.toString(),
+                                ctx, (System.nanoTime() - streamStart) / 1_000_000L, reportedUsage.get(),
+                                settlement, who);
                     }
                     com.dvarahq.core.model.ResponsesEvent event = chunk.getResponsesEvent();
                     if (event != null && !held && !items.started) {
@@ -451,14 +461,17 @@ public class ResponsesController {
                             traceId, closeEx.getMessage());
                 }
             }
-            // the tail runs before the emitter completes; see ChatCompletionController.
-            try {
-                executionService.persistStreamingUsage(httpRequest, streamRequest,
-                        output.toString(), ctx,
-                        (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
-                        reportedUsage.get(), settlement, who);
-            } catch (Exception persistEx) {
-                log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+            // the tail runs before the emitter completes; a whole stream was recorded before its last
+            // event. See ChatCompletionController.
+            if (!recorded) {
+                try {
+                    executionService.persistStreamingUsage(httpRequest, streamRequest,
+                            output.toString(), ctx,
+                            (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
+                            reportedUsage.get(), settlement, who);
+                } catch (Exception persistEx) {
+                    log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+                }
             }
             executionService.releasePriority(ctx);
 
@@ -493,6 +506,9 @@ public class ResponsesController {
                     if (failure instanceof com.dvarahq.server.service.StreamStops.StreamStoppedException stopped) {
                         errorCode = stopped.stop().code();
                         log.info("Responses stream for trace {} stopped: {}", traceId, errorCode);
+                    } else if (ChatCompletionController.notRecorded(failure)) {
+                        errorCode = "usage_not_recorded";
+                        log.error("Responses stream for trace {} ended failed: {}", traceId, failure.getMessage());
                     } else {
                         log.warn("Responses streaming error for trace {}: {}", traceId, failure.getMessage());
                     }

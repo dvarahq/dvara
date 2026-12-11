@@ -24,6 +24,7 @@ import com.dvarahq.core.cache.ResponseCache;
 import com.dvarahq.core.call.InternalCall;
 import com.dvarahq.core.cost.CostCalculationService;
 import com.dvarahq.core.cost.CostEstimator;
+import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.filter.FilterContext;
 import com.dvarahq.core.filter.RequestPipeline;
 import com.dvarahq.core.guardrail.StreamingResponseEnforcer;
@@ -354,9 +355,9 @@ public class ChatExecutionService {
 
     /**
      * Shared streaming setup: dispatch the stream and wrap it in the guardrail/PII streaming
-     * enforcer. The caller owns the SSE emit loop (each endpoint emits its own wire shape) and,
-     * once the loop has ended and before it completes the emitter, calls
-     * {@link #persistStreamingUsage} + {@link #releasePriority}.
+     * enforcer. The caller owns the SSE emit loop (each endpoint emits its own wire shape). It calls
+     * {@link #recordStreamBeforeLastEvent} before the stream's last event, or {@link #persistStreamingUsage}
+     * once a stream that did not end whole has stopped, and then {@link #releasePriority}.
      */
     public Iterator<SseChunk> openStream(ChatRequest streamRequest, String workspaceId) {
         // The workspace travels with the call from here down.
@@ -507,6 +508,36 @@ public class ChatExecutionService {
                 ? 0.0 : costEstimator.calculateActualCost(streamRequest, syntheticResponse);
         for (CallOutcomeListener listener : outcomeListeners) {
             listener.callCompleted(ctx, latencyMs, streamCost, totalTokens, error, estimated);
+        }
+    }
+
+    /**
+     * The code a stream ends with when its usage row or cost record could not be saved before its last event. The
+     * stream then ends with its API's error event instead of the event that says the answer is complete.
+     */
+    public static final String USAGE_NOT_RECORDED = "USAGE_NOT_RECORDED";
+
+    /**
+     * Saves a stream's usage row and cost record before the stream's last event is written: {@code [DONE]}, or the
+     * final event of the Responses, Messages or Gemini stream. A process that stops straight after a client got a
+     * whole answer has then already saved what the answer cost.
+     *
+     * <p>A {@link TokenUsageRepository} or {@link CostCalculationService} that cannot keep a row throws. The throw
+     * comes back as a {@link GatewayException} with the code {@link #USAGE_NOT_RECORDED}, and the controller ends
+     * the stream with an error event: a call whose cost was not kept is never delivered as complete. A stream that
+     * ends any other way (an upstream failure, a stop, a client that left) is recorded afterwards, as it was sent,
+     * through {@link #persistStreamingUsage}.
+     */
+    public void recordStreamBeforeLastEvent(HttpServletRequest httpRequest, ChatRequest streamRequest,
+                                            String outputText, FilterContext ctx, long latencyMs,
+                                            ChatResponse.Usage reportedUsage, TokenSettlement settlement,
+                                            Attribution who) {
+        try {
+            persistStreamingUsage(httpRequest, streamRequest, outputText, ctx, latencyMs, false,
+                    reportedUsage, settlement, who);
+        } catch (RuntimeException notKept) {
+            throw new GatewayException(USAGE_NOT_RECORDED,
+                    "The call's usage could not be recorded, so the answer is not delivered as complete", notKept);
         }
     }
 

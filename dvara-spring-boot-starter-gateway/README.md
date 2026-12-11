@@ -92,6 +92,19 @@ A check that throws is logged and not asked again for that stream; it never ends
 check registered, streams run exactly as before. Where the streaming guard holds an answer back
 until the provider has finished, the first check runs when the guard starts to deliver.
 
+## Usage and cost of a streamed answer
+
+A streamed answer's usage row (`TokenUsageRepository.save`) and cost record
+(`CostCalculationService.calculateAndPersist`) are saved before its last event is written: before
+`[DONE]` on chat completions, `response.completed` on the Responses API, `message_stop` on the
+Messages API, and the response that carries `finishReason` on Gemini's API. A client that has the
+whole answer has a call whose cost is already kept, even if the process stops straight after.
+
+If your repository or cost service cannot keep a row, have it throw. The stream then ends with the
+same error event a stop sends, with the code `usage_not_recorded`, and never with its last event.
+The save is tried once. A stream that fails, is stopped or is left by its client is recorded after
+it ends, for the part that was sent.
+
 ## Licence
 
 Apache License 2.0. See [LICENSE](../LICENSE).

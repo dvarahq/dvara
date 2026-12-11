@@ -327,6 +327,7 @@ public class GeminiController {
             Exception failure = null;
             ChatExecutionService.Attribution who = openedBy;
             ChunkWriter writer = new ChunkWriter(emitter, streamRequest.getModel());
+            boolean recorded = false;
             try {
                 // A guard that holds content delivers it, governed, when the stream ends: Gemini's own events
                 // are then not sent at all, since every one of them may carry content.
@@ -341,6 +342,14 @@ public class GeminiController {
                         reportedUsage.set(chunk.getUsage());
                     }
                     accumulate(chunk, output);
+                    // The last chunk: the usage row and the cost record are saved before anything from it is
+                    // written, so before the final response. A save that fails ends the stream with an error event instead.
+                    if (chunk.isDone() && !recorded && !completed.get()) {
+                        recorded = true;
+                        executionService.recordStreamBeforeLastEvent(httpRequest, streamRequest, output.toString(),
+                                ctx, (System.nanoTime() - streamStart) / 1_000_000L, reportedUsage.get(),
+                                settlement, who);
+                    }
                     if (chunk.getGeminiParts() != null) {
                         // Parts the gateway does not read. Gemini's own event, which follows, carries them
                         // too; only when that event is held back are they written here, so never lost.
@@ -381,12 +390,15 @@ public class GeminiController {
                     log.warn("Failed to close the streaming guard for trace {}: {}", traceId, closeEx.getMessage());
                 }
             }
-            try {
-                executionService.persistStreamingUsage(httpRequest, streamRequest, output.toString(), ctx,
-                        (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
-                        reportedUsage.get(), settlement, who);
-            } catch (Exception persistEx) {
-                log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+            // A whole stream was recorded before its last event; any other end is recorded here, as sent.
+            if (!recorded) {
+                try {
+                    executionService.persistStreamingUsage(httpRequest, streamRequest, output.toString(), ctx,
+                            (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
+                            reportedUsage.get(), settlement, who);
+                } catch (Exception persistEx) {
+                    log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+                }
             }
             executionService.releasePriority(ctx);
 
@@ -523,7 +535,8 @@ public class GeminiController {
                 message = stop.message();
             } else {
                 code = failure instanceof GatewayException ge ? ge.getCode() : "PROVIDER_ERROR";
-                status = "PROVIDER_RESPONSE_TOO_LARGE".equals(code) ? 413 : 502;
+                status = "PROVIDER_RESPONSE_TOO_LARGE".equals(code) ? 413
+                        : ChatExecutionService.USAGE_NOT_RECORDED.equals(code) ? 500 : 502;
                 message = failure.getMessage();
             }
             send(ErrorEnvelope.body(GeminiGenerateContent.BASE + "/", status, message,

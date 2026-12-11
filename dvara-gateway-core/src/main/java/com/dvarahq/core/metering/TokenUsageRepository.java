@@ -38,6 +38,12 @@ import java.util.List;
  */
 public interface TokenUsageRepository {
 
+    /**
+     * Saves one call's row. It is called before the call's answer is complete: before a response is returned,
+     * and before a stream's last event ({@code [DONE]}, or the closing event of the Responses, Messages or Gemini
+     * stream). An implementation that returns has kept the row. One that cannot keep it throws, and a stream then
+     * ends with its API's error event instead of its last event.
+     */
     void save(TokenUsageRecord record);
 
     /**

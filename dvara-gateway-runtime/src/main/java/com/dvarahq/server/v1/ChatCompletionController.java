@@ -236,6 +236,7 @@ public class ChatCompletionController {
             Iterator<SseChunk> chunks = null;
             Exception failure = null;
             ChatExecutionService.Attribution who = attribution;
+            boolean recorded = false;
             try {
                 chunks = executionService.openStream(streamRequest, workspaceId);
                 upstream.set(chunks);
@@ -317,6 +318,15 @@ public class ChatCompletionController {
                     throw new GatewayException("PROVIDER_ERROR",
                             "The upstream stream ended before it finished; the answer is incomplete");
                 }
+                // The usage row and the cost record are saved before the usage chunk and [DONE], so a client
+                // that has the whole answer has a call whose cost is kept. A save that fails ends the stream
+                // with an error event instead, below.
+                if (!completed.get()) {
+                    recorded = true;
+                    executionService.recordStreamBeforeLastEvent(httpRequest, streamRequest,
+                            outputAccumulator.toString(), ctx, (System.nanoTime() - streamStart) / 1_000_000L,
+                            reportedUsage.get(), settlement, who);
+                }
                 // stream_options.include_usage: a last chunk with empty choices and the usage block, as
                 // OpenAI sends it. Only a usage block the upstream reported is sent; an estimate is not
                 // presented as the provider's count.
@@ -360,16 +370,20 @@ public class ChatCompletionController {
             // The tail runs before the emitter completes. Completing it triggers the async
             // dispatch on which the access log, metrics and audit filters record this request, so
             // the tokens this persists and the error code below have to be on the request first.
-            // The client already has its last event; what it waits for here is a usage row.
-            try {
-                executionService.persistStreamingUsage(httpRequest, streamRequest,
-                        outputAccumulator.toString(), ctx,
-                        (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
-                        reportedUsage.get(), settlement, who);
-            } catch (Exception persistEx) {
-                // Best-effort on the streaming path — the response is already delivered.
-                log.warn("Failed to persist streaming token usage for trace {}: {}",
-                        traceId, persistEx.getMessage());
+            // A stream that ended whole was recorded before its last event; one that failed, was
+            // stopped or was left by its client is recorded here, as far as it was sent.
+            if (!recorded) {
+                try {
+                    executionService.persistStreamingUsage(httpRequest, streamRequest,
+                            outputAccumulator.toString(), ctx,
+                            (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
+                            reportedUsage.get(), settlement, who);
+                } catch (Exception persistEx) {
+                    // The stream has already ended in an error or without its client; there is no
+                    // answer left to withhold.
+                    log.warn("Failed to persist streaming token usage for trace {}: {}",
+                            traceId, persistEx.getMessage());
+                }
             }
             executionService.releasePriority(ctx);
 
@@ -389,6 +403,15 @@ public class ChatCompletionController {
                     log.info("Stream for trace {} stopped: {}", traceId, stopped.getCode());
                     try {
                         emitter.send(SseEmitter.event().data(stopEvent(stopped.stop(), traceId), MediaType.APPLICATION_JSON));
+                        emitter.complete();
+                    } catch (Exception ignored) {
+                        // emitter already completed
+                    }
+                } else if (!completed.get() && notRecorded(failure)) {
+                    log.error("Stream for trace {} ended without [DONE]: {}", traceId, failure.getMessage());
+                    try {
+                        emitter.send(SseEmitter.event().data(notRecordedEvent(failure, traceId),
+                                MediaType.APPLICATION_JSON));
                         emitter.complete();
                     } catch (Exception ignored) {
                         // emitter already completed
@@ -861,5 +884,21 @@ public class ChatCompletionController {
     static String stopEvent(com.dvarahq.core.filter.StreamStopCheck.Stop stop, String traceId) throws Exception {
         return JsonMapper.instance().writeValueAsString(com.dvarahq.core.exception.ErrorEnvelope.body(
                 "/v1/chat/completions", stop.status(), stop.message(), stop.code(), stop.type(), traceId, null));
+    }
+
+    /** Whether a stream failed because its usage could not be saved before its last event. */
+    static boolean notRecorded(Exception failure) {
+        return failure instanceof GatewayException ge
+                && ChatExecutionService.USAGE_NOT_RECORDED.equals(ge.getCode());
+    }
+
+    /**
+     * The last event of a stream whose usage could not be saved: an error object, as a stop sends one, with no
+     * {@code [DONE]} after it.
+     */
+    static String notRecordedEvent(Exception failure, String traceId) throws Exception {
+        return JsonMapper.instance().writeValueAsString(com.dvarahq.core.exception.ErrorEnvelope.body(
+                "/v1/chat/completions", 500, failure.getMessage(), "usage_not_recorded", "gateway_error",
+                traceId, null));
     }
 }
