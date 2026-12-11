@@ -1352,6 +1352,74 @@ class ProviderDispatcherTest {
         verify(openai).chat(any());
     }
 
+    /** A Messages API request whose tools are the given JSON, as the doorway hands it to the dispatcher. */
+    private static ChatRequest messagesRequest(String tools) {
+        com.dvarahq.core.model.AnthropicMessagesBody body = com.dvarahq.core.model.AnthropicMessagesBody.parse(("""
+                {"model": "claude-sonnet-4-5", "max_tokens": 100, "tools": %s,
+                 "messages": [{"role": "user", "content": "weather in Paris?"}]}
+                """.formatted(tools)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return chatRequest("claude-sonnet-4-5").toBuilder()
+                .anthropic(new com.dvarahq.core.model.AnthropicPassthrough(null, null, null, body)).build();
+    }
+
+    private static final String WEATHER = """
+            {"name": "get_weather", "input_schema": {"type": "object"}}""";
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+            "[{\"type\": \"tool_search_tool_regex_20251119\", \"name\": \"tool_search_tool_regex\"}] | tools.0: tool search (tool_search_tool_regex_20251119)",
+            "[{\"type\": \"tool_search_tool_bm25_20251119\", \"name\": \"tool_search_tool_bm25\"}] | tools.0: tool search (tool_search_tool_bm25_20251119)",
+            "[{\"name\": \"get_weather\", \"input_schema\": {\"type\": \"object\"}, \"defer_loading\": true}] | tools.0.defer_loading on tool get_weather"})
+    void toolSearchAndDeferredTools_areRefusedOnAProviderThatIsNotAnthropic_namingTheFieldAndTheProvider(
+            String tools, String field) {
+        LlmProvider openai = mock(LlmProvider.class);
+        when(openai.supports(any())).thenReturn(true);
+        when(openai.name()).thenReturn("openai");
+        when(openai.capabilities()).thenReturn(fullCaps());
+        ChatRequest request = messagesRequest(tools);
+        ProviderDispatcher dispatcher = dispatcher(List.of(openai));
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> dispatcher.chat(request), () -> dispatcher.streamChat(request))) {
+            assertThatThrownBy(call)
+                    .isInstanceOf(GatewayException.class)
+                    .satisfies(e -> assertThat(((GatewayException) e).getCode()).isEqualTo("UNSUPPORTED_CAPABILITY"))
+                    .hasMessageContaining("provider openai").hasMessageContaining(field);
+        }
+        verify(openai, org.mockito.Mockito.never()).chat(any());
+        verify(openai, org.mockito.Mockito.never()).streamChat(any());
+    }
+
+    @Test
+    void toolSearchAndDeferredTools_goToAnAnthropicProvider() {
+        LlmProvider anthropic = mock(LlmProvider.class);
+        when(anthropic.supports(any())).thenReturn(true);
+        when(anthropic.name()).thenReturn("anthropic");
+        when(anthropic.capabilities()).thenReturn(fullCaps());
+        when(anthropic.speaksAnthropicMessages()).thenReturn(true);
+        when(anthropic.chat(any())).thenReturn(chatResponse("c", "claude-sonnet-4-5"));
+        ChatRequest request = messagesRequest("""
+                [{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
+                 {"name": "get_weather", "input_schema": {"type": "object"}, "defer_loading": true}]""");
+
+        dispatcher(List.of(anthropic)).chat(request);
+
+        verify(anthropic).chat(any());
+    }
+
+    @Test
+    void aRequestWithNeitherGoesToAnyProvider() {
+        LlmProvider openai = mock(LlmProvider.class);
+        when(openai.supports(any())).thenReturn(true);
+        when(openai.name()).thenReturn("openai");
+        when(openai.capabilities()).thenReturn(fullCaps());
+        when(openai.chat(any())).thenReturn(chatResponse("c", "gpt-4o"));
+
+        dispatcher(List.of(openai)).chat(messagesRequest("[" + WEATHER + "]"));
+
+        verify(openai).chat(any());
+    }
+
     private static ProviderDispatcher dispatcher(List<LlmProvider> providers) {
         return new ProviderDispatcher(providers, DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
                 TEST_METRICS, ObservationRegistry.NOOP, TEST_LATENCY_TRACKER,

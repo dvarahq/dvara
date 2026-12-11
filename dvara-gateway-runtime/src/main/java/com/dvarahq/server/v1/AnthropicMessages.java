@@ -53,7 +53,10 @@ import java.util.UUID;
  *   <li>A tool definition's {@code input_schema} becomes its parameters.</li>
  * </ul>
  *
- * <p>Extended thinking is refused on a provider that is not Anthropic, naming the provider. What only tunes
+ * <p>Extended thinking, a tool search tool and a tool with {@code defer_loading} are refused on a provider that
+ * is not Anthropic, naming the field and the provider. On a route to Anthropic they go on as they came, with the
+ * {@code server_tool_use}, {@code tool_search_tool_result} and {@code tool_reference} blocks of the search,
+ * plain or streamed. Any other server tool, and the {@code mcp_toolset} tool, are refused. What only tunes
  * how Anthropic serves the call — a top-level field the gateway does not model, a block type it does not
  * read, {@code cache_control} — is left out for another provider. A field the gateway knows it cannot govern,
  * because the provider would act on it outside the gateway, is refused on every provider with
@@ -219,6 +222,11 @@ final class AnthropicMessages {
         List<ToolDefinition> out = new ArrayList<>();
         for (Map<String, Object> t : tools) {
             Object type = t.get("type");
+            if (type != null && AnthropicMessagesBody.TOOL_SEARCH_TYPES.contains(type)) {
+                // Searches only the tool definitions in this request, so every tool it can load passes the
+                // gateway's checks; it goes on with the body, and is not a function for another provider.
+                continue;
+            }
             if (type != null && !"custom".equals(type)) {
                 // A server tool (web search, code execution, a computer) runs at the provider; it is
                 // not a function the caller defines and executes.
@@ -236,7 +244,7 @@ final class AnthropicMessages {
                     .parameters(schema)
                     .build());
         }
-        return out;
+        return out.isEmpty() ? null : out;
     }
 
     /** Anthropic's {@code tool_choice} in the OpenAI form the gateway's request carries. */

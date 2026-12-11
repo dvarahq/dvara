@@ -123,6 +123,75 @@ class AnthropicSseIteratorTest {
         assertThat(chunks.subList(1, 4)).allMatch(c -> c.getDelta() == null && !c.isDone());
     }
 
+    /** A tool search: the search's own call is block 0, its result block 1, then the tool it found is block 2. */
+    private static final String TOOL_SEARCH_STREAM = """
+            event: message_start
+            data: {"message":{"id":"msg_7"}}
+
+            event: content_block_start
+            data: {"index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"tool_search_tool_regex"}}
+
+            event: content_block_delta
+            data: {"index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"pattern\\":\\"weather\\"}"}}
+
+            event: content_block_stop
+            data: {"index":0}
+
+            event: content_block_start
+            data: {"index":1,"content_block":{"type":"tool_search_tool_result","tool_use_id":"srvtoolu_1","content":{"type":"tool_search_tool_search_result","tool_references":[{"type":"tool_reference","tool_name":"get_weather"}]}}}
+
+            event: content_block_stop
+            data: {"index":1}
+
+            event: content_block_start
+            data: {"index":2,"content_block":{"type":"tool_use","id":"toolu_02","name":"get_weather","input":{}}}
+
+            event: content_block_delta
+            data: {"index":2,"delta":{"type":"input_json_delta","partial_json":"{\\"city\\":\\"Paris\\"}"}}
+
+            event: content_block_stop
+            data: {"index":2}
+
+            event: message_delta
+            data: {"delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":20}}
+
+            event: message_stop
+            data: {}
+            """;
+
+    /** The search's input runs at Anthropic: it is neither a tool call for the caller nor text. */
+    @Test
+    void aServerToolsInputIsNotReadAsAToolCall_andTheToolItFoundIsToolCallZero() {
+        List<SseChunk> chunks = drain(TOOL_SEARCH_STREAM, false);
+
+        assertThat(chunks).allMatch(c -> c.getDelta() == null);
+        assertThat(chunks.stream().filter(c -> c.getToolCalls() != null).flatMap(c -> c.getToolCalls().stream()).toList())
+                .containsExactly(new ToolCallDelta(0, "toolu_02", "get_weather", null),
+                        new ToolCallDelta(0, null, null, "{\"city\":\"Paris\"}"));
+        assertThat(chunks.getLast().getFinishReason()).isEqualTo("tool_calls");
+    }
+
+    /** Handed on as they came: every event of the search's blocks, marked as blocks the gateway does not read. */
+    @Test
+    void whenEventsAreHandedOn_theSearchBlocksEveryEventIsCarried() {
+        var it = new AnthropicProvider.AnthropicSseIterator(() -> { },
+                new BufferedReader(new StringReader(TOOL_SEARCH_STREAM)), "claude-3-5-sonnet", false, true);
+        List<SseChunk> chunks = new ArrayList<>();
+        while (it.hasNext()) {
+            chunks.add(it.next());
+        }
+
+        assertThat(chunks).extracting(c -> c.getAnthropicEvent().name()).containsExactly(
+                "message_start", "content_block_start", "content_block_delta", "content_block_stop",
+                "content_block_start", "content_block_stop", "content_block_start", "content_block_delta",
+                "content_block_stop", "message_delta", "message_stop");
+        assertThat(chunks.subList(1, 6)).allMatch(c -> c.getAnthropicEvent().opaque() && c.getToolCalls() == null);
+        assertThat(chunks.get(2).getAnthropicEvent().data()).contains("pattern");
+        assertThat(chunks.get(4).getAnthropicEvent().data()).contains("\"tool_name\":\"get_weather\"");
+        assertThat(chunks.get(7).getToolCalls()).containsExactly(new ToolCallDelta(0, null, null, "{\"city\":\"Paris\"}"));
+        assertThat(chunks.getLast().isDone()).isTrue();
+    }
+
     @Test
     void inJsonSchemaMode_theToolUseBlockIsStillTheStructuredOutputText() {
         List<SseChunk> chunks = drain(TOOL_STREAM, true);

@@ -418,6 +418,147 @@ class MessagesControllerTest {
                 .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("container")));
     }
 
+    // -------- tool search --------
+
+    private static final String TOOL_SEARCH_REQUEST = """
+            {"model": "claude-sonnet-4-5", "max_tokens": 100%s,
+             "tools": [{"type": "%s", "name": "tool_search"},
+                       {"name": "get_weather", "description": "Weather for a city",
+                        "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}},
+                        "defer_loading": true}],
+             "messages": [
+               {"role": "user", "content": "Weather in Paris?"},
+               {"role": "assistant", "content": [
+                 {"type": "server_tool_use", "id": "srvtoolu_1", "name": "tool_search_tool_regex", "input": {"pattern": "weather"}},
+                 {"type": "tool_search_tool_result", "tool_use_id": "srvtoolu_1",
+                  "content": {"type": "tool_search_tool_search_result",
+                              "tool_references": [{"type": "tool_reference", "tool_name": "get_weather"}]}},
+                 {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Paris"}}]},
+               {"role": "user", "content": [
+                 {"type": "tool_result", "tool_use_id": "toolu_1",
+                  "content": [{"type": "tool_reference", "tool_name": "get_weather"}, {"type": "text", "text": "Sunny"}]}]}]}
+            """;
+
+    private static String toolSearchRequest(String type, String extra) {
+        return TOOL_SEARCH_REQUEST.formatted(extra, type);
+    }
+
+    /** The search tool, the deferred tool and the search's blocks reach an Anthropic provider as the caller sent them. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"tool_search_tool_regex_20251119", "tool_search_tool_bm25_20251119"})
+    void aToolSearchToolIsAcceptedAndTheBodyGoesOnAsItCame(String type) throws Exception {
+        when(dispatcher.chat(any())).thenReturn(reply("Sunny in Paris.", "stop", null));
+
+        String request = toolSearchRequest(type, "");
+        mockMvc.perform(messages(request)).andExpect(status().isOk());
+
+        ChatRequest sent = sentRequest();
+        assertThat(sent.getAnthropic().body().raw()).isEqualTo(JsonMapper.instance().readTree(request));
+        assertThat(sent.getTools()).as("the search tool is no function for the gateway to describe")
+                .extracting(com.dvarahq.core.model.ToolDefinition::getName).containsExactly("get_weather");
+        assertThat(sent.needsAnthropic()).as("only Anthropic can run the search").isTrue();
+        assertThat(sent.anthropicOnly()).containsExactly(
+                "tools.0: tool search (" + type + ")", "tools.1.defer_loading on tool get_weather");
+        assertThat(sent.getAnthropic().ignoredByOthers()).contains(
+                "block:server_tool_use", "block:tool_search_tool_result", "block:tool_reference");
+    }
+
+    @Test
+    void aToolSearchReplyComesBackWithItsSearchBlocks() throws Exception {
+        String upstream = """
+                {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5",
+                 "content": [
+                   {"type": "text", "text": "Searching."},
+                   {"type": "server_tool_use", "id": "srvtoolu_2", "name": "tool_search_tool_bm25", "input": {"query": "weather"}},
+                   {"type": "tool_search_tool_result", "tool_use_id": "srvtoolu_2",
+                    "content": {"type": "tool_search_tool_search_result",
+                                "tool_references": [{"type": "tool_reference", "tool_name": "get_weather"}]}},
+                   {"type": "tool_use", "id": "toolu_2", "name": "get_weather", "input": {"city": "Paris"}}],
+                 "stop_reason": "tool_use", "stop_sequence": null, "usage": {"input_tokens": 10, "output_tokens": 5}}
+                """;
+        when(dispatcher.chat(any())).thenAnswer(inv -> {
+            ChatRequest req = inv.getArgument(0);
+            req.getAnthropic().body().upstreamResponse(
+                    com.dvarahq.core.model.AnthropicMessagesBody.parseResponse(upstream));
+            MultimodalMessage message = MultimodalMessage.assistant("Searching.");
+            message.setToolCalls(List.of(ToolCall.builder().id("toolu_2").name("get_weather")
+                    .arguments("{\"city\":\"Paris\"}").build()));
+            return ChatResponse.builder().id("msg_1").model("claude-sonnet-4-5").created(1)
+                    .choices(List.of(ChatResponse.Choice.builder().index(0).message(message)
+                            .finishReason("tool_calls").build())).build();
+        });
+
+        mockMvc.perform(messages(toolSearchRequest("tool_search_tool_bm25_20251119", "")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[1].type").value("server_tool_use"))
+                .andExpect(jsonPath("$.content[1].input.query").value("weather"))
+                .andExpect(jsonPath("$.content[2].type").value("tool_search_tool_result"))
+                .andExpect(jsonPath("$.content[2].content.tool_references[0].type").value("tool_reference"))
+                .andExpect(jsonPath("$.content[2].content.tool_references[0].tool_name").value("get_weather"))
+                .andExpect(jsonPath("$.content[3].type").value("tool_use"));
+    }
+
+    @Test
+    void aStreamedToolSearchKeepsItsBlocks() throws Exception {
+        List<String[]> upstream = List.of(
+                new String[]{"message_start", "{\"type\":\"message_start\",\"message\":{\"id\":\"msg_3\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-sonnet-4-5\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}"},
+                new String[]{"content_block_start", "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"server_tool_use\",\"id\":\"srvtoolu_3\",\"name\":\"tool_search_tool_regex\"}}"},
+                new String[]{"content_block_delta", "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"pattern\\\":\\\"weather\\\"}\"}}"},
+                new String[]{"content_block_stop", "{\"type\":\"content_block_stop\",\"index\":0}"},
+                new String[]{"content_block_start", "{\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_search_tool_result\",\"tool_use_id\":\"srvtoolu_3\",\"content\":{\"type\":\"tool_search_tool_search_result\",\"tool_references\":[{\"type\":\"tool_reference\",\"tool_name\":\"get_weather\"}]}}}"},
+                new String[]{"content_block_stop", "{\"type\":\"content_block_stop\",\"index\":1}"},
+                new String[]{"message_delta", "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":7}}"},
+                new String[]{"message_stop", "{\"type\":\"message_stop\"}"});
+        List<SseChunk> chunks = new ArrayList<>();
+        for (int i = 0; i < upstream.size(); i++) {
+            String[] e = upstream.get(i);
+            boolean opaque = e[1].contains("\"index\":");
+            chunks.add(SseChunk.builder().id("msg_3").model("claude-sonnet-4-5")
+                    .anthropicEvent(new com.dvarahq.core.model.AnthropicEvent(e[0], e[1], opaque))
+                    .finishReason(i == upstream.size() - 1 ? "stop" : null)
+                    .done(i == upstream.size() - 1).build());
+        }
+        when(dispatcher.streamChat(any())).thenReturn(chunks.iterator());
+
+        List<Map<String, Object>> events = stream(toolSearchRequest("tool_search_tool_regex_20251119", ", \"stream\": true"));
+
+        assertThat(events).extracting(e -> e.get("type")).containsExactly(
+                "message_start", "content_block_start", "content_block_delta", "content_block_stop",
+                "content_block_start", "content_block_stop", "message_delta", "message_stop");
+        assertThat(path(events.get(1), "content_block", "type")).isEqualTo("server_tool_use");
+        assertThat(path(events.get(2), "delta", "partial_json")).isEqualTo("{\"pattern\":\"weather\"}");
+        assertThat(path(events.get(4), "content_block", "type")).isEqualTo("tool_search_tool_result");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> references = (List<Map<String, Object>>) path(events.get(4), "content_block", "content", "tool_references");
+        assertThat(references).containsExactly(Map.of("type", "tool_reference", "tool_name", "get_weather"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"mcp_toolset", "web_search_20250305"})
+    void anotherServerToolIsStillRefused(String type) throws Exception {
+        mockMvc.perform(messages("""
+                        {"model": "claude-sonnet-4-5", "max_tokens": 100,
+                         "tools": [{"type": "%s", "name": "x", "mcp_server_name": "x"}],
+                         "messages": [{"role": "user", "content": "hi"}]}
+                        """.formatted(type)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("unsupported_capability"))
+                .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString(type)));
+        verify(dispatcher, never()).chat(any());
+    }
+
+    @Test
+    void mcpServersIsStillRefused() throws Exception {
+        mockMvc.perform(messages("""
+                        {"model": "claude-sonnet-4-5", "max_tokens": 100,
+                         "mcp_servers": [{"type": "url", "url": "https://mcp.example.com", "name": "x"}],
+                         "messages": [{"role": "user", "content": "hi"}]}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("unsupported_capability"))
+                .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("mcp_servers")));
+    }
+
     /** Whether a provider may take them is the dispatcher's call; the doorway carries them across. */
     @Test
     void thinkingTheBetaHeaderAndUnknownFieldsAreCarriedForAnthropic() throws Exception {

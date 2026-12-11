@@ -52,6 +52,13 @@ import java.util.Set;
  */
 public final class AnthropicMessagesBody {
 
+    /**
+     * Anthropic's tool search tools. The search runs at Anthropic, over the request's own tool definitions, and
+     * loads the deferred ones it finds; no other provider can run it.
+     */
+    public static final Set<String> TOOL_SEARCH_TYPES =
+            Set.of("tool_search_tool_regex_20251119", "tool_search_tool_bm25_20251119");
+
     /** Exact numbers both ways, so a value the gateway does not touch goes on as it came. */
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -62,6 +69,7 @@ public final class AnthropicMessagesBody {
     private final List<Slot> slots;
     private final Map<String, Integer> opaque;
     private final Set<String> othersIgnore;
+    private final List<String> anthropicOnly;
     private volatile ObjectNode upstreamResponse;
 
     private AnthropicMessagesBody(ObjectNode raw) {
@@ -72,6 +80,7 @@ public final class AnthropicMessagesBody {
         this.slots = List.copyOf(reader.slots);
         this.opaque = Collections.unmodifiableMap(reader.opaque);
         this.othersIgnore = Collections.unmodifiableSet(reader.othersIgnore);
+        this.anthropicOnly = List.copyOf(reader.anthropicOnly);
     }
 
     /**
@@ -129,6 +138,17 @@ public final class AnthropicMessagesBody {
      */
     public Set<String> ignoredByOthers() {
         return othersIgnore;
+    }
+
+    /**
+     * What in the body only an Anthropic provider can serve, each named by its field: a tool search tool
+     * ({@code tools.<i>}) and a tool loaded only when that search finds it ({@code tools.<i>.defer_loading}).
+     * Another provider would be sent every deferred tool up front and no way to search them, which is a
+     * different request, so the request is refused there rather than served without them. Empty when any
+     * provider can serve the body.
+     */
+    public List<String> anthropicOnly() {
+        return anthropicOnly;
     }
 
     /**
@@ -402,13 +422,23 @@ public final class AnthropicMessagesBody {
         final List<Slot> slots = new ArrayList<>();
         final Map<String, Integer> opaque = new LinkedHashMap<>();
         final Set<String> othersIgnore = new LinkedHashSet<>();
+        final List<String> anthropicOnly = new ArrayList<>();
 
         void read(ObjectNode body) {
             if (body.path("tool_choice").path("disable_parallel_tool_use").asBoolean(false)) {
                 othersIgnore.add("tool_choice.disable_parallel_tool_use");
             }
-            for (JsonNode tool : body.path("tools")) {
+            JsonNode tools = body.path("tools");
+            for (int i = 0; i < tools.size(); i++) {
+                JsonNode tool = tools.get(i);
                 cacheControl(tool);
+                String type = tool.path("type").asText("");
+                if (TOOL_SEARCH_TYPES.contains(type)) {
+                    anthropicOnly.add("tools." + i + ": tool search (" + type + ")");
+                }
+                if (tool.path("defer_loading").asBoolean(false)) {
+                    anthropicOnly.add("tools." + i + ".defer_loading on tool " + tool.path("name").asText(""));
+                }
             }
             system(body.get("system"));
             JsonNode list = body.get("messages");
