@@ -513,6 +513,13 @@ public class ChatCompletionController {
     // Mapping: external DTO ↔ internal model
     // -------------------------------------------------------------------------
 
+    /** Tool search tools: OpenAI's (Responses API) and Anthropic's (Messages API). */
+    private static final java.util.Set<String> TOOL_SEARCH_TYPES = java.util.Set.of("tool_search",
+            "tool_search_tool_regex_20251119", "tool_search_tool_bm25_20251119");
+    private static final String SEARCH_ELSEWHERE_LOWER = "use /v1/responses on a route to OpenAI or Azure OpenAI, "
+            + "or /v1/messages on a route to Anthropic, which serve tool search and deferred tools.";
+    private static final String SEARCH_ELSEWHERE = "Use" + SEARCH_ELSEWHERE_LOWER.substring(3);
+
     static ChatRequest toInternal(ChatCompletionRequest req) {
         // The gateway returns one choice. Answering one when several were asked would be a
         // silent lie, so anything but n=1 is refused, as /v1/completions does. `user` is a
@@ -584,16 +591,33 @@ public class ChatCompletionController {
      * ({@code {type:"custom", custom:{name, description, format}}}), whose input is free text. OpenAI takes a
      * custom tool as it is; another provider is given a function with one string argument, {@code input}. Any
      * other entry is refused: a tool is never dropped without a word.
+     *
+     * <p>A tool search tool, and a tool with {@code defer_loading: true}, are refused on every route. Chat
+     * Completions has no item for a search and its results, so the request cannot be served as sent: OpenAI's
+     * Chat Completions has no tool search, and Anthropic needs the search's blocks sent back on the next turn.
+     * The error names the field and the endpoint that serves it.</p>
      */
     @SuppressWarnings("unchecked")
     private static List<ToolDefinition> toToolDefinitions(List<Object> tools) {
         if (tools == null || tools.isEmpty()) return null;
         List<ToolDefinition> out = new java.util.ArrayList<>();
-        for (Object t : tools) {
+        for (int i = 0; i < tools.size(); i++) {
+            Object t = tools.get(i);
             if (!(t instanceof Map<?, ?> map)) {
                 throw new GatewayException("INVALID_REQUEST", "each entry of tools must be an object");
             }
             Object type = map.get("type");
+            if (TOOL_SEARCH_TYPES.contains(type)) {
+                throw new GatewayException("UNSUPPORTED_CAPABILITY", "tools." + i + ": tool search (" + type
+                        + ") is not served on /v1/chat/completions, which cannot carry the search and its results. "
+                        + SEARCH_ELSEWHERE);
+            }
+            String field = deferredField(map, "tools." + i);
+            if (field != null) {
+                throw new GatewayException("UNSUPPORTED_CAPABILITY", field + " is not served on "
+                        + "/v1/chat/completions: no provider can be sent a deferred tool there, and sending it up "
+                        + "front would be a different request. Send the tool without it, or " + SEARCH_ELSEWHERE_LOWER);
+            }
             if ("custom".equals(type)) {
                 out.add(customTool(map.get("custom")));
                 continue;
@@ -621,6 +645,19 @@ public class ChatCompletionController {
             }
         }
         return out.isEmpty() ? null : out;
+    }
+
+    /** Where the tool sets {@code defer_loading: true}: on the entry, or on its function or custom object. Null if nowhere. */
+    private static String deferredField(Map<?, ?> tool, String at) {
+        if (Boolean.TRUE.equals(tool.get("defer_loading"))) {
+            return at + ".defer_loading";
+        }
+        for (String inner : List.of("function", "custom")) {
+            if (tool.get(inner) instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("defer_loading"))) {
+                return at + "." + inner + ".defer_loading";
+            }
+        }
+        return null;
     }
 
     /**
