@@ -31,6 +31,11 @@ import java.util.Optional;
  */
 public interface CostCalculationService {
 
+    /**
+     * Prices one call and saves its cost record. Like {@code TokenUsageRepository.save}, it is called before a
+     * stream's last event; an implementation that cannot keep the record throws, and the stream then ends with an
+     * error event instead.
+     */
     Optional<CostRecord> calculateAndPersist(ChatRequest request, ChatResponse response,
                                               String workspaceId, String apiKey, String provider);
 

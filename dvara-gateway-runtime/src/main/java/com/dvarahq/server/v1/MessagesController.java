@@ -293,6 +293,7 @@ public class MessagesController {
             Exception failure = null;
             ChatExecutionService.Attribution who = attribution;
             EventWriter events = new EventWriter(emitter, streamRequest.getModel());
+            boolean recorded = false;
             try {
                 chunks = executionService.openStream(streamRequest, workspaceId);
                 upstream.set(chunks);
@@ -310,6 +311,14 @@ public class MessagesController {
                         reportedUsage.set(chunk.getUsage());
                     }
                     accumulate(chunk, output);
+                    // The last chunk: the usage row and the cost record are saved before anything from it is
+                    // written, so before message_delta and message_stop. A save that fails ends the stream with an error event instead.
+                    if (chunk.isDone() && !recorded && !completed.get()) {
+                        recorded = true;
+                        executionService.recordStreamBeforeLastEvent(httpRequest, streamRequest, output.toString(),
+                                ctx, (System.nanoTime() - streamStart) / 1_000_000L, reportedUsage.get(),
+                                settlement, who);
+                    }
                     AnthropicEvent event = chunk.getAnthropicEvent();
                     if (event != null) {
                         countOpaque(event);
@@ -370,12 +379,15 @@ public class MessagesController {
                     log.warn("Failed to close the streaming guard for trace {}: {}", traceId, closeEx.getMessage());
                 }
             }
-            try {
-                executionService.persistStreamingUsage(httpRequest, streamRequest, output.toString(), ctx,
-                        (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
-                        reportedUsage.get(), settlement, who);
-            } catch (Exception persistEx) {
-                log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+            // A whole stream was recorded before its last event; any other end is recorded here, as sent.
+            if (!recorded) {
+                try {
+                    executionService.persistStreamingUsage(httpRequest, streamRequest, output.toString(), ctx,
+                            (System.nanoTime() - streamStart) / 1_000_000L, streamFailed.get(),
+                            reportedUsage.get(), settlement, who);
+                } catch (Exception persistEx) {
+                    log.warn("Failed to persist streaming token usage for trace {}: {}", traceId, persistEx.getMessage());
+                }
             }
             executionService.releasePriority(ctx);
 
