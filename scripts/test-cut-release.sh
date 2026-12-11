@@ -49,6 +49,7 @@ case "$1 ${2:-}" in
     n="$3"; head="$(cat "$STUB_DIR/pr-$n.head")"
     main="$("${G[@]}" rev-parse refs/heads/main)"
     tree="$("${G[@]}" rev-parse "refs/heads/$head^{tree}")"
+    "${G[@]}" log -1 --format=%B "refs/heads/$head" > "$STUB_DIR/pr-$n.message"
     sha="$("${G[@]}" commit-tree "$tree" -p "$main" -m "$(arg --subject "$@")")"
     "${G[@]}" update-ref refs/heads/main "$sha" "$main"
     echo "$sha" > "$STUB_DIR/pr-$n.merged"
@@ -151,6 +152,7 @@ check "the README on main names $X-rc1" 'git --git-dir="$d/origin.git" show main
 check "the starter READMEs on main name $X-rc1" 'for f in dvara-spring-boot-starter/README.md dvara-spring-boot-starter-gateway/README.md; do git --git-dir="$d/origin.git" show "main:$f" | grep -q "<version>$X-rc1</version>" || exit 1; done'
 check "the README passes its check once the tag exists" '(cd "$d/cut" && git fetch -q origin --tags && git checkout -q --detach origin/main && python3 scripts/check-readme-versions.py >/dev/null)'
 check "the release branches are deleted" '! git --git-dir="$d/origin.git" show-ref --verify -q "refs/heads/release/$X-rc1" && ! git --git-dir="$d/origin.git" show-ref --verify -q "refs/heads/release/$X-rc1-next"'
+check "both pull requests' commits are signed off" '(for n in 101 102; do grep -q "^Signed-off-by: grabdoc <grabdoc@users.noreply.github.com>$" "$d/stub/pr-$n.message" || exit 1; done)'
 check "it waited through the empty and pending check lists" '[ "$(cat "$d/stub/pr-101.polls")" -ge 3 ]'
 
 echo "case: an existing tag refuses before any push"
