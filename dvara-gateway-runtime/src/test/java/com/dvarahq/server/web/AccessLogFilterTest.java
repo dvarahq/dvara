@@ -258,4 +258,20 @@ class AccessLogFilterTest {
         }
         assertThat(shipped).containsAll(AccessLogFilter.MDC_KEYS);
     }
+
+    @Test
+    void aStreamKeepsTheFirstModelAndFingerprintItsProviderNamed() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/chat/completions");
+
+        AccessLogFilter.noteProviderAnswer(request, com.dvarahq.core.model.SseChunk.builder().model("asked").build());
+        assertThat(request.getAttribute(AccessLogFilter.ATTR_PROVIDER_MODEL)).as("a stand-in is not noted").isNull();
+
+        AccessLogFilter.noteProviderAnswer(request, com.dvarahq.core.model.SseChunk.builder()
+                .upstreamModel("gpt-4o-2024-08-06").systemFingerprint("fp_1").build());
+        AccessLogFilter.noteProviderAnswer(request, com.dvarahq.core.model.SseChunk.builder()
+                .upstreamModel("other").systemFingerprint("fp_2").build());
+
+        assertThat(request.getAttribute(AccessLogFilter.ATTR_PROVIDER_MODEL)).isEqualTo("gpt-4o-2024-08-06");
+        assertThat(request.getAttribute(AccessLogFilter.ATTR_SYSTEM_FINGERPRINT)).isEqualTo("fp_1");
+    }
 }

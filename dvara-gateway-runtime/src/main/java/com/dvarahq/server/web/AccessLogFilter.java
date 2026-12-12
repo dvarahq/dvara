@@ -77,6 +77,35 @@ public class AccessLogFilter extends OncePerRequestFilter {
     public static final String ATTR_START_NANOS = "gateway.startNanos";
 
     /**
+     * The model a streamed answer's provider named on its chunks, set from the first chunk that names one.
+     * Absent when the provider named none. A streamed call is recorded on its async dispatch, which reads it.
+     */
+    public static final String ATTR_PROVIDER_MODEL = "gateway.providerModel";
+    /** The provider's {@code system_fingerprint} on a streamed answer, from the first chunk that sends one. */
+    public static final String ATTR_SYSTEM_FINGERPRINT = "gateway.systemFingerprint";
+
+    /**
+     * Notes the model and the fingerprint a streamed chunk names, the first time each is seen. Call it from the
+     * stream's own emit loop, before the call is recorded.
+     */
+    public static void noteProviderAnswer(jakarta.servlet.http.HttpServletRequest request,
+                                          com.dvarahq.core.model.SseChunk chunk) {
+        if (request == null || chunk == null) {
+            return;
+        }
+        if (request.getAttribute(ATTR_PROVIDER_MODEL) == null && notBlank(chunk.getUpstreamModel())) {
+            request.setAttribute(ATTR_PROVIDER_MODEL, chunk.getUpstreamModel());
+        }
+        if (request.getAttribute(ATTR_SYSTEM_FINGERPRINT) == null && notBlank(chunk.getSystemFingerprint())) {
+            request.setAttribute(ATTR_SYSTEM_FINGERPRINT, chunk.getSystemFingerprint());
+        }
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    /**
      * A streaming request hands its emitter back and the chain returns while the upstream has not
      * even been opened; the response is finished later, on the async dispatch that completing the
      * emitter triggers. Recording at the first return logged every stream as 200 with the

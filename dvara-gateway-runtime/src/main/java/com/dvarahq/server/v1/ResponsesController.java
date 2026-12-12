@@ -351,8 +351,9 @@ public class ResponsesController {
                 Object providerUsage = null;
                 while (!completed.get() && reading.hasNext()) {   // cancellation first; see ChatCompletionController
                     SseChunk chunk = reading.next();
+                    AccessLogFilter.noteProviderAnswer(httpRequest, chunk);
                     // Before the chunk is written: a stream that must end does not send it.
-                    stopProbe.checkpoint();
+                    stopProbe.checkpoint(chunk);
                     // the exact usage arrives on the final chunk. Hold the last non-null
                     // rather than only checking `done`: the usage-bearing chunk follows the one
                     // carrying finish_reason, so keying off done would miss it.

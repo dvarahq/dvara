@@ -251,8 +251,9 @@ public class ChatCompletionController {
                 // failure against a caller who has already left.
                 while (!completed.get() && chunks.hasNext()) {
                     SseChunk chunk = chunks.next();
+                    AccessLogFilter.noteProviderAnswer(httpRequest, chunk);
                     // Before the chunk is written: a stream that must end does not send it.
-                    stopProbe.checkpoint();
+                    stopProbe.checkpoint(chunk);
                     if (chunk.getId() != null) {
                         streamId = chunk.getId();
                     }

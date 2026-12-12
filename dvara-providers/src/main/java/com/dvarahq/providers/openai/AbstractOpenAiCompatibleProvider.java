@@ -550,6 +550,7 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
                 .object("chat.completion")
                 .created(oai.getCreated())
                 .model(oai.getModel())
+                .systemFingerprint(oai.getSystemFingerprint())
                 .choices(choices)
                 .usage(usage)
                 .build();
@@ -608,6 +609,8 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
         private String object;
         private long created;
         private String model;
+        @JsonProperty("system_fingerprint")
+        private String systemFingerprint;
         private List<OaiChoice> choices;
         private com.dvarahq.providers.support.OpenAiUsage usage;
 

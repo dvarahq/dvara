@@ -92,6 +92,14 @@ public final class StreamStops {
          * Returns at once when no check is registered.
          */
         public void checkpoint() {
+            checkpoint(null);
+        }
+
+        /**
+         * Asks every check about the chunk about to be written, and throws {@link StreamStoppedException}
+         * at the first that answers stop. With no chunk, each check is asked without one.
+         */
+        public void checkpoint(com.dvarahq.core.model.SseChunk chunk) {
             if (live.isEmpty()) {
                 return;
             }
@@ -99,7 +107,7 @@ public final class StreamStops {
                 StreamStopCheck check = live.get(i);
                 Optional<StreamStopCheck.Stop> stop;
                 try {
-                    stop = check.check(stream);
+                    stop = chunk != null ? check.check(stream, chunk) : check.check(stream);
                 } catch (RuntimeException e) {
                     // A check that fails must not end the answer it was meant to watch.
                     log.warn("Stream stop check {} failed for trace {} and is skipped for the rest of the stream: {}",
