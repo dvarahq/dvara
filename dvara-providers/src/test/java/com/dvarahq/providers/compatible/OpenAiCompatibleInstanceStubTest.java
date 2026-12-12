@@ -50,7 +50,7 @@ class OpenAiCompatibleInstanceStubTest {
     private static final String BASE_URL = "http://lab-host.test:8000/v1";
 
     private static final String ANSWER = """
-            {"id":"c1","object":"chat.completion","created":1,"model":"m",
+            {"id":"c1","object":"chat.completion","created":1,"model":"m","system_fingerprint":"fp_1",
              "choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],
              "usage":{"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}}
             """;
@@ -87,6 +87,7 @@ class OpenAiCompatibleInstanceStubTest {
         stub.server.verify();
         assertThat(response.getChoices().get(0).getMessage().textContent()).isEqualTo("hi");
         assertThat(response.getUsage().getTotalTokens()).isEqualTo(4);
+        assertThat(response.getSystemFingerprint()).isEqualTo("fp_1");
     }
 
     @Test

@@ -44,6 +44,25 @@ class OpenAiCompatibleStreamDecoderTest {
         return out;
     }
 
+    @Test
+    @DisplayName("each chunk keeps the model and the system fingerprint the upstream named, and no stand-in for either")
+    void upstreamModelAndFingerprint() {
+        List<SseChunk> chunks = drain("""
+                data: {"id":"c1","model":"gpt-4o-2024-08-06","system_fingerprint":"fp_44709d6fcb","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}
+
+                data: {"id":"c1","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+                data: [DONE]
+                """);
+
+        assertThat(chunks.getFirst().getUpstreamModel()).isEqualTo("gpt-4o-2024-08-06");
+        assertThat(chunks.getFirst().getSystemFingerprint()).isEqualTo("fp_44709d6fcb");
+        SseChunk unnamed = chunks.get(1);
+        assertThat(unnamed.getModel()).as("the asked model stands in on model").isEqualTo("m");
+        assertThat(unnamed.getUpstreamModel()).isNull();
+        assertThat(unnamed.getSystemFingerprint()).isNull();
+    }
+
     private static List<ToolCallDelta> fragments(List<SseChunk> chunks) {
         return chunks.stream().filter(c -> c.getToolCalls() != null).flatMap(c -> c.getToolCalls().stream()).toList();
     }

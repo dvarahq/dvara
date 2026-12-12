@@ -217,6 +217,8 @@ public final class OpenAiCompatibleStreamDecoder implements Iterator<SseChunk>, 
         return SseChunk.builder()
                 .id(chunk.getId())
                 .model(chunk.getModel() != null ? chunk.getModel() : model)
+                .upstreamModel(chunk.getModel())
+                .systemFingerprint(chunk.getSystemFingerprint())
                 .delta(delta)
                 .toolCalls(toolCalls)
                 .finishReason(finishReason)
@@ -326,6 +328,8 @@ public final class OpenAiCompatibleStreamDecoder implements Iterator<SseChunk>, 
     static class StreamChunk {
         private String id;
         private String model;
+        @JsonProperty("system_fingerprint")
+        private String systemFingerprint;
         private List<Choice> choices;
         /** Present only on the final chunk, and only when asked for with {@code stream_options}. */
         private OpenAiUsage usage;

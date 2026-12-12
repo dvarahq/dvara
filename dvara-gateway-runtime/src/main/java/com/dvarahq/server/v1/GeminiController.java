@@ -336,8 +336,9 @@ public class GeminiController {
                 boolean sawDone = false;
                 while (!completed.get() && chunks.hasNext()) {   // cancellation first; see ChatCompletionController
                     SseChunk chunk = chunks.next();
+                    AccessLogFilter.noteProviderAnswer(httpRequest, chunk);
                     // Before the chunk is written: a stream that must end does not send it.
-                    stopProbe.checkpoint();
+                    stopProbe.checkpoint(chunk);
                     if (chunk.getUsage() != null) {
                         reportedUsage.set(chunk.getUsage());
                     }

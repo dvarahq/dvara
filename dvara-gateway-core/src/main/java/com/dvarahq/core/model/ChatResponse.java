@@ -40,6 +40,13 @@ public class ChatResponse {
     private Usage usage;
     private Map<String, String> gatewayHeaders;
 
+    /**
+     * The backend configuration the provider says produced this answer ({@code system_fingerprint} on
+     * OpenAI-compatible APIs), or null where the provider sends none. With {@link #getModel()} it tells
+     * which version of a model answered.
+     */
+    private String systemFingerprint;
+
     @Data
     @Builder
     @NoArgsConstructor

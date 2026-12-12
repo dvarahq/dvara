@@ -29,6 +29,16 @@ public class SseChunk {
 
     private String id;
     private String model;
+
+    /**
+     * The model the provider named on this chunk, or null when it named none. {@link #getModel()} falls
+     * back to the model the gateway asked for; this one does not, so it tells which model answered.
+     */
+    private String upstreamModel;
+
+    /** The provider's {@code system_fingerprint} on this chunk, or null when it sent none. */
+    private String systemFingerprint;
+
     private String delta;
     private String finishReason;
     private boolean done;

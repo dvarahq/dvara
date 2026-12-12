@@ -102,6 +102,10 @@ class StreamStopCheckTest {
                 .thenAnswer(inv -> inv.getArgument(1));
         when(streamingResponseEnforcer.wrap(any(), any(), any())).thenAnswer(i -> i.getArgument(0));
         when(dispatcher.streamChat(any())).thenReturn(upstream);
+        // The gateway asks the overload that carries the chunk; its default asks check(stream), which these
+        // tests stub. A mock does not run a default method unless told to.
+        when(stopCheck.check(any(StreamStopCheck.RunningStream.class), any(com.dvarahq.core.model.SseChunk.class)))
+                .thenCallRealMethod();
         // Lets the first chunk through and stops before the second is written.
         when(stopCheck.check(any())).thenReturn(Optional.empty(), Optional.of(KILLED));
     }

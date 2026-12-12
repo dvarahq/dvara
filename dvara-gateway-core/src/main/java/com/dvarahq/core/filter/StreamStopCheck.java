@@ -15,6 +15,8 @@
  */
 package com.dvarahq.core.filter;
 
+import com.dvarahq.core.model.SseChunk;
+
 import java.util.Optional;
 
 /**
@@ -45,6 +47,18 @@ public interface StreamStopCheck {
      * @return a {@link Stop} to end the stream, or empty to let it go on
      */
     Optional<Stop> check(RunningStream stream);
+
+    /**
+     * Whether the stream should end now, given the chunk about to be written. The gateway calls this one;
+     * by default it asks {@link #check(RunningStream)}. Override it to decide on what the provider sent,
+     * such as the model a chunk names, before the chunk reaches the client.
+     *
+     * @param chunk the chunk about to be written, never null
+     * @return a {@link Stop} to end the stream, or empty to let it go on
+     */
+    default Optional<Stop> check(RunningStream stream, SseChunk chunk) {
+        return check(stream);
+    }
 
     /**
      * Who the stream belongs to, taken when it started. Any value may be null when the request did not
