@@ -1,0 +1,5 @@
+com.dvarahq.mcp.core.file.GatewayYamlMcpAutoConfiguration
+com.dvarahq.mcp.core.McpToolSyncAutoConfiguration
+com.dvarahq.mcp.core.McpGatewayAutoConfiguration
+com.dvarahq.mcp.server.McpPlaneAutoConfiguration
+com.dvarahq.mcp.server.config.McpConfigRefresherAutoConfiguration
