@@ -52,6 +52,7 @@
         <module>dvara-gateway-autoconfigure</module>
         <module>dvara-gateway-core</module>
         <module>dvara-contract</module>
+        <module>dvara-mcp-base</module>
         <module>dvara-gateway-policy</module>
         <module>dvara-gateway-policy-autoconfigure</module>
         <module>dvara-gateway-runtime</module>
@@ -186,6 +187,7 @@
                                         <include>com.dvarahq:dvara-spring-boot-starter</include>
                                         <include>com.dvarahq:dvara-spring-boot-starter-gateway</include>
                                         <include>com.dvarahq:dvara-contract</include>
+                                        <include>com.dvarahq:dvara-mcp-base</include>
                                     </includes>
                                     <message>Modules in this repository may depend only on the com.dvarahq artifacts listed in the root pom.</message>
                                 </bannedDependencies>
