@@ -14,9 +14,9 @@ Each dependency is listed under the licence this distribution takes it under. Wh
 more than one licence, the first one that can ship in an Apache-2.0 product is taken, and its other
 licences are shown in brackets.
 
-116 third-party dependencies.
+119 third-party dependencies.
 
-## Apache License 2.0 (103)
+## Apache License 2.0 (106)
 
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -72,6 +72,9 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `net.logstash.logback:logstash-logback-encoder:8.0` (also offered under: MIT License)
 - `org.apache.commons:commons-lang3:3.20.0`
 - `org.apache.groovy:groovy:4.0.32`
+- `org.apache.httpcomponents.client5:httpclient5:5.6.1`
+- `org.apache.httpcomponents.core5:httpcore5:5.4.3`
+- `org.apache.httpcomponents.core5:httpcore5-h2:5.4.3`
 - `org.apache.logging.log4j:log4j-api:2.25.4`
 - `org.apache.logging.log4j:log4j-to-slf4j:2.25.4`
 - `org.apache.tomcat.embed:tomcat-embed-core:11.0.22`
@@ -756,6 +759,36 @@ The Apache Software Foundation (http://www.apache.org/).
 
 This product includes/uses ANTLR4 (https://github.com/antlr/antlr4)
 Copyright (c) 2012-2017 The ANTLR Project. All rights reserved.
+```
+
+Shipped by: `org.apache.httpcomponents.client5:httpclient5:5.6.1`
+
+```text
+Apache HttpClient
+Copyright 1999-2021 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+```
+
+Shipped by: `org.apache.httpcomponents.core5:httpcore5-h2:5.4.3`
+
+```text
+Apache HttpComponents Core HTTP/2
+Copyright 2005-2021 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+```
+
+Shipped by: `org.apache.httpcomponents.core5:httpcore5:5.4.3`
+
+```text
+Apache HttpComponents Core HTTP/1.1
+Copyright 2005-2021 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
 ```
 
 Shipped by: `org.apache.logging.log4j:log4j-api:2.25.4`
