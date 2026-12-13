@@ -14,9 +14,9 @@ Each dependency is listed under the licence this distribution takes it under. Wh
 more than one licence, the first one that can ship in an Apache-2.0 product is taken, and its other
 licences are shown in brackets.
 
-119 third-party dependencies.
+120 third-party dependencies.
 
-## Apache License 2.0 (106)
+## Apache License 2.0 (107)
 
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -31,6 +31,7 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `com.github.ben-manes.caffeine:caffeine:3.2.4`
 - `com.google.errorprone:error_prone_annotations:2.49.0`
 - `com.networknt:json-schema-validator:3.0.0`
+- `com.nimbusds:nimbus-jose-jwt:10.11`
 - `commons-logging:commons-logging:1.3.6`
 - `io.github.resilience4j:resilience4j-circuitbreaker:2.2.0`
 - `io.github.resilience4j:resilience4j-core:2.2.0`
