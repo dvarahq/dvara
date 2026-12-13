@@ -185,6 +185,7 @@
                                         <include>com.dvarahq:dvara-gateway-server</include>
                                         <include>com.dvarahq:dvara-spring-boot-starter</include>
                                         <include>com.dvarahq:dvara-spring-boot-starter-gateway</include>
+                                        <include>com.dvarahq:dvara-contract</include>
                                     </includes>
                                     <message>Modules in this repository may depend only on the com.dvarahq artifacts listed in the root pom.</message>
                                 </bannedDependencies>
