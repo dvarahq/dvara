@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.dvarahq</groupId>
+        <artifactId>dvara-platform</artifactId>
+        <version>1.33.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>dvara-common</artifactId>
+    <name>DVARA Common</name>
+    <description>Shared gateway helpers: the data-plane condition, client disconnects, trusted certificates and scheduler gauges.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.dvarahq</groupId>
+            <artifactId>dvara-gateway-core</artifactId>
+            <version>${project.version}</version>        </dependency>
+        <dependency>
+            <groupId>com.dvarahq</groupId>
+            <artifactId>dvara-contract</artifactId>
+            <version>${project.version}</version>        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <!-- guarded-by: @ConditionalOnClass(HandlerExceptionResolver.class) and a servlet web application on
+             ClientDisconnectAutoConfiguration, the only user of Spring MVC here. -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <optional>true</optional>        </dependency>
+        <!-- guarded-by: nothing in this module. Only SchedulerHealthGauges uses it, and callers take it through an
+             ObjectProvider and skip it when it is absent. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <optional>true</optional>        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+    </dependencies>
+</project>
