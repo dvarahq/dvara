@@ -46,6 +46,7 @@ class WorkspaceSettingsReadGuardTest {
     /** Files allowed to read a workspace's metadata, and why. */
     private static final Map<String, String> OPERATOR_KEY_READERS = Map.of(
             "WorkspaceStatusFilter.java", "reads the suspension reason",
+            "McpWorkspaceContextFilter.java", "reads the suspension reason, as the MCP plane records it",
             "MetadataWorkspaceRateLimitResolver.java", "reads rate limits",
             "YamlConfigStore.java", "is the store: it checks the keys it was given");
 
