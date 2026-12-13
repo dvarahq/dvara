@@ -46,11 +46,15 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- guarded-by: nothing in this module. Only AgenticMetrics uses it, and it takes a null registry, so an
+             application that counts agent loops must add micrometer-core itself. -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- guarded-by: nothing in this module. Only PlaneExceptionResolver uses it, so an application that
+             registers it must be a Spring MVC application. -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
