@@ -14,9 +14,9 @@ Each dependency is listed under the licence this distribution takes it under. Wh
 more than one licence, the first one that can ship in an Apache-2.0 product is taken, and its other
 licences are shown in brackets.
 
-120 third-party dependencies.
+125 third-party dependencies.
 
-## Apache License 2.0 (107)
+## Apache License 2.0 (108)
 
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -60,6 +60,7 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `io.opentelemetry:opentelemetry-sdk-metrics:1.62.0`
 - `io.opentelemetry:opentelemetry-sdk-trace:1.62.0`
 - `io.opentelemetry.semconv:opentelemetry-semconv:1.41.1`
+- `io.projectreactor:reactor-core:3.8.6`
 - `io.prometheus:prometheus-metrics-config:1.5.1`
 - `io.prometheus:prometheus-metrics-core:1.5.1`
 - `io.prometheus:prometheus-metrics-exposition-formats:1.5.1`
@@ -128,13 +129,17 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `tools.jackson.core:jackson-databind:3.1.7`
 - `tools.jackson.dataformat:jackson-dataformat-yaml:3.1.7`
 
-## MIT License (5)
+## MIT License (9)
 
 Licence text: https://opensource.org/license/mit
 
 - `com.knuddels:jtokkit:1.1.0`
 - `io.hypersistence:hypersistence-tsid:2.1.4`
+- `io.modelcontextprotocol.sdk:mcp:2.2.0`
+- `io.modelcontextprotocol.sdk:mcp-core:2.2.0`
+- `io.modelcontextprotocol.sdk:mcp-json-jackson3:2.2.0`
 - `org.projectlombok:lombok:1.18.46`
+- `org.reactivestreams:reactive-streams:1.0.4`
 - `org.slf4j:jul-to-slf4j:2.0.18`
 - `org.slf4j:slf4j-api:2.0.18`
 
