@@ -53,6 +53,7 @@
         <module>dvara-gateway-core</module>
         <module>dvara-contract</module>
         <module>dvara-mcp-base</module>
+        <module>dvara-security-base</module>
         <module>dvara-mcp-gateway</module>
         <module>dvara-gateway-policy</module>
         <module>dvara-gateway-policy-autoconfigure</module>
@@ -198,6 +199,7 @@
                                         <include>com.dvarahq:dvara-contract</include>
                                         <include>com.dvarahq:dvara-mcp-base</include>
                                         <include>com.dvarahq:dvara-mcp-gateway</include>
+                                        <include>com.dvarahq:dvara-security-base</include>
                                     </includes>
                                     <message>Modules in this repository may depend only on the com.dvarahq artifacts listed in the root pom.</message>
                                 </bannedDependencies>
