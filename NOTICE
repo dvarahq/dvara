@@ -68,6 +68,18 @@ carries the MIT notice above: part of its LogstashBasicMarker.java is copied
 from SLF4J, Copyright (c) 2004-2023 QOS.ch Sarl.
 
 --------------------------------------------------------------------------------
+Copied files
+--------------------------------------------------------------------------------
+
+  dvara-mcp-gateway/src/test/resources/registry/server.schema-2025-12-11.json
+
+A copy of the Model Context Protocol registry's published server.json schema
+(https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json),
+Copyright the Model Context Protocol authors, used under the MCP project's
+licence (Apache-2.0 for specifications). It is kept unchanged and used only by
+tests.
+
+--------------------------------------------------------------------------------
 Eclipse Public License 2.0 — each dual-licensed
 --------------------------------------------------------------------------------
 
