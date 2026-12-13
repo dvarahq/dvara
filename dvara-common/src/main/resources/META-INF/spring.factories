@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+  com.dvarahq.gateway.core.tls.TrustedCertificates
