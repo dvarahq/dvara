@@ -53,6 +53,7 @@
         <module>dvara-gateway-core</module>
         <module>dvara-contract</module>
         <module>dvara-mcp-base</module>
+        <module>dvara-mcp-gateway</module>
         <module>dvara-gateway-policy</module>
         <module>dvara-gateway-policy-autoconfigure</module>
         <module>dvara-gateway-runtime</module>
@@ -79,6 +80,7 @@
         <bucket4j.version>8.10.1</bucket4j.version>
         <httpcore5.version>5.4.3</httpcore5.version>
         <groovy.version>4.0.32</groovy.version>
+        <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <json-schema-validator.version>3.0.0</json-schema-validator.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <!-- Ahead of the Spring Boot BOM, which manages 2.21.4 and 3.1.4. jackson-databind 2.21.7
@@ -110,6 +112,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp-bom</artifactId>
+                <version>${mcp-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>io.hypersistence</groupId>
                 <artifactId>hypersistence-tsid</artifactId>
@@ -188,6 +197,7 @@
                                         <include>com.dvarahq:dvara-spring-boot-starter-gateway</include>
                                         <include>com.dvarahq:dvara-contract</include>
                                         <include>com.dvarahq:dvara-mcp-base</include>
+                                        <include>com.dvarahq:dvara-mcp-gateway</include>
                                     </includes>
                                     <message>Modules in this repository may depend only on the com.dvarahq artifacts listed in the root pom.</message>
                                 </bannedDependencies>
