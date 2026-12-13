@@ -1,0 +1,3 @@
+com.dvarahq.gateway.security.actuator.ActuatorSecurityAutoConfiguration
+com.dvarahq.gateway.security.mtls.ClientCertificateRejectionLoggingAutoConfiguration
+com.dvarahq.gateway.security.OpenSecurityContextAutoConfiguration
