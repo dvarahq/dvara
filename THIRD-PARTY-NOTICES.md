@@ -14,9 +14,9 @@ Each dependency is listed under the licence this distribution takes it under. Wh
 more than one licence, the first one that can ship in an Apache-2.0 product is taken, and its other
 licences are shown in brackets.
 
-125 third-party dependencies.
+133 third-party dependencies.
 
-## Apache License 2.0 (108)
+## Apache License 2.0 (116)
 
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -110,12 +110,14 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry:4.1.0`
 - `org.springframework.boot:spring-boot-opentelemetry:4.1.0`
 - `org.springframework.boot:spring-boot-restclient:4.1.0`
+- `org.springframework.boot:spring-boot-security:4.1.0`
 - `org.springframework.boot:spring-boot-servlet:4.1.0`
 - `org.springframework.boot:spring-boot-starter:4.1.0`
 - `org.springframework.boot:spring-boot-starter-actuator:4.1.0`
 - `org.springframework.boot:spring-boot-starter-jackson:4.1.0`
 - `org.springframework.boot:spring-boot-starter-logging:4.1.0`
 - `org.springframework.boot:spring-boot-starter-micrometer-metrics:4.1.0`
+- `org.springframework.boot:spring-boot-starter-security:4.1.0`
 - `org.springframework.boot:spring-boot-starter-tomcat:4.1.0`
 - `org.springframework.boot:spring-boot-starter-tomcat-runtime:4.1.0`
 - `org.springframework.boot:spring-boot-starter-validation:4.1.0`
@@ -124,6 +126,12 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `org.springframework.boot:spring-boot-validation:4.1.0`
 - `org.springframework.boot:spring-boot-web-server:4.1.0`
 - `org.springframework.boot:spring-boot-webmvc:4.1.0`
+- `org.springframework.security:spring-security-config:7.1.0`
+- `org.springframework.security:spring-security-core:7.1.0`
+- `org.springframework.security:spring-security-crypto:7.1.0`
+- `org.springframework.security:spring-security-oauth2-core:7.1.0`
+- `org.springframework.security:spring-security-oauth2-jose:7.1.0`
+- `org.springframework.security:spring-security-web:7.1.0`
 - `org.yaml:snakeyaml:2.6`
 - `tools.jackson.core:jackson-core:3.1.7`
 - `tools.jackson.core:jackson-databind:3.1.7`
@@ -865,7 +873,7 @@ This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
 ```
 
-Shipped by: `org.springframework.boot:spring-boot-actuator-autoconfigure:4.1.0`, `org.springframework.boot:spring-boot-actuator:4.1.0`, `org.springframework.boot:spring-boot-autoconfigure:4.1.0`, `org.springframework.boot:spring-boot-health:4.1.0`, `org.springframework.boot:spring-boot-http-client:4.1.0`, `org.springframework.boot:spring-boot-http-converter:4.1.0`, `org.springframework.boot:spring-boot-jackson:4.1.0`, `org.springframework.boot:spring-boot-micrometer-metrics:4.1.0`, `org.springframework.boot:spring-boot-micrometer-observation:4.1.0`, `org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry:4.1.0`, `org.springframework.boot:spring-boot-micrometer-tracing:4.1.0`, `org.springframework.boot:spring-boot-opentelemetry:4.1.0`, `org.springframework.boot:spring-boot-restclient:4.1.0`, `org.springframework.boot:spring-boot-servlet:4.1.0`, `org.springframework.boot:spring-boot-starter-actuator:4.1.0`, `org.springframework.boot:spring-boot-starter-jackson:4.1.0`, `org.springframework.boot:spring-boot-starter-logging:4.1.0`, `org.springframework.boot:spring-boot-starter-micrometer-metrics:4.1.0`, `org.springframework.boot:spring-boot-starter-tomcat-runtime:4.1.0`, `org.springframework.boot:spring-boot-starter-tomcat:4.1.0`, `org.springframework.boot:spring-boot-starter-validation:4.1.0`, `org.springframework.boot:spring-boot-starter-webmvc:4.1.0`, `org.springframework.boot:spring-boot-starter:4.1.0`, `org.springframework.boot:spring-boot-tomcat:4.1.0`, `org.springframework.boot:spring-boot-validation:4.1.0`, `org.springframework.boot:spring-boot-web-server:4.1.0`, `org.springframework.boot:spring-boot-webmvc:4.1.0`, `org.springframework.boot:spring-boot:4.1.0`
+Shipped by: `org.springframework.boot:spring-boot-actuator-autoconfigure:4.1.0`, `org.springframework.boot:spring-boot-actuator:4.1.0`, `org.springframework.boot:spring-boot-autoconfigure:4.1.0`, `org.springframework.boot:spring-boot-health:4.1.0`, `org.springframework.boot:spring-boot-http-client:4.1.0`, `org.springframework.boot:spring-boot-http-converter:4.1.0`, `org.springframework.boot:spring-boot-jackson:4.1.0`, `org.springframework.boot:spring-boot-micrometer-metrics:4.1.0`, `org.springframework.boot:spring-boot-micrometer-observation:4.1.0`, `org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry:4.1.0`, `org.springframework.boot:spring-boot-micrometer-tracing:4.1.0`, `org.springframework.boot:spring-boot-opentelemetry:4.1.0`, `org.springframework.boot:spring-boot-restclient:4.1.0`, `org.springframework.boot:spring-boot-security:4.1.0`, `org.springframework.boot:spring-boot-servlet:4.1.0`, `org.springframework.boot:spring-boot-starter-actuator:4.1.0`, `org.springframework.boot:spring-boot-starter-jackson:4.1.0`, `org.springframework.boot:spring-boot-starter-logging:4.1.0`, `org.springframework.boot:spring-boot-starter-micrometer-metrics:4.1.0`, `org.springframework.boot:spring-boot-starter-security:4.1.0`, `org.springframework.boot:spring-boot-starter-tomcat-runtime:4.1.0`, `org.springframework.boot:spring-boot-starter-tomcat:4.1.0`, `org.springframework.boot:spring-boot-starter-validation:4.1.0`, `org.springframework.boot:spring-boot-starter-webmvc:4.1.0`, `org.springframework.boot:spring-boot-starter:4.1.0`, `org.springframework.boot:spring-boot-tomcat:4.1.0`, `org.springframework.boot:spring-boot-validation:4.1.0`, `org.springframework.boot:spring-boot-web-server:4.1.0`, `org.springframework.boot:spring-boot-webmvc:4.1.0`, `org.springframework.boot:spring-boot:4.1.0`
 
 ```text
 Spring Boot 4.1.0
