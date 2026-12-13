@@ -53,6 +53,7 @@
         <module>dvara-gateway-core</module>
         <module>dvara-contract</module>
         <module>dvara-mcp-base</module>
+        <module>dvara-common</module>
         <module>dvara-security-base</module>
         <module>dvara-policy-base</module>
         <module>dvara-mcp-gateway</module>
@@ -200,6 +201,7 @@
                                         <include>com.dvarahq:dvara-contract</include>
                                         <include>com.dvarahq:dvara-mcp-base</include>
                                         <include>com.dvarahq:dvara-mcp-gateway</include>
+                                        <include>com.dvarahq:dvara-common</include>
                                         <include>com.dvarahq:dvara-security-base</include>
                                         <include>com.dvarahq:dvara-policy-base</include>
                                     </includes>
