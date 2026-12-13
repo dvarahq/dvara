@@ -85,6 +85,8 @@
         <groovy.version>4.0.32</groovy.version>
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <json-schema-validator.version>3.0.0</json-schema-validator.version>
+        <!-- Test scope only: certificates for the MCP plane's TLS pin tests. -->
+        <bouncycastle.version>1.87</bouncycastle.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <!-- Ahead of the Spring Boot BOM, which manages 2.21.4 and 3.1.4. jackson-databind 2.21.7
              and 3.1.7 fix three denial-of-service advisories: GHSA-cxp5-3px4-pw24,
@@ -115,6 +117,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.modelcontextprotocol.sdk</groupId>
                 <artifactId>mcp-bom</artifactId>
