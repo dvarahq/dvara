@@ -51,6 +51,7 @@
         <module>dvara-gateway-config</module>
         <module>dvara-gateway-autoconfigure</module>
         <module>dvara-gateway-core</module>
+        <module>dvara-contract</module>
         <module>dvara-gateway-policy</module>
         <module>dvara-gateway-policy-autoconfigure</module>
         <module>dvara-gateway-runtime</module>
