@@ -206,6 +206,17 @@ dvara:
         credentials: ${VERTEX_AI_CREDENTIALS:}
         credentials-file: ${VERTEX_AI_CREDENTIALS_FILE:}
         base-url: ${VERTEX_AI_BASE_URL:}
+      # Anthropic's Claude models on Vertex AI, asked for as vertex-anthropic/<model>, for example
+      # vertex-anthropic/claude-sonnet-4-5@20250929. The same Google credential choices as vertex-ai, read from the
+      # VERTEX_ANTHROPIC_* variables; the project defaults to vertex-ai's.
+      vertex-anthropic:
+        enabled: ${VERTEX_ANTHROPIC_ENABLED:false}
+        project: ${VERTEX_ANTHROPIC_PROJECT:${VERTEX_AI_PROJECT:${GOOGLE_CLOUD_PROJECT:}}}
+        # Claude runs in fewer regions than Gemini, such as us-east5 or europe-west1; global lets Google pick.
+        location: ${VERTEX_ANTHROPIC_LOCATION:global}
+        credentials: ${VERTEX_ANTHROPIC_CREDENTIALS:}
+        credentials-file: ${VERTEX_ANTHROPIC_CREDENTIALS_FILE:}
+        base-url: ${VERTEX_ANTHROPIC_BASE_URL:}
       mock:
         enabled: ${MOCK_PROVIDER_ENABLED:false}
     # The HTTP client every provider is called through. Empty falls back to spring.http.clients.*.

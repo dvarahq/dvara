@@ -74,6 +74,11 @@ public class GatewayProperties {
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
+        /**
+         * {@code dvara.llm-gateway.providers.vertex-anthropic}: Anthropic's models on Vertex AI, with the same settings
+         * as {@link #vertexAi}; its credential's secret is {@code provider.vertex-anthropic.credentials}.
+         */
+        private VertexAiConfig vertexAnthropic = new VertexAiConfig();
         private MockConfig     mock         = new MockConfig();
         /**
          * Named instances of an OpenAI-compatible provider, by instance name: several hosts of one type, each with its

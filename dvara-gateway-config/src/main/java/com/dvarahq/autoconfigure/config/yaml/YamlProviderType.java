@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  *
  * <p>Each type is switched on the way its bean condition reads it: most register when their
  * {@code api-key} property is set; Ollama, Bedrock and Mock have no key and register on
- * {@code enabled}, and so does Vertex AI, whose credential is a Google one. Whether a type reads a
+ * {@code enabled}, and so do the two Vertex AI types, whose credential is a Google one. Whether a type reads a
  * {@code base-url} is recorded too, because Bedrock and
  * Mock do not, and a {@code base_url} for one of those would map to a property nothing
  * reads, so it is refused instead. Azure OpenAI also needs a {@code base-url} to register, since no
@@ -67,6 +67,7 @@ public enum YamlProviderType {
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
+    VERTEX_ANTHROPIC("vertex-anthropic", Switch.ENABLED, true, false),
     MOCK("mock", Switch.ENABLED, false, false);
 
     /** What the bean condition reads. */
@@ -140,8 +141,8 @@ public enum YamlProviderType {
         if (!readsBaseUrl && !isBlank(entry.getBaseUrl())) {
             return List.of("base_url: not read by " + type + ", whose endpoint is fixed");
         }
-        if (this == VERTEX_AI && isBlank(entry.getProject())) {
-            return List.of("project: required for vertex-ai, the Google Cloud project to call");
+        if ((this == VERTEX_AI || this == VERTEX_ANTHROPIC) && isBlank(entry.getProject())) {
+            return List.of("project: required for " + type + ", the Google Cloud project to call");
         }
         if (!signsInWithEntra() && (!isBlank(entry.getAuth()) || entry.getEntra() != null)) {
             return List.of("auth: read only by azure-openai and azure-ai");
@@ -175,7 +176,7 @@ public enum YamlProviderType {
                 if (readsBaseUrl) {
                     putIfNotBlank(props, p + "base-url", entry.getBaseUrl());
                 }
-                if (this == VERTEX_AI) {
+                if (this == VERTEX_AI || this == VERTEX_ANTHROPIC) {
                     putIfNotBlank(props, p + "project", entry.getProject());
                     putIfNotBlank(props, p + "location", entry.getRegion());
                     putIfNotBlank(props, p + "credentials-file", entry.getCredentialsFile());

@@ -45,6 +45,7 @@ import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
+import com.dvarahq.providers.vertexai.VertexAnthropicProvider;
 import com.dvarahq.providers.vllm.VllmProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
@@ -208,6 +209,17 @@ public class ProviderFactory {
                         wiring.tlsOnly(type, base));
                 vertex.setImageFetcher(ProviderAutoConfiguration.imageFetcher(props));
                 yield vertex;
+            }
+            case "vertex-anthropic" -> {
+                GatewayProperties.VertexAiConfig cfg = props.getProviders().getVertexAnthropic();
+                String project = blank(spec.project()) ? cfg.getProject() : spec.project().trim();
+                if (blank(project)) {
+                    throw new IllegalArgumentException("Anthropic on Vertex AI needs a Google Cloud project.");
+                }
+                String location = blank(spec.region()) ? cfg.getLocation() : spec.region().trim();
+                yield new VertexAnthropicProvider(secret(), new VertexAiProvider.Settings(project, location,
+                        or(url, cfg.getBaseUrl()), cfg.getCredentialsFile(), cfg.getTokenUrl()),
+                        wiring.tlsOnly(type, base));
             }
             default -> throw new IllegalArgumentException("Unknown provider type '" + spec.type() + "'. Known: "
                     + String.join(", ", TYPES) + ".");

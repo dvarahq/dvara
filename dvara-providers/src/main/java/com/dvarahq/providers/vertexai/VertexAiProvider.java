@@ -118,7 +118,7 @@ public class VertexAiProvider extends GeminiProvider {
                 : "https://" + location + "-aiplatform.googleapis.com";
     }
 
-    private static String location(String configured) {
+    static String location(String configured) {
         String location = configured == null || configured.isBlank() ? DEFAULT_LOCATION : configured.trim();
         if (!LOCATION.matcher(location).matches()) {
             throw new IllegalArgumentException("Vertex AI location '" + location + "' is not a Google Cloud location "
