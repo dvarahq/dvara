@@ -172,6 +172,11 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsVideoGeneration(String model) {
+        return delegate.supportsVideoGeneration(model);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }
@@ -184,6 +189,29 @@ public class ResilientLlmProvider implements LlmProvider {
     @Override
     public EmbeddingResponse embed(EmbeddingRequest request) {
         return executeWithResilience(() -> delegate.embed(request), false);
+    }
+
+    /** Not retried: a second start would make, and bill, a second video. */
+    @Override
+    public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
+        return delegate.createVideo(request);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob getVideo(String model, String jobId) {
+        return executeWithResilience(() -> delegate.getVideo(model, jobId), false);
+    }
+
+    /** Not retried: bytes may already have reached the caller. */
+    @Override
+    public void downloadVideo(String model, String jobId, String variant,
+                              com.dvarahq.core.model.VideoContentSink sink) {
+        delegate.downloadVideo(model, jobId, variant, sink);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob deleteVideo(String model, String jobId) {
+        return executeWithResilience(() -> delegate.deleteVideo(model, jobId), false);
     }
 
     @Override

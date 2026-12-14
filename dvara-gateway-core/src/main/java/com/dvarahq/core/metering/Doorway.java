@@ -39,6 +39,7 @@ public enum Doorway {
     RERANK("/v1/rerank"),
     AUDIO("/v1/audio"),
     SEARCH("/v1/search"),
+    VIDEOS("/v1/videos"),
     BATCHES("/v1/batches"),
     /** A path on the model API that is none of the above. */
     OTHER(null);

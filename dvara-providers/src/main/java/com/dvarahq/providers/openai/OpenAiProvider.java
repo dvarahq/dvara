@@ -102,6 +102,36 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
     // Embeddings — OpenAI-only in the current provider set
     // -------------------------------------------------------------------------
 
+    // -------------------------------------------------------------------------
+    // Videos: the Sora family
+    // -------------------------------------------------------------------------
+
+    @Override
+    public boolean supportsVideoGeneration(String model) {
+        return isOpenAiVideoModel(model);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
+        return openAiCreateVideo(request);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob getVideo(String model, String jobId) {
+        return openAiGetVideo(jobId);
+    }
+
+    @Override
+    public void downloadVideo(String model, String jobId, String variant,
+                              com.dvarahq.core.model.VideoContentSink sink) {
+        openAiDownloadVideo(jobId, variant, sink);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob deleteVideo(String model, String jobId) {
+        return openAiDeleteVideo(jobId);
+    }
+
     @Override
     public boolean supportsTranscription(String model) {
         return isOpenAiTranscriptionModel(model);

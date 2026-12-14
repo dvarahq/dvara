@@ -385,6 +385,72 @@ public class MockProvider extends AbstractLlmProvider {
         }
     });
 
+    // -------------------------------------------------------------------------
+    // Videos: any mock/ model makes a video at once, so tests and demos can drive /v1/videos
+    // -------------------------------------------------------------------------
+
+    /** The bytes every mock video downloads as: the start of an MP4 file, not a playable video. */
+    public static final byte[] MOCK_VIDEO = {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2', 0, 0, 0, 0,
+            'i', 's', 'o', 'm', 'm', 'p', '4', '2'};
+
+    private final Map<String, com.dvarahq.core.model.VideoJob> videos = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    public boolean supportsVideoGeneration(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /** A job that is already completed, with the seconds and size asked for, or 4 seconds at 720x1280. */
+    @Override
+    public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        long now = Instant.now().getEpochSecond();
+        com.dvarahq.core.model.VideoJob job = com.dvarahq.core.model.VideoJob.builder()
+                .id("video_mock_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24))
+                .model(request.getModel())
+                .status(com.dvarahq.core.model.VideoJob.COMPLETED)
+                .progress(100)
+                .seconds(request.getSeconds() != null ? request.getSeconds() : "4")
+                .size(request.getSize() != null ? request.getSize() : "720x1280")
+                .createdAt(now)
+                .completedAt(now)
+                .build();
+        videos.put(job.getId(), job);
+        return job;
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob getVideo(String model, String jobId) {
+        com.dvarahq.core.model.VideoJob job = videos.get(jobId);
+        if (job == null) {
+            throw new GatewayException("VIDEO_NOT_FOUND", "Mock holds no video job " + jobId);
+        }
+        return job;
+    }
+
+    @Override
+    public void downloadVideo(String model, String jobId, String variant,
+                              com.dvarahq.core.model.VideoContentSink sink) {
+        getVideo(model, jobId);
+        try {
+            java.io.OutputStream out = sink.open("video/mp4", MOCK_VIDEO.length);
+            out.write(MOCK_VIDEO);
+            out.flush();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob deleteVideo(String model, String jobId) {
+        com.dvarahq.core.model.VideoJob job = videos.remove(jobId);
+        if (job == null) {
+            throw new GatewayException("VIDEO_NOT_FOUND", "Mock holds no video job " + jobId);
+        }
+        return job.toBuilder().deleted(true).build();
+    }
+
     @Override
     public String uploadFile(byte[] content, String filename, String purpose) {
         checkErrorRate();

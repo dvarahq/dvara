@@ -263,6 +263,51 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
     }
 
     // -------------------------------------------------------------------------
+    // Videos: a deployment named after a Sora model, as azure/<deployment>, on Azure's v1 API
+    // -------------------------------------------------------------------------
+
+    /**
+     * An {@code azure/} model whose deployment is named after a Sora model. Azure serves video on its v1 API, at
+     * {@code /openai/v1/videos} with the deployment as the body's model, as for the Responses API.
+     */
+    @Override
+    public boolean supportsVideoGeneration(String model) {
+        return model != null && model.startsWith(MODEL_PREFIX) && isOpenAiVideoModel(extractDeployment(model));
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
+        return openAiCreateVideo(request);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob getVideo(String model, String jobId) {
+        return openAiGetVideo(jobId);
+    }
+
+    @Override
+    public void downloadVideo(String model, String jobId, String variant,
+                              com.dvarahq.core.model.VideoContentSink sink) {
+        openAiDownloadVideo(jobId, variant, sink);
+    }
+
+    @Override
+    public com.dvarahq.core.model.VideoJob deleteVideo(String model, String jobId) {
+        return openAiDeleteVideo(jobId);
+    }
+
+    /** Relative to the configured base URL, which ends in {@code /openai}. */
+    @Override
+    protected String videosUri() {
+        return "/v1/videos";
+    }
+
+    @Override
+    protected String videosModel(String model) {
+        return extractDeployment(model);
+    }
+
+    // -------------------------------------------------------------------------
     // Capabilities / routing
     // -------------------------------------------------------------------------
 

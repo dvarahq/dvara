@@ -159,7 +159,8 @@ public class GlobalExceptionHandler {
                 || "PROMPT_EXPERIMENT_NOT_FOUND".equals(code)
                 || "PROMPT_TEMPLATE_NOT_FOUND".equals(code)
                 || "BATCH_NOT_FOUND".equals(code)
-                || "FILE_NOT_FOUND".equals(code)) {
+                || "FILE_NOT_FOUND".equals(code)
+                || "VIDEO_NOT_FOUND".equals(code)) {
             status = HttpStatus.NOT_FOUND;
             type = "not_found_error";
         } else if ("NO_PROVIDER".equals(code) || "NO_CAPABLE_PROVIDER".equals(code)) {

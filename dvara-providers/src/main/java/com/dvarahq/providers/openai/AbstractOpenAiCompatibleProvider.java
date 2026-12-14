@@ -231,6 +231,52 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
     }
 
     // -------------------------------------------------------------------------
+    // Videos, for the providers that serve OpenAI's Videos API
+    // -------------------------------------------------------------------------
+
+    /** The path of the videos collection, relative to the base URL; a job's paths add its id. */
+    protected String videosUri() {
+        return "/videos";
+    }
+
+    /** Query appended to every videos path, such as an API version; empty for none. */
+    protected String videosQuery() {
+        return "";
+    }
+
+    /** The model as the body of a videos call names it. */
+    protected String videosModel(String model) {
+        return model;
+    }
+
+    /** Whether {@code model}, without any routing prefix, is one of OpenAI's video models. */
+    protected static boolean isOpenAiVideoModel(String model) {
+        return OpenAiVideos.isVideoModel(model);
+    }
+
+    protected com.dvarahq.core.model.VideoJob openAiCreateVideo(com.dvarahq.core.model.VideoRequest request) {
+        return OpenAiVideos.create(restClient, upstreamLabel(), videosUri() + videosQuery(), new Object[0], request,
+                videosModel(request.getModel()));
+    }
+
+    protected com.dvarahq.core.model.VideoJob openAiGetVideo(String jobId) {
+        return OpenAiVideos.get(restClient, upstreamLabel(), videosUri() + "/{id}" + videosQuery(),
+                new Object[] { jobId });
+    }
+
+    protected void openAiDownloadVideo(String jobId, String variant, com.dvarahq.core.model.VideoContentSink sink) {
+        String query = videosQuery();
+        String uri = videosUri() + "/{id}/content" + (query.isEmpty() ? "?variant={variant}" : query + "&variant={variant}");
+        OpenAiVideos.download(restClient, upstreamLabel(), uri, new Object[] { jobId, variant == null ? "video" : variant },
+                sink);
+    }
+
+    protected com.dvarahq.core.model.VideoJob openAiDeleteVideo(String jobId) {
+        return OpenAiVideos.delete(restClient, upstreamLabel(), videosUri() + "/{id}" + videosQuery(),
+                new Object[] { jobId });
+    }
+
+    // -------------------------------------------------------------------------
     // Batch API passthrough
     //
     // Bodies are relayed verbatim (raw JSON / bytes): the gateway governs +

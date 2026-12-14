@@ -32,6 +32,9 @@ import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
 import com.dvarahq.core.model.TranscriptionRequest;
 import com.dvarahq.core.model.TranscriptionResponse;
+import com.dvarahq.core.model.VideoContentSink;
+import com.dvarahq.core.model.VideoJob;
+import com.dvarahq.core.model.VideoRequest;
 
 import java.util.Iterator;
 import java.util.List;
@@ -124,6 +127,34 @@ public interface LlmProvider {
     /** The results of a web search for {@code request}. */
     default SearchResponse search(SearchRequest request) {
         throw new UnsupportedOperationException("Search not supported by provider: " + name());
+    }
+
+    /** Whether this provider makes videos with {@code model}. */
+    default boolean supportsVideoGeneration(String model) {
+        return false;
+    }
+
+    /** Starts a video job; the answer carries the provider's job id and its first status. */
+    default VideoJob createVideo(VideoRequest request) {
+        throw new UnsupportedOperationException("Video generation not supported by provider: " + name());
+    }
+
+    /** The job as it stands now. {@code model} is the one the job was started with. */
+    default VideoJob getVideo(String model, String jobId) {
+        throw new UnsupportedOperationException("Video generation not supported by provider: " + name());
+    }
+
+    /**
+     * Writes a finished job's content to {@code sink}. {@code variant} is {@code video}, {@code thumbnail} or
+     * {@code spritesheet}; null means the video.
+     */
+    default void downloadVideo(String model, String jobId, String variant, VideoContentSink sink) {
+        throw new UnsupportedOperationException("Video generation not supported by provider: " + name());
+    }
+
+    /** Deletes the job and its content on the provider. */
+    default VideoJob deleteVideo(String model, String jobId) {
+        throw new UnsupportedOperationException("Video generation not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {
