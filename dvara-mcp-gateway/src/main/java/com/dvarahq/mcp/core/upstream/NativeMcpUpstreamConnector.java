@@ -1081,8 +1081,8 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
     }
 
     /**
-     * Adds the credential, where the server puts it, and the call's extra headers to every outbound MCP HTTP request
-     *. This was always {@code Authorization: Bearer <credential>}, which is still the default.
+     * Adds the credential, where the server puts it, and the call's extra headers to every outbound MCP HTTP request.
+     * This was always {@code Authorization: Bearer <credential>}, which is still the default.
      */
     private static McpSyncHttpClientRequestCustomizer auth(McpServer server, String credential) {
         Map<String, String> headers = McpUpstreamAuthHeaders.headers(server, credential);
