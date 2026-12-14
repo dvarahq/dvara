@@ -65,6 +65,7 @@ public class GatewayProperties {
         private ProviderConfig cerebras     = new ProviderConfig();
         private ProviderConfig sambanova    = new ProviderConfig();
         private ProviderConfig perplexity   = new ProviderConfig();
+        private ProviderConfig elevenlabs   = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();

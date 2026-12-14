@@ -22,6 +22,8 @@ import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.ResponseFormat;
+import com.dvarahq.core.model.SpeechRequest;
+import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
 import com.dvarahq.core.provider.AbstractLlmProvider;
 import com.dvarahq.core.provider.ProviderCapabilities;
@@ -220,6 +222,12 @@ public class MockProvider extends AbstractLlmProvider {
         return model != null && model.startsWith("mock/");
     }
 
+    /** Any {@code mock/} model speaks, so tests and demos can drive {@code /v1/audio/speech}. */
+    @Override
+    public boolean supportsSpeech(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
     /**
      * One result per input, in OpenAI's shape. An input is flagged, under {@code harassment}, exactly when it
      * contains {@value #MODERATION_FLAG_WORD}, so a test chooses the verdict by what it sends.
@@ -305,6 +313,23 @@ public class MockProvider extends AbstractLlmProvider {
                 .quality(quality)
                 .build();
     }
+
+    /**
+     * The same few bytes for every call, whatever the text: {@code MOCK_AUDIO} followed by the voice's name, so a
+     * test can see the voice reached the provider. The media type is the one asked for, mp3 when none was.
+     */
+    @Override
+    public SpeechResponse speech(SpeechRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        byte[] audio = (MOCK_AUDIO + request.getVoice()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String type = "pcm".equals(request.getResponseFormat()) ? "audio/pcm"
+                : "wav".equals(request.getResponseFormat()) ? "audio/wav" : "audio/mpeg";
+        return new SpeechResponse(type, new java.io.ByteArrayInputStream(audio), null);
+    }
+
+    /** What every mock speech call starts with. */
+    public static final String MOCK_AUDIO = "MOCK-AUDIO:";
 
     @Override
     public ProviderCapabilities capabilities() {

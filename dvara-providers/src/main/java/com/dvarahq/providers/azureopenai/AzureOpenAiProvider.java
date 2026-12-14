@@ -18,6 +18,8 @@ package com.dvarahq.providers.azureopenai;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
+import com.dvarahq.core.model.SpeechRequest;
+import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.openai.AbstractOpenAiCompatibleProvider;
@@ -63,6 +65,11 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
      * (https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/dall-e).
      */
     private static final String IMAGES_API_VERSION = "2025-04-01-preview";
+    /**
+     * The speech API takes a newer version than chat: gpt-4o-mini-tts deployments are served from
+     * 2025-03-01-preview (https://learn.microsoft.com/en-us/azure/ai-foundry/openai/text-to-speech-quickstart).
+     */
+    private static final String SPEECH_API_VERSION = "2025-03-01-preview";
 
     public AzureOpenAiProvider(SecretProvider secretProvider, String baseUrl, RestClient.Builder builder) {
         super("azure-openai", builder
@@ -225,6 +232,34 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
     @Override
     protected Object[] imagesUriVars(String model) {
         return new Object[] { extractDeployment(model), IMAGES_API_VERSION };
+    }
+
+    // -------------------------------------------------------------------------
+    // Speech: a deployment named after an OpenAI speech model, as azure/<deployment>
+    // -------------------------------------------------------------------------
+
+    /**
+     * An {@code azure/} model whose deployment is named after tts-1, tts-1-hd or a gpt-*-tts model. Azure names
+     * deployments freely, so this holds only when a deployment is named after its model.
+     */
+    @Override
+    public boolean supportsSpeech(String model) {
+        return model != null && model.startsWith(MODEL_PREFIX) && isOpenAiSpeechModel(extractDeployment(model));
+    }
+
+    @Override
+    public SpeechResponse speech(SpeechRequest request) {
+        return openAiSpeech(request);
+    }
+
+    @Override
+    protected String speechUri() {
+        return "/deployments/{deployment}/audio/speech?api-version={apiVersion}";
+    }
+
+    @Override
+    protected Object[] speechUriVars(String model) {
+        return new Object[] { extractDeployment(model), SPEECH_API_VERSION };
     }
 
     // -------------------------------------------------------------------------

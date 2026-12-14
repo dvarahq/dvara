@@ -535,6 +535,27 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Opens a speech call on the first provider that serves its model. There is no fallback: another provider's
+     * model speaks in a different voice at a different price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.SpeechResponse speech(com.dvarahq.core.model.SpeechRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsSpeech(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for speech model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI speech."));
+        Observation obs = Observation.createNotStarted("gateway.provider.speech", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "text_to_speech", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.speech(request);
+        });
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

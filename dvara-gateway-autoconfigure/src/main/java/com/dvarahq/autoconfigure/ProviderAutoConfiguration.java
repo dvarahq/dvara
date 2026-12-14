@@ -34,6 +34,7 @@ import com.dvarahq.providers.moonshot.MoonshotProvider;
 import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.openrouter.OpenRouterProvider;
 import com.dvarahq.providers.perplexity.PerplexityProvider;
+import com.dvarahq.providers.elevenlabs.ElevenLabsProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
 import com.dvarahq.providers.mock.MatcherEvaluator;
@@ -93,6 +94,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String CHATGLM_BASE_URL = "https://open.bigmodel.cn/api/paas/v4";
     static final String GROK_BASE_URL = "https://api.x.ai/v1";
     static final String PERPLEXITY_BASE_URL = "https://api.perplexity.ai";
+    static final String ELEVENLABS_BASE_URL = "https://api.elevenlabs.io/v1";
     static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
     static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
@@ -658,6 +660,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : PERPLEXITY_BASE_URL;
         RestClient.Builder builder = clientFor("perplexity", restClientBuilder, secretProvider);
         return new PerplexityProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ElevenLabsProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.elevenlabs.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.elevenlabs.enabled:false}' == 'true'")
+    public ElevenLabsProvider elevenLabsProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getElevenlabs();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : ELEVENLABS_BASE_URL;
+        RestClient.Builder builder = clientFor("elevenlabs", restClientBuilder, secretProvider);
+        return new ElevenLabsProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

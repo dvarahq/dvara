@@ -204,6 +204,23 @@ class ModelsControllerTest {
     }
 
     @Test
+    void getModels_aSpeechModelSaysSo_andOtherModelsLeaveTheFlagOut() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("openai");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, false, false, false, false, 64_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("tts-1", "openai", 1L), new ModelInfo("gpt-4o", "openai", 1L)));
+        when(provider.supportsSpeech("tts-1")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='tts-1')].capabilities.supports_speech").value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-4o')].capabilities.supports_speech").isEmpty());
+    }
+
+    @Test
     void getModels_createdTimestampIsPreserved() throws Exception {
         LlmProvider provider = mock(LlmProvider.class);
         when(provider.name()).thenReturn("test");

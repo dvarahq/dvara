@@ -213,7 +213,8 @@ public class ModelsController {
             boolean moderation = entry.provider().supportsModeration(entry.info().id());
             boolean images = entry.provider().supportsImageGeneration(entry.info().id());
             boolean rerank = entry.provider().supportsRerank(entry.info().id());
-            if (own.isPresent() || output.isPresent() || moderation || images || rerank) {
+            boolean speech = entry.provider().supportsSpeech(entry.info().id());
+            if (own.isPresent() || output.isPresent() || moderation || images || rerank || speech) {
                 var builder = providerCaps.toBuilder();
                 own.ifPresent(builder::maxContextTokens);
                 output.ifPresent(builder::maxOutputTokens);
@@ -225,6 +226,9 @@ public class ModelsController {
                 }
                 if (rerank) {
                     builder.supportsRerank(true);
+                }
+                if (speech) {
+                    builder.supportsSpeech(true);
                 }
                 caps = builder.build();
             }
