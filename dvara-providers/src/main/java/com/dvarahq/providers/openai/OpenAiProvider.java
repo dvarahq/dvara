@@ -20,6 +20,8 @@ import com.dvarahq.providers.support.ProviderErrors;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
+import com.dvarahq.core.model.ImageRequest;
+import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
@@ -171,6 +173,20 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
                 .model(oai.getModel())
                 .results(oai.getResults() != null ? oai.getResults() : List.of())
                 .build();
+    }
+
+    // -------------------------------------------------------------------------
+    // Images: the gpt-image and DALL·E families
+    // -------------------------------------------------------------------------
+
+    @Override
+    public boolean supportsImageGeneration(String model) {
+        return isOpenAiImageModel(model);
+    }
+
+    @Override
+    public ImageResponse generateImages(ImageRequest request) {
+        return openAiImageGeneration(request);
     }
 
     // -------------------------------------------------------------------------

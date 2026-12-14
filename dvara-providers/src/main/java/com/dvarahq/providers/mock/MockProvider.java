@@ -18,6 +18,8 @@ package com.dvarahq.providers.mock;
 import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
+import com.dvarahq.core.model.ImageRequest;
+import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.ResponseFormat;
 import com.dvarahq.core.model.SseChunk;
@@ -212,6 +214,12 @@ public class MockProvider extends AbstractLlmProvider {
         return model != null && model.startsWith("mock/");
     }
 
+    /** Any {@code mock/} model draws images, so tests and demos can drive {@code /v1/images}. */
+    @Override
+    public boolean supportsImageGeneration(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
     /**
      * One result per input, in OpenAI's shape. An input is flagged, under {@code harassment}, exactly when it
      * contains {@value #MODERATION_FLAG_WORD}, so a test chooses the verdict by what it sends.
@@ -240,6 +248,38 @@ public class MockProvider extends AbstractLlmProvider {
 
     /** The word that makes the mock flag an input. */
     public static final String MODERATION_FLAG_WORD = "mock-flag";
+
+    /**
+     * {@code n} images (one when the request names none), each the same one-pixel PNG, as base64 or, when the
+     * request asks for {@code url}, as a URL that resolves nowhere. Size and quality are echoed as sent.
+     */
+    @Override
+    public ImageResponse generateImages(ImageRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        return mockImages(request.getN(), request.getResponseFormat(), request.getSize(), request.getQuality());
+    }
+
+    /** A one-pixel transparent PNG, the image every mock image call returns. */
+    public static final String MOCK_IMAGE_B64 =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    private static ImageResponse mockImages(Integer n, String responseFormat, String size, String quality) {
+        int count = n != null && n > 0 ? n : 1;
+        boolean asUrl = "url".equalsIgnoreCase(responseFormat);
+        List<ImageResponse.Image> images = new java.util.ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            images.add(asUrl
+                    ? new ImageResponse.Image(null, "https://mock.invalid/images/" + UUID.randomUUID() + ".png", null)
+                    : new ImageResponse.Image(MOCK_IMAGE_B64, null, null));
+        }
+        return ImageResponse.builder()
+                .created(Instant.now().getEpochSecond())
+                .data(images)
+                .size(size)
+                .quality(quality)
+                .build();
+    }
 
     @Override
     public ProviderCapabilities capabilities() {

@@ -21,6 +21,8 @@ import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.ContentBlock;
+import com.dvarahq.core.model.ImageRequest;
+import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.OpenAiResponsesBody;
 import com.dvarahq.core.model.ResponseFormat;
@@ -258,6 +260,30 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
     /** URI template for cancelling a batch; the batch id is the sole path var. */
     protected String batchCancelUri() {
         return "/batches/{batchId}/cancel";
+    }
+
+    // -------------------------------------------------------------------------
+    // Images, for the providers that serve OpenAI's Images API
+    // -------------------------------------------------------------------------
+
+    /** The path of an Images API operation ({@code generations}), relative to the base URL. */
+    protected String imagesUri(String operation) {
+        return "/images/" + operation;
+    }
+
+    protected Object[] imagesUriVars(String model) {
+        return new Object[0];
+    }
+
+    /** Whether {@code model}, without any routing prefix, is one of OpenAI's image models. */
+    protected static boolean isOpenAiImageModel(String model) {
+        return OpenAiImages.isImageModel(model);
+    }
+
+    /** An image generation over OpenAI's Images API; a provider that serves it calls this. */
+    protected ImageResponse openAiImageGeneration(ImageRequest request) {
+        return OpenAiImages.generate(restClient, upstreamLabel(), imagesUri("generations"),
+                imagesUriVars(request.getModel()), request, includeModelInBody() ? request.getModel() : null);
     }
 
     @Override

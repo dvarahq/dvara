@@ -467,6 +467,32 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Sends an image generation to the first provider that serves its model. There is no fallback: another
+     * provider's model draws a different picture at a different price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.ImageResponse generateImages(com.dvarahq.core.model.ImageRequest request) {
+        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageGeneration(request.getModel()),
+                "image generation");
+        Observation obs = Observation.createNotStarted("gateway.provider.images", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "image_generation", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.generateImages(request);
+        });
+    }
+
+    private LlmProvider imageProvider(String model, java.util.function.Predicate<LlmProvider> serves, String what) {
+        return registry.current().stream()
+                .filter(serves)
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for " + what + " model: " + model
+                        + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI images."));
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

@@ -640,4 +640,22 @@ class MockProviderTest {
                 .model("mock/moderation").input("hello").build());
         assertThat(response.getResults()).singleElement().satisfies(r -> assertThat(r).containsEntry("flagged", false));
     }
+
+    @Test
+    void generateImages_returnsTheNumberAskedFor_asDataOrUrls() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsImageGeneration("mock/image")).isTrue();
+        assertThat(provider.supportsImageGeneration("gpt-image-1")).isFalse();
+
+        var asData = provider.generateImages(com.dvarahq.core.model.ImageRequest.builder()
+                .model("mock/image").prompt("a cat").n(3).size("512x512").build());
+        assertThat(asData.getData()).hasSize(3)
+                .allSatisfy(i -> assertThat(i.b64Json()).isEqualTo(MockProvider.MOCK_IMAGE_B64));
+        assertThat(asData.getSize()).isEqualTo("512x512");
+        assertThat(java.util.Base64.getDecoder().decode(MockProvider.MOCK_IMAGE_B64)).startsWith((byte) 0x89, (byte) 'P');
+
+        var asUrls = provider.generateImages(com.dvarahq.core.model.ImageRequest.builder()
+                .model("mock/image").prompt("a cat").responseFormat("url").build());
+        assertThat(asUrls.getData()).singleElement().satisfies(i -> assertThat(i.url()).startsWith("https://mock.invalid/"));
+    }
 }

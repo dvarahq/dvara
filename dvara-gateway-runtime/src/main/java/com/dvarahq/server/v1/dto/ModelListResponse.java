@@ -70,5 +70,10 @@ public class ModelListResponse {
         @JsonProperty("supports_moderation")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsModeration;
+
+        /** True for a model {@code /v1/images/generations} serves; left out for every other model. */
+        @JsonProperty("supports_image_generation")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsImageGeneration;
     }
 }

@@ -19,6 +19,8 @@ import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
+import com.dvarahq.core.model.ImageRequest;
+import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.model.SseChunk;
@@ -49,6 +51,15 @@ public interface LlmProvider {
 
     default ModerationResponse moderate(ModerationRequest request) {
         throw new UnsupportedOperationException("Moderation not supported by provider: " + name());
+    }
+
+    /** Whether this provider generates images with {@code model}. */
+    default boolean supportsImageGeneration(String model) {
+        return false;
+    }
+
+    default ImageResponse generateImages(ImageRequest request) {
+        throw new UnsupportedOperationException("Image generation not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {

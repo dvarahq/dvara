@@ -220,6 +220,25 @@ class ModelsControllerTest {
     }
 
     @Test
+    void getModels_onlyAnImageModelSaysItSupportsImageGeneration() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("openai");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, true, true, true, true, 128_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("gpt-4o", "openai", 1700000000L),
+                new ModelInfo("gpt-image-1", "openai", 1700000000L)));
+        when(provider.supportsImageGeneration("gpt-image-1")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-image-1')].capabilities.supports_image_generation")
+                        .value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-4o')].capabilities.supports_image_generation").isEmpty());
+    }
+
+    @Test
     void getModels_allProvidersFail_returnsEmptyList() throws Exception {
         LlmProvider failing = mock(LlmProvider.class);
         when(failing.name()).thenReturn("broken");
