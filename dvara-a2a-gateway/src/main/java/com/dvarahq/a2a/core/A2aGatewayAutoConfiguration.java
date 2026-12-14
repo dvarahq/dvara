@@ -101,8 +101,8 @@ public class A2aGatewayAutoConfiguration {
     }
 
     /**
-     * The A2A versions the gateway serves: 0.3, and 1.0 while {@code a2a.protocol.serve-v1} is on (the default
-     * ). The plane's version filter reads requests with it.
+     * The A2A versions the gateway serves: 0.3, and 1.0 while {@code a2a.protocol.serve-v1} is on (the default).
+     * The plane's version filter reads requests with it.
      */
     @Bean
     @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
