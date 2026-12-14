@@ -35,7 +35,7 @@ import org.springframework.web.client.RestClient;
  * can register in a process that is not an MCP data plane.
  *
  * <p><b>The problem this fixes.</b> {@code POST /v1/admin/mcp/servers/{id}/tools/sync} — and the
- * The control plane's pages buttons behind it — are served by <b>the control plane</b>. The only implementation
+ * buttons on the control plane's pages behind it — are served by <b>the control plane</b>. The only implementation
  * of {@link McpToolSyncService} lived in this module, registered by an autoconfiguration
  * that only ever loaded in the MCP gateway app. The control plane did not depend on the module at all, so
  * every sync entry point resolved the unconditional NoOp and answered {@code MCP_NOT_AVAILABLE} on
@@ -43,8 +43,8 @@ import org.springframework.web.client.RestClient;
  * shipped, tested, and could not be reached from the process that exposes it.</p>
  *
  * <p><b>Why the catalog is written by the control plane.</b> A sync is a config-plane write — it
- * ends in {@code mcp_servers.tool_catalog} — and the control plane is the process that owns the database
- *. Fetching on the data plane and shipping the result back would mean a new internal RPC
+ * ends in {@code mcp_servers.tool_catalog} — and the control plane is the process that owns the database.
+ * Fetching on the data plane and shipping the result back would mean a new internal RPC
  * for a once-in-a-while admin action.</p>
  *
  * <p><b>The cost, stated plainly.</b> It puts the outbound fetch to a workspace-supplied URL on the
