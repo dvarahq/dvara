@@ -1,0 +1,45 @@
+{
+  "capabilities": {
+    "streaming": true
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "description": "Plans trips.",
+  "name": "Planner",
+  "preferredTransport": "JSONRPC",
+  "protocolVersion": "0.3.0",
+  "security": [
+    {
+      "key": []
+    }
+  ],
+  "securitySchemes": {
+    "key": {
+      "in": "header",
+      "name": "X-API-Key",
+      "type": "apiKey"
+    }
+  },
+  "signatures": [
+    {
+      "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6InBsYW5uZXItMjAyNiIsInR5cCI6IkpPU0UifQ",
+      "signature": "0a3KCjzZre28uV7TCMX35QS_rOdIfIjT38tupyoiaVHVOvWDsNIQnz6WaHZOt_XA3cHDY_M0gGEC2I6rqqRDBg"
+    }
+  ],
+  "skills": [
+    {
+      "description": "Plan a trip.",
+      "id": "plan",
+      "name": "Plan",
+      "tags": [
+        "travel"
+      ]
+    }
+  ],
+  "url": "https://planner.example.com/a2a",
+  "version": "1.4.0"
+}
