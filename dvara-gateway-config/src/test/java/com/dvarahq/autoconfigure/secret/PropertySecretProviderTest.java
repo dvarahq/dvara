@@ -127,6 +127,7 @@ class PropertySecretProviderTest {
         keyed.put("deepgram", p.getDeepgram());
         keyed.put("tavily", p.getTavily());
         keyed.put("voyage", p.getVoyage());
+        keyed.put("jina", p.getJina());
         keyed.put("sambanova", p.getSambanova());
         keyed.put("cerebras", p.getCerebras());
         keyed.put("deepinfra", p.getDeepinfra());

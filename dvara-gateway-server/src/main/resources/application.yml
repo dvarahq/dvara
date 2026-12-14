@@ -186,6 +186,9 @@ dvara:
       voyage:
         enabled: ${VOYAGE_ENABLED:false}
         api-key: ${VOYAGE_API_KEY:}
+      jina:
+        enabled: ${JINA_ENABLED:false}
+        api-key: ${JINA_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

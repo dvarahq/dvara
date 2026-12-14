@@ -66,6 +66,7 @@ public enum YamlProviderType {
     TAVILY("tavily", Switch.API_KEY, true, false),
     DATABRICKS("databricks", Switch.API_KEY, true, true),
     VOYAGE("voyage", Switch.API_KEY, true, false),
+    JINA("jina", Switch.API_KEY, true, false),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     SAGEMAKER("sagemaker", Switch.ENABLED, false, false),

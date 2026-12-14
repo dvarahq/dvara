@@ -40,6 +40,7 @@ import com.dvarahq.providers.perplexity.PerplexityProvider;
 import com.dvarahq.providers.elevenlabs.ElevenLabsProvider;
 import com.dvarahq.providers.deepgram.DeepgramProvider;
 import com.dvarahq.providers.voyage.VoyageProvider;
+import com.dvarahq.providers.jina.JinaProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.tavily.TavilyProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
@@ -106,6 +107,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String DEEPGRAM_BASE_URL = "https://api.deepgram.com";
     static final String TAVILY_BASE_URL = "https://api.tavily.com";
     static final String VOYAGE_BASE_URL = "https://api.voyageai.com/v1";
+    static final String JINA_BASE_URL = "https://api.jina.ai/v1";
     static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
     static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
@@ -802,6 +804,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : VOYAGE_BASE_URL;
         RestClient.Builder builder = clientFor("voyage", restClientBuilder, secretProvider);
         return new VoyageProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(JinaProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.jina.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.jina.enabled:false}' == 'true'")
+    public JinaProvider jinaProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getJina();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : JINA_BASE_URL;
+        RestClient.Builder builder = clientFor("jina", restClientBuilder, secretProvider);
+        return new JinaProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean
