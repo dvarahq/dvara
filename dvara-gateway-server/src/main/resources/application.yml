@@ -183,6 +183,9 @@ dvara:
       tavily:
         enabled: ${TAVILY_ENABLED:false}
         api-key: ${TAVILY_API_KEY:}
+      voyage:
+        enabled: ${VOYAGE_ENABLED:false}
+        api-key: ${VOYAGE_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

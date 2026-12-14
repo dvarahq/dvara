@@ -174,7 +174,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, Voyage AI for embeddings, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -293,6 +293,13 @@ providers:
 | Databricks Model Serving | ✅ | ✅ | ✅ | ✅ | — |
 | Amazon SageMaker AI | ✅ | ✅ | ✅ | ✅ | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
+
+Embedding hosts serve `/v1/embeddings` only, and a chat call routed to one is refused. Ask for a model by its own
+name or with the type as a prefix:
+
+| Provider | Key | Models | `dimensions` |
+|---|---|---|:-:|
+| Voyage AI | `VOYAGE_API_KEY` | `voyage-3.5`, `voyage/voyage-code-3` | ✅ |
 
 ### Speech to text
 
