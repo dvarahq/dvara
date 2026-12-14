@@ -98,6 +98,12 @@ public class ChatResponse {
         @lombok.EqualsAndHashCode.Exclude
         @lombok.ToString.Exclude
         private java.util.Map<String, Object> asSent;
+        /**
+         * What the call consumed that is not counted in tokens: images, audio or video seconds, characters
+         * of speech, searches. Null when it consumed only tokens, or the upstream reported nothing else.
+         * Never part of a token count, except its image input tokens, which are part of {@code promptTokens}.
+         */
+        private com.dvarahq.core.metering.UsageUnits units;
 
         /** The three counts alone, with no breakdown. */
         public Usage(int promptTokens, int completionTokens, int totalTokens) {
@@ -108,6 +114,14 @@ public class ChatResponse {
         public Usage(int promptTokens, int completionTokens, int totalTokens,
                      int cachedInputTokens, int cacheWriteTokens, int reasoningTokens) {
             this(promptTokens, completionTokens, totalTokens, cachedInputTokens, cacheWriteTokens, reasoningTokens, null);
+        }
+
+        /** The counts, their breakdown and the block as sent, with no other units. */
+        public Usage(int promptTokens, int completionTokens, int totalTokens,
+                     int cachedInputTokens, int cacheWriteTokens, int reasoningTokens,
+                     java.util.Map<String, Object> asSent) {
+            this(promptTokens, completionTokens, totalTokens, cachedInputTokens, cacheWriteTokens, reasoningTokens,
+                    asSent, null);
         }
     }
 }

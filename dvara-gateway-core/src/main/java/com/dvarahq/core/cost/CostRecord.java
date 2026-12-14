@@ -76,6 +76,13 @@ public class CostRecord {
      * row carries, so spend can be read per API. Null on a record written before the gateway recorded it.
      */
     private String doorway;
+    /**
+     * What the call consumed that is not counted in tokens, such as images or seconds of audio: the same units the
+     * usage row carries, priced into this record's cost. Null on a record of tokens alone, and on one written before
+     * the gateway recorded units. Left out of the JSON when null, so a row of tokens alone is written as before.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private com.dvarahq.core.metering.UsageUnits units;
 
     /** A record with no cache or reasoning breakdown. */
     public CostRecord(String id, String workspaceId, String apiKey, String model, String provider,
@@ -83,7 +90,7 @@ public class CostRecord {
                       BigDecimal totalCost, String currency, String pricingId, Map<String, String> tags,
                       Instant timestamp) {
         this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, inputCost, outputCost,
-                totalCost, currency, pricingId, tags, timestamp, 0, 0, 0, false, null);
+                totalCost, currency, pricingId, tags, timestamp, 0, 0, 0, false, null, null);
     }
 
     /** A record with the cache and reasoning breakdown and no doorway. */
@@ -94,6 +101,17 @@ public class CostRecord {
                       boolean estimated) {
         this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, inputCost, outputCost,
                 totalCost, currency, pricingId, tags, timestamp, cachedInputTokens, cacheWriteTokens, reasoningTokens,
-                estimated, null);
+                estimated, null, null);
+    }
+
+    /** A record with the cache and reasoning breakdown and its doorway, and no other units. */
+    public CostRecord(String id, String workspaceId, String apiKey, String model, String provider,
+                      int inputTokens, int outputTokens, BigDecimal inputCost, BigDecimal outputCost,
+                      BigDecimal totalCost, String currency, String pricingId, Map<String, String> tags,
+                      Instant timestamp, int cachedInputTokens, int cacheWriteTokens, int reasoningTokens,
+                      boolean estimated, String doorway) {
+        this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, inputCost, outputCost,
+                totalCost, currency, pricingId, tags, timestamp, cachedInputTokens, cacheWriteTokens, reasoningTokens,
+                estimated, doorway, null);
     }
 }
