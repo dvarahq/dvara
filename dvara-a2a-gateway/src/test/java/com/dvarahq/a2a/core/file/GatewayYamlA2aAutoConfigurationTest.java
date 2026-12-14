@@ -17,6 +17,7 @@ package com.dvarahq.a2a.core.file;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dvarahq.core.audit.AuditEvent;
 import com.dvarahq.core.audit.AuditWriter;
 import com.dvarahq.gateway.core.a2a.A2aAgentRepository;
 import com.dvarahq.gateway.core.a2a.A2aApiKeyBindingRepository;
@@ -27,6 +28,10 @@ import com.dvarahq.gateway.core.a2a.card.A2aCardSigningKeyRepository;
 import com.dvarahq.gateway.core.defaults.NoOpA2aAuditWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -103,5 +108,39 @@ class GatewayYamlA2aAutoConfigurationTest {
             assertThat(context.getStartupFailure()).rootCause()
                     .hasMessageContaining("a2a.agents[0].agent_id: required field is missing");
         });
+    }
+
+    @Test
+    void anApplicationWithNoAuditWriterStillStarts() throws Exception {
+        Path file = dir.resolve("gateway.yaml");
+        Files.writeString(file, "a2a:\n  agents: []\n");
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(GatewayYamlA2aAutoConfiguration.class))
+                .withBean("noOpA2aAuditWriter", A2aAuditWriter.class, NoOpA2aAuditWriter::new)
+                .withPropertyValues("DVARA_CONFIG_FILE=" + file)
+                .run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean(AuditWriter.class);
+                    assertThat(context.getBean(A2aHopRepository.class)).isInstanceOf(AuditChainA2aHopRepository.class);
+                    assertThat(context.getBean(A2aAuditWriter.class)).isInstanceOf(AuditChainA2aAuditWriter.class);
+                    context.getBean(A2aAuditWriter.class).write(new AuditEvent(
+                            "e1", Instant.now(), "default", "A2A_TEST", Map.of()));
+                });
+    }
+
+    @Test
+    void theAuditWriterGetsTheEvents() throws Exception {
+        List<AuditEvent> seen = new CopyOnWriteArrayList<>();
+        Path file = dir.resolve("gateway.yaml");
+        Files.writeString(file, "a2a:\n  agents: []\n");
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(GatewayYamlA2aAutoConfiguration.class))
+                .withBean(AuditWriter.class, () -> seen::add)
+                .withBean("noOpA2aAuditWriter", A2aAuditWriter.class, NoOpA2aAuditWriter::new)
+                .withPropertyValues("DVARA_CONFIG_FILE=" + file)
+                .run(context -> {
+                    context.getBean(A2aAuditWriter.class).write(new AuditEvent(
+                            "e1", Instant.now(), "default", "A2A_TEST", Map.of()));
+                    assertThat(seen).extracting(AuditEvent::eventType).containsExactly("A2A_TEST");
+                });
     }
 }

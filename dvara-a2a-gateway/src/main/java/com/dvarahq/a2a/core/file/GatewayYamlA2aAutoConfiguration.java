@@ -24,6 +24,7 @@ import com.dvarahq.gateway.core.a2a.A2aPolicyRepository;
 import com.dvarahq.gateway.core.a2a.card.A2aCardSigningKeyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -87,8 +88,8 @@ public class GatewayYamlA2aAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(A2aHopRepository.class)
-    public AuditChainA2aHopRepository auditChainA2aHopRepository(AuditWriter auditWriter) {
-        return new AuditChainA2aHopRepository(auditWriter);
+    public AuditChainA2aHopRepository auditChainA2aHopRepository(ObjectProvider<AuditWriter> auditWriter) {
+        return new AuditChainA2aHopRepository(writeThrough(auditWriter));
     }
 
     /**
@@ -98,8 +99,8 @@ public class GatewayYamlA2aAutoConfiguration {
     @Bean
     @Primary
     @ConditionalOnExpression("'${dvara.llm-gateway.local-store.path:}' == ''")
-    public A2aAuditWriter auditChainA2aAuditWriter(AuditWriter auditWriter) {
-        return new AuditChainA2aAuditWriter(auditWriter);
+    public A2aAuditWriter auditChainA2aAuditWriter(ObjectProvider<AuditWriter> auditWriter) {
+        return new AuditChainA2aAuditWriter(writeThrough(auditWriter));
     }
 
     /**
@@ -116,5 +117,22 @@ public class GatewayYamlA2aAutoConfiguration {
                     ? context.getClassLoader() : getClass().getClassLoader();
             return loader.getResource(CONTROL_PLANE_MARKER) == null;
         }
+    }
+
+    /**
+     * The application's audit writer, looked up when an event is written. An application that runs this plane
+     * always has one: the open build registers its own. One that has none, such as a test slice that loads the
+     * class path's auto-configurations, still starts, and its A2A events are dropped.
+     *
+     * <p>Not a {@code @ConditionalOnBean}: the open audit writer is registered by the configuration that runs last,
+     * and this one must run before the A2A plane's, so the condition would be judged before that writer exists.
+     */
+    private static AuditWriter writeThrough(ObjectProvider<AuditWriter> auditWriter) {
+        return event -> {
+            AuditWriter writer = auditWriter.getIfAvailable();
+            if (writer != null) {
+                writer.write(event);
+            }
+        };
     }
 }
