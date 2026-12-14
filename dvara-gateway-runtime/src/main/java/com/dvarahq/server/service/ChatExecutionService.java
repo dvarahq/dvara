@@ -569,6 +569,23 @@ public class ChatExecutionService {
         calculateCost(who, governedRequest, synthetic, false);
     }
 
+    /**
+     * Metering for {@code /v1/images}, on the same ledger as chat: a usage row that carries the images as units,
+     * with the tokens for the models that bill in them, and a cost record. The row is kept even with no tokens,
+     * because the images are what the call consumed. {@code cacheStatus=MISS}: images are never cached.
+     */
+    public void persistImageUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
+                                  ChatResponse.Usage usage) {
+        ChatResponse synthetic = ChatResponse.builder()
+                .model(governedRequest.getModel())
+                .usage(usage)
+                .build();
+        Attribution who = Attribution.capture(httpRequest);
+        enrichTokenAttributes(httpRequest, synthetic);
+        persistTokenUsage(who, governedRequest, synthetic, false, "MISS");
+        calculateCost(who, governedRequest, synthetic, false);
+    }
+
     private void persistTokenUsage(Attribution who, ChatRequest callerRequest,
                                    ChatResponse response, boolean estimated, String cacheStatus) {
         ChatRequest internalRequest = who.billed(callerRequest);

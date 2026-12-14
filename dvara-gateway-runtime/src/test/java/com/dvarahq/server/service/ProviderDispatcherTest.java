@@ -873,6 +873,52 @@ class ProviderDispatcherTest {
     }
 
     // -------------------------------------------------------------------------
+    // generateImages()
+    // -------------------------------------------------------------------------
+
+    @Test
+    void generateImages_goesToTheProviderThatServesTheModel() {
+        LlmProvider chatOnly = mock(LlmProvider.class);
+        LlmProvider images = mock(LlmProvider.class);
+        when(images.supportsImageGeneration("gpt-image-1")).thenReturn(true);
+        com.dvarahq.core.model.ImageResponse expected = com.dvarahq.core.model.ImageResponse.builder()
+                .data(List.of(new com.dvarahq.core.model.ImageResponse.Image("aGk=", null, null)))
+                .build();
+        when(images.generateImages(any())).thenReturn(expected);
+        var request = com.dvarahq.core.model.ImageRequest.builder().model("gpt-image-1").prompt("a cat").build();
+
+        assertThat(dispatcher(List.of(chatOnly, images)).generateImages(request)).isSameAs(expected);
+        verify(chatOnly, never()).generateImages(any());
+    }
+
+    @Test
+    void generateImages_noProviderServesTheModel_isRefusedBeforeAnyCall() {
+        LlmProvider chatOnly = mock(LlmProvider.class);
+        when(chatOnly.supportsImageGeneration(any())).thenReturn(false);
+        var request = com.dvarahq.core.model.ImageRequest.builder().model("gpt-image-1").prompt("a cat").build();
+
+        assertThatThrownBy(() -> dispatcher(List.of(chatOnly)).generateImages(request))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"))
+                .hasMessageContaining("gpt-image-1");
+        verify(chatOnly, never()).generateImages(any());
+    }
+
+    @Test
+    void aProviderThatDoesNotOverrideImages_refusesThem() {
+        LlmProvider plain = new LlmProvider() {
+            @Override public String name() { return "plain"; }
+            @Override public boolean supports(ChatRequest request) { return true; }
+            @Override public ChatResponse chat(ChatRequest request) { return null; }
+            @Override public ProviderCapabilities capabilities() { return null; }
+        };
+        assertThat(plain.supportsImageGeneration("gpt-image-1")).isFalse();
+        assertThatThrownBy(() -> plain.generateImages(
+                com.dvarahq.core.model.ImageRequest.builder().model("gpt-image-1").build()))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    // -------------------------------------------------------------------------
     // embed() — failover
     // -------------------------------------------------------------------------
 

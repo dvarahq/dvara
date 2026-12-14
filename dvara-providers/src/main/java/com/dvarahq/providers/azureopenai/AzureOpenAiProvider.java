@@ -16,6 +16,8 @@
 package com.dvarahq.providers.azureopenai;
 
 import com.dvarahq.core.model.ChatRequest;
+import com.dvarahq.core.model.ImageRequest;
+import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.openai.AbstractOpenAiCompatibleProvider;
@@ -56,6 +58,11 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
 
     private static final String API_VERSION = "2024-10-21";
     private static final String MODEL_PREFIX = "azure/";
+    /**
+     * The Images API takes a newer version than chat: gpt-image deployments are served from 2025-04-01-preview
+     * (https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/dall-e).
+     */
+    private static final String IMAGES_API_VERSION = "2025-04-01-preview";
 
     public AzureOpenAiProvider(SecretProvider secretProvider, String baseUrl, RestClient.Builder builder) {
         super("azure-openai", builder
@@ -179,6 +186,34 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
     @Override
     protected String fileContentUri() {
         return "/files/{fileId}/content?api-version=" + API_VERSION;
+    }
+
+    // -------------------------------------------------------------------------
+    // Images: a deployment named after an OpenAI image model, as azure/<deployment>
+    // -------------------------------------------------------------------------
+
+    /**
+     * An {@code azure/} model whose deployment is named after a gpt-image or DALL·E model. Azure names deployments
+     * freely, so this holds only when a deployment is named after its model, as the token limit rule assumes.
+     */
+    @Override
+    public boolean supportsImageGeneration(String model) {
+        return model != null && model.startsWith(MODEL_PREFIX) && isOpenAiImageModel(extractDeployment(model));
+    }
+
+    @Override
+    public ImageResponse generateImages(ImageRequest request) {
+        return openAiImageGeneration(request);
+    }
+
+    @Override
+    protected String imagesUri(String operation) {
+        return "/deployments/{deployment}/images/" + operation + "?api-version={apiVersion}";
+    }
+
+    @Override
+    protected Object[] imagesUriVars(String model) {
+        return new Object[] { extractDeployment(model), IMAGES_API_VERSION };
     }
 
     // -------------------------------------------------------------------------

@@ -127,4 +127,13 @@ class ApiKeyScopeTest {
         assertThat(ApiKeyScope.permits(java.util.List.of("embeddings:write"), path)).isFalse();
         assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
     }
+
+    @Test
+    void theImagesDoorway_takesTheCompletionsScope() {
+        String path = "/v1/images/generations";
+        assertThat(ApiKeyScope.forPath(path)).contains(ApiKeyScope.COMPLETIONS_WRITE);
+        assertThat(ApiKeyScope.permits(java.util.List.of("embeddings:write"), path)).isFalse();
+        assertThat(ApiKeyScope.permits(java.util.List.of("models:read"), path)).isFalse();
+        assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
+    }
 }

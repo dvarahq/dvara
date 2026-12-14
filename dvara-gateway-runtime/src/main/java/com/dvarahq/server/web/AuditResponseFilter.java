@@ -54,6 +54,9 @@ public class AuditResponseFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /** Set by the images endpoints: the call's parameters and a SHA-256 of each image, for this record. */
+    public static final String ATTR_IMAGES = "gateway.audit.images";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -90,6 +93,8 @@ public class AuditResponseFilter extends OncePerRequestFilter {
                     (String) request.getAttribute(ApiKeyAuthFilter.API_KEY_ID_ATTR)));
 
             putIfPresent(payload, "tokens_total", request.getAttribute(AccessLogFilter.ATTR_TOKENS_TOTAL));
+            // An image call's parameters and a hash of each image returned, never the image.
+            putIfPresent(payload, "images", request.getAttribute(ATTR_IMAGES));
             // Whether the answer came from the response cache, and on a hit how close the cached request was,
             // so a disputed cached answer can be explained from the record.
             putIfPresent(payload, "cache_status", request.getAttribute(AccessLogFilter.ATTR_CACHE_STATUS));

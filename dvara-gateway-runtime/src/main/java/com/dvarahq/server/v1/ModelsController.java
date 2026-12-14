@@ -211,12 +211,16 @@ public class ModelsController {
             OptionalInt output = ModelWindows.output(modelLimits, entry.provider().name(), entry.info().id());
             ModelListResponse.CapabilitiesDto caps = providerCaps;
             boolean moderation = entry.provider().supportsModeration(entry.info().id());
-            if (own.isPresent() || output.isPresent() || moderation) {
+            boolean images = entry.provider().supportsImageGeneration(entry.info().id());
+            if (own.isPresent() || output.isPresent() || moderation || images) {
                 var builder = providerCaps.toBuilder();
                 own.ifPresent(builder::maxContextTokens);
                 output.ifPresent(builder::maxOutputTokens);
                 if (moderation) {
                     builder.supportsModeration(true);
+                }
+                if (images) {
+                    builder.supportsImageGeneration(true);
                 }
                 caps = builder.build();
             }
