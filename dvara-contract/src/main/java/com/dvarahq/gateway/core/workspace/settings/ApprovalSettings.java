@@ -45,8 +45,8 @@ public record ApprovalSettings(String workspaceId, Integer timeoutSeconds, Strin
     public static final String PARKED_MAX_AGE_HOURS_KEY = "approval.parked-max-age-hours";
 
     /**
-     * The workspace key that sends a held MCP tool call's arguments, redacted and capped, with its approval request
-     *. Off unless set; read with the YAML 1.1 rule, and a value that cannot be read is off.
+     * The workspace key that sends a held MCP tool call's arguments, redacted and capped, with its approval request.
+     * Off unless set; read with the YAML 1.1 rule, and a value that cannot be read is off.
      */
     public static final String SHOW_ARGUMENTS_KEY = "approval.show-arguments";
 
