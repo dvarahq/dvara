@@ -46,6 +46,7 @@ class ProviderFactoryTest {
                     case "azure-openai" -> "https://example.openai.azure.com";
                     case "azure-ai" -> "https://example.services.ai.azure.com/models";
                     case "vllm" -> "http://vllm.test:8000/v1";
+                    case "databricks" -> "https://adb-1.2.azuredatabricks.net";
                     default -> null;
                 };
                 LlmProvider provider = factory.create(new ProviderFactory.Spec(type, url, null, null));

@@ -64,6 +64,7 @@ public enum YamlProviderType {
     ELEVENLABS("elevenlabs", Switch.API_KEY, true, false),
     DEEPGRAM("deepgram", Switch.API_KEY, true, false),
     TAVILY("tavily", Switch.API_KEY, true, false),
+    DATABRICKS("databricks", Switch.API_KEY, true, true),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
