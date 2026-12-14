@@ -82,6 +82,7 @@ public class ProviderDispatcher {
             Map.entry("azure-ai", "azure.ai.inference"),
             Map.entry("gemini", "gcp.gemini"),
             Map.entry("vertex-ai", "gcp.vertex_ai"),
+            Map.entry("vertex-anthropic", "gcp.vertex_ai"),
             Map.entry("cohere", "cohere"),
             Map.entry("mistral", "mistral_ai"),
             Map.entry("deepseek", "deepseek"),

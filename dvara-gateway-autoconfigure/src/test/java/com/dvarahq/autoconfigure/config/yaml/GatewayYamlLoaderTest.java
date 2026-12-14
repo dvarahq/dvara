@@ -525,7 +525,7 @@ class GatewayYamlLoaderTest {
             entry.setType(type.type().toUpperCase());
             entry.setApiKey("k");
             if (type.readsBaseUrl()) entry.setBaseUrl("https://example.invalid/v1");
-            if (type == YamlProviderType.VERTEX_AI) entry.setProject("my-project");
+            if (type == YamlProviderType.VERTEX_AI || type == YamlProviderType.VERTEX_ANTHROPIC) entry.setProject("my-project");
             config.setProviders(List.of(entry));
             assertThat(GatewayYamlLoader.validate(config)).as(type.type()).isEmpty();
         }

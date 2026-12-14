@@ -38,7 +38,8 @@ class ProviderFactoryTest {
 
     @Test
     void everyTypeIsBuilt_underItsOwnName() {
-        runner.withPropertyValues("dvara.llm-gateway.providers.vertex-ai.project=my-project").run(ctx -> {
+        runner.withPropertyValues("dvara.llm-gateway.providers.vertex-ai.project=my-project",
+                "dvara.llm-gateway.providers.vertex-anthropic.project=my-project").run(ctx -> {
             ProviderFactory factory = ctx.getBean(ProviderFactory.class);
             for (String type : ProviderFactory.TYPES) {
                 String url = switch (type) {

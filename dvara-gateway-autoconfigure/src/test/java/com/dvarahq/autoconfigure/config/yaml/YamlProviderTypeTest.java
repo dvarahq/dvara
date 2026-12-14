@@ -88,7 +88,7 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(29);
+        assertThat(registered).hasSize(30);
     }
 
     /** Two providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
@@ -261,6 +261,26 @@ class YamlProviderTypeTest {
                 Map.entry("dvara.llm-gateway.providers.vertex-ai.location", "europe-west4"),
                 Map.entry("dvara.llm-gateway.providers.vertex-ai.credentials-file", "/etc/dvara/vertex-key.json"),
                 Map.entry("dvara.llm-gateway.providers.vertex-ai.base-url", "https://psc.example"));
+    }
+
+    /** Anthropic on Vertex AI takes the same fields as Vertex AI, under its own properties. */
+    @Test
+    void vertexAnthropicMapsTheSameFields_underItsOwnProperties() {
+        GatewayYamlConfig.ProviderEntry v = new GatewayYamlConfig.ProviderEntry();
+        v.setType("vertex-anthropic");
+        assertThat(YamlProviderType.VERTEX_ANTHROPIC.problems(v))
+                .containsExactly("project: required for vertex-anthropic, the Google Cloud project to call");
+        v.setProject("my-project");
+        v.setRegion("us-east5");
+        v.setCredentialsFile("/etc/dvara/vertex-key.json");
+        assertThat(YamlProviderType.VERTEX_ANTHROPIC.problems(v)).isEmpty();
+        Map<String, Object> props = new HashMap<>();
+        YamlProviderType.VERTEX_ANTHROPIC.mapTo(v, props);
+        assertThat(props).containsOnly(
+                Map.entry("dvara.llm-gateway.providers.vertex-anthropic.enabled", "true"),
+                Map.entry("dvara.llm-gateway.providers.vertex-anthropic.project", "my-project"),
+                Map.entry("dvara.llm-gateway.providers.vertex-anthropic.location", "us-east5"),
+                Map.entry("dvara.llm-gateway.providers.vertex-anthropic.credentials-file", "/etc/dvara/vertex-key.json"));
     }
 
     @Test

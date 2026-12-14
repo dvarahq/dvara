@@ -163,6 +163,17 @@ class ModelPrefixRoutingStrategyTest {
                 .hasMessageNotContaining("GEMINI_API_KEY");
     }
 
+    /** An Anthropic model on Vertex AI names its own switch, not Anthropic's key nor Gemini on Vertex AI's. */
+    @Test
+    void throwsGatewayException_withVertexAnthropicHint_forVertexAnthropicModel() {
+        ChatRequest request = ChatRequest.builder().model("vertex-anthropic/claude-sonnet-4-5@20250929").build();
+
+        assertThatThrownBy(() -> strategy.route(request, List.of()))
+                .isInstanceOf(GatewayException.class)
+                .hasMessageContaining("VERTEX_ANTHROPIC_ENABLED=true and VERTEX_ANTHROPIC_PROJECT")
+                .hasMessageNotContaining("ANTHROPIC_API_KEY");
+    }
+
     private static LlmProvider stubProvider(String name, String prefix) {
         return new LlmProvider() {
             @Override public String name() { return name; }

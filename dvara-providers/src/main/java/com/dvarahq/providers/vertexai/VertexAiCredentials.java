@@ -54,6 +54,8 @@ final class VertexAiCredentials {
     }
 
     private final SecretProvider secrets;
+    /** The secret read first: {@link #SECRET}, or another provider's that uses a Google credential too. */
+    private final String secret;
     private final Path credentialsFile;
     private final Function<String, String> env;
     private final Path userHome;
@@ -61,18 +63,28 @@ final class VertexAiCredentials {
     private volatile Resolved applicationDefault;
 
     VertexAiCredentials(SecretProvider secrets, String credentialsFile) {
-        this(secrets, credentialsFile, System::getenv, Path.of(System.getProperty("user.home", ".")));
+        this(secrets, credentialsFile, SECRET);
+    }
+
+    VertexAiCredentials(SecretProvider secrets, String credentialsFile, String secret) {
+        this(secrets, credentialsFile, secret, System::getenv, Path.of(System.getProperty("user.home", ".")));
     }
 
     VertexAiCredentials(SecretProvider secrets, String credentialsFile, Function<String, String> env, Path userHome) {
+        this(secrets, credentialsFile, SECRET, env, userHome);
+    }
+
+    VertexAiCredentials(SecretProvider secrets, String credentialsFile, String secret, Function<String, String> env,
+                        Path userHome) {
         this.secrets = secrets;
+        this.secret = secret;
         this.credentialsFile = credentialsFile == null || credentialsFile.isBlank() ? null : Path.of(credentialsFile.trim());
         this.env = env;
         this.userHome = userHome;
     }
 
     Resolved resolve(String workspaceId) {
-        Optional<String> json = secrets == null ? Optional.empty() : secrets.getSecret(SECRET, workspaceId);
+        Optional<String> json = secrets == null ? Optional.empty() : secrets.getSecret(secret, workspaceId);
         if (json.isPresent() && !json.get().isBlank()) {
             String content = json.get();
             return new Resolved("json:" + sha256(content), () -> parse(content, "the configured credentials"));

@@ -102,4 +102,26 @@ class ProviderEnabledSwitchTest {
                 .run(ctx -> assertThat(ctx).getFailure().rootCause()
                         .hasMessageContaining("Vertex AI is enabled but has no project"));
     }
+
+    /** Anthropic on Vertex AI registers on its own enabled, apart from Gemini on Vertex AI, and needs a project. */
+    @Test
+    void vertexAnthropicRegistersOnItsOwnEnabled_andRefusesToStartWithoutAProject() {
+        runner.withPropertyValues("dvara.llm-gateway.providers.vertex-anthropic.enabled=true",
+                        "dvara.llm-gateway.providers.vertex-anthropic.project=my-project",
+                        "dvara.llm-gateway.providers.vertex-anthropic.location=us-east5")
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(com.dvarahq.providers.vertexai.VertexAnthropicProvider.class);
+                    assertThat(ctx).doesNotHaveBean(com.dvarahq.providers.vertexai.VertexAiProvider.class);
+                    var vertex = ctx.getBean(com.dvarahq.providers.vertexai.VertexAnthropicProvider.class);
+                    assertThat(vertex.name()).isEqualTo("vertex-anthropic");
+                    assertThat(vertex.project()).isEqualTo("my-project");
+                    assertThat(vertex.location()).isEqualTo("us-east5");
+                });
+        runner.withPropertyValues("dvara.llm-gateway.providers.vertex-ai.enabled=true",
+                        "dvara.llm-gateway.providers.vertex-ai.project=my-project")
+                .run(ctx -> assertThat(ctx).doesNotHaveBean(com.dvarahq.providers.vertexai.VertexAnthropicProvider.class));
+        runner.withPropertyValues("dvara.llm-gateway.providers.vertex-anthropic.enabled=true")
+                .run(ctx -> assertThat(ctx).getFailure().rootCause()
+                        .hasMessageContaining("Anthropic on Vertex AI is enabled but has no project"));
+    }
 }

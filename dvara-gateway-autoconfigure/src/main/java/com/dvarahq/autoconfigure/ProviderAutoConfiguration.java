@@ -51,6 +51,7 @@ import com.dvarahq.providers.openai.OpenAiProvider;
 import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
+import com.dvarahq.providers.vertexai.VertexAnthropicProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -416,6 +417,25 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
                 tlsOnly(VertexAiProvider.NAME, restClientBuilder));
         provider.setImageFetcher(imageFetcher(props));
         return provider;
+    }
+
+    /**
+     * Anthropic's models on Vertex AI. Registers on {@code enabled}, as Vertex AI does: the credential is a Google one,
+     * found per call (see {@link VertexAnthropicProvider}). TLS only, and a missing project stops startup.
+     */
+    @Bean
+    @ConditionalOnMissingBean(VertexAnthropicProvider.class)
+    @ConditionalOnProperty(name = "dvara.llm-gateway.providers.vertex-anthropic.enabled", havingValue = "true")
+    public VertexAnthropicProvider vertexAnthropicProvider(GatewayProperties props, SecretProvider secretProvider,
+                                                           RestClient.Builder restClientBuilder) {
+        GatewayProperties.VertexAiConfig cfg = props.getProviders().getVertexAnthropic();
+        if (cfg.getProject() == null || cfg.getProject().isBlank()) {
+            throw new IllegalStateException("Anthropic on Vertex AI is enabled but has no project: set "
+                    + "VERTEX_ANTHROPIC_PROJECT (dvara.llm-gateway.providers.vertex-anthropic.project)");
+        }
+        return new VertexAnthropicProvider(secretProvider, new VertexAiProvider.Settings(cfg.getProject(),
+                cfg.getLocation(), cfg.getBaseUrl(), cfg.getCredentialsFile(), cfg.getTokenUrl()),
+                tlsOnly(VertexAnthropicProvider.NAME, restClientBuilder));
     }
 
     /** The image-URL fetcher for providers that take bytes only (#55); the disabled one unless turned on. */

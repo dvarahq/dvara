@@ -33,6 +33,7 @@ import java.util.Optional;
  *   <li>{@code provider.bedrock.access-key} → {@code dvara.llm-gateway.providers.bedrock.access-key}</li>
  *   <li>{@code provider.bedrock.secret-key} → {@code dvara.llm-gateway.providers.bedrock.secret-key}</li>
  *   <li>{@code provider.vertex-ai.credentials} → {@code dvara.llm-gateway.providers.vertex-ai.credentials}</li>
+ *   <li>{@code provider.vertex-anthropic.credentials} → {@code dvara.llm-gateway.providers.vertex-anthropic.credentials}</li>
  * </ul>
  * <p>
  * Values prefixed with {@code ENC:} are transparently decrypted using
@@ -139,6 +140,7 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();
             case "provider.vertex-ai.credentials" -> properties.getProviders().getVertexAi().getCredentials();
+            case "provider.vertex-anthropic.credentials" -> properties.getProviders().getVertexAnthropic().getCredentials();
             default -> instanceKey(key);
         };
     }

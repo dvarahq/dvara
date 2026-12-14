@@ -173,7 +173,7 @@ gateway key.
 
 ## Supported providers
 
-OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
+OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
 Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
@@ -198,6 +198,18 @@ providers:
     project: my-project
     region: europe-west4        # or global
     credentials_file: /etc/dvara/vertex-key.json   # leave out to use application default credentials
+```
+
+Anthropic's Claude models on Vertex AI are their own type, `vertex-anthropic`, with the same settings and the same
+Google sign-in. Ask for a model as `vertex-anthropic/<model>`, such as
+`vertex-anthropic/claude-sonnet-4-5@20250929`. Both `/v1/chat/completions` and the Anthropic Messages API
+(`/v1/messages`) work, streamed or not, with tools; a Messages request is sent on as it came, less its `model`:
+
+```yaml
+providers:
+  - type: vertex-anthropic
+    project: my-project
+    region: us-east5            # a region that serves Claude, or global
 ```
 
 Azure OpenAI signs in with an `api-key` by default. With `auth: entra` it signs in with Microsoft Entra ID instead,

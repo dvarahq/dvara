@@ -94,6 +94,16 @@ class PropertySecretProviderTest {
     }
 
     @Test
+    void getSecret_vertexAnthropicCredentials_isItsOwn() {
+        properties.getProviders().getVertexAi().setCredentials("{\"type\":\"gemini\"}");
+        properties.getProviders().getVertexAnthropic().setCredentials("{\"type\":\"service_account\"}");
+
+        PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
+
+        assertThat(provider.getSecret("provider.vertex-anthropic.credentials")).hasValue("{\"type\":\"service_account\"}");
+    }
+
+    @Test
     void everyKeyedProviderResolvesItsOwnApiKey() {
         // Every provider whose bean registers on its api-key property must resolve here, or the
         // first request fails asking for a secret nothing can answer.

@@ -132,7 +132,15 @@ public class AnthropicProvider extends AbstractLlmProvider {
 
     /** Package-private constructor for unit tests, with an API version. */
     AnthropicProvider(RestClient restClient, String apiVersion) {
-        super("anthropic");
+        this("anthropic", restClient, apiVersion);
+    }
+
+    /**
+     * For a provider that speaks Anthropic's Messages API at another endpoint, under its own name. It overrides
+     * {@link #messagesPath}, {@link #authorize} and the body hooks to say where a call goes and how it is sent.
+     */
+    protected AnthropicProvider(String name, RestClient restClient, String apiVersion) {
+        super(name);
         this.apiVersion = apiVersion(apiVersion);
         this.restClient = restClient;
     }
@@ -167,8 +175,43 @@ public class AnthropicProvider extends AbstractLlmProvider {
 
     /** The headers every call sends on: the version and the caller's {@code anthropic-beta}. */
     private void headers(HttpHeaders headers, ChatRequest request) {
-        headers.set("anthropic-version", version(request));
+        versionHeader(headers, version(request));
         beta(headers, request);
+        authorize(headers);
+    }
+
+    /** Sends the API version as Anthropic's API takes it, in the {@code anthropic-version} header. */
+    protected void versionHeader(HttpHeaders headers, String version) {
+        headers.set("anthropic-version", version);
+    }
+
+    /** Adds what authorises a call. Anthropic's key is added by the client's interceptor, so nothing here. */
+    protected void authorize(HttpHeaders headers) {
+    }
+
+    /** The path a message request goes to, streamed or not, as a template for {@link #messagesPathVariables}. */
+    protected String messagesPath(ChatRequest request, boolean stream) {
+        return "/v1/messages";
+    }
+
+    /** The values for the variables in {@link #messagesPath}. */
+    protected Object[] messagesPathVariables(ChatRequest request) {
+        return new Object[0];
+    }
+
+    /** The body the provider built, as it goes upstream. */
+    protected Map<String, Object> upstreamBody(Map<String, Object> body) {
+        return body;
+    }
+
+    /** A caller's own body, as it goes upstream. */
+    protected String upstreamJson(String json) {
+        return json;
+    }
+
+    /** The provider's name in an error message. */
+    protected String label() {
+        return "Anthropic";
     }
 
     /**
@@ -194,13 +237,13 @@ public class AnthropicProvider extends AbstractLlmProvider {
         Map<String, Object> body = buildBody(request);
 
         AnthropicResponse ar = restClient.post()
-                .uri("/v1/messages")
+                .uri(messagesPath(request, false), messagesPathVariables(request))
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(h -> headers(h, request))
-                .body(body)
+                .body(upstreamBody(body))
                 .retrieve()
                 .onStatus(status -> status.isError(), (req, res) -> {
-                    throw ProviderErrors.refusal("Anthropic", res, "Anthropic API error");
+                    throw ProviderErrors.refusal(label(), res, label() + " API error");
                 })
                 .body(AnthropicResponse.class);
 
@@ -234,13 +277,13 @@ public class AnthropicProvider extends AbstractLlmProvider {
     private ChatResponse chatAsSent(ChatRequest request, AnthropicMessagesBody passthrough) {
         String sent = passthrough.governedJson(request);
         String answer = restClient.post()
-                .uri("/v1/messages")
+                .uri(messagesPath(request, false), messagesPathVariables(request))
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(h -> headers(h, request))
-                .body(sent)
+                .body(upstreamJson(sent))
                 .retrieve()
                 .onStatus(status -> status.isError(), (req, res) -> {
-                    throw ProviderErrors.refusal("Anthropic", res, "Anthropic API error");
+                    throw ProviderErrors.refusal(label(), res, label() + " API error");
                 })
                 .body(String.class);
         ObjectNode response = AnthropicMessagesBody.parseResponse(answer);
@@ -271,23 +314,23 @@ public class AnthropicProvider extends AbstractLlmProvider {
         AnthropicMessagesBody passthrough = passthrough(request);
         Object body;
         if (passthrough != null) {
-            body = passthrough.governedJson(request);
+            body = upstreamJson(passthrough.governedJson(request));
         } else {
             Map<String, Object> built = buildBody(request);
             built.put("stream", true);
-            body = built;
+            body = upstreamBody(built);
         }
 
         boolean jsonSchemaMode = request.getResponseFormat() instanceof ResponseFormat.JsonSchema;
 
         return restClient.post()
-                .uri("/v1/messages")
+                .uri(messagesPath(request, true), messagesPathVariables(request))
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(h -> headers(h, request))
                 .body(body)
                 .exchange((req, res) -> {
                     if (res.getStatusCode().isError()) {
-                        throw ProviderErrors.refusal("Anthropic", res, "Anthropic streaming error");
+                        throw ProviderErrors.refusal(label(), res, label() + " streaming error");
                     }
                     // The body stream is the transport handle, released through StreamTransport:
                     // ClientHttpResponse.close() drains the body first and would wait for a stalled server, and
