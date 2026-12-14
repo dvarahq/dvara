@@ -53,8 +53,8 @@ public final class RegisteredUpstreamEgress {
 
     /**
      * Whether this is the test check that lets loopback through. Only a test context registers one; the upstream OAuth
-     * token client then also accepts a plain {@code http://} token endpoint on loopback, where test servers listen
-     *. Never true for {@link #STANDARD}.
+     * token client then also accepts a plain {@code http://} token endpoint on loopback, where test servers listen.
+     * Never true for {@link #STANDARD}.
      */
     public boolean loopbackAllowed() {
         return loopbackAllowed;
