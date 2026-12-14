@@ -189,6 +189,9 @@ dvara:
       jina:
         enabled: ${JINA_ENABLED:false}
         api-key: ${JINA_API_KEY:}
+      nomic:
+        enabled: ${NOMIC_ENABLED:false}
+        api-key: ${NOMIC_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

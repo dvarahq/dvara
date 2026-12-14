@@ -41,6 +41,7 @@ import com.dvarahq.providers.elevenlabs.ElevenLabsProvider;
 import com.dvarahq.providers.deepgram.DeepgramProvider;
 import com.dvarahq.providers.voyage.VoyageProvider;
 import com.dvarahq.providers.jina.JinaProvider;
+import com.dvarahq.providers.nomic.NomicProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.tavily.TavilyProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
@@ -108,6 +109,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String TAVILY_BASE_URL = "https://api.tavily.com";
     static final String VOYAGE_BASE_URL = "https://api.voyageai.com/v1";
     static final String JINA_BASE_URL = "https://api.jina.ai/v1";
+    static final String NOMIC_BASE_URL = "https://api-atlas.nomic.ai/v1";
     static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
     static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
@@ -816,6 +818,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : JINA_BASE_URL;
         RestClient.Builder builder = clientFor("jina", restClientBuilder, secretProvider);
         return new JinaProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(NomicProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.nomic.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.nomic.enabled:false}' == 'true'")
+    public NomicProvider nomicProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getNomic();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : NOMIC_BASE_URL;
+        RestClient.Builder builder = clientFor("nomic", restClientBuilder, secretProvider);
+        return new NomicProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean
