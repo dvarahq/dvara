@@ -374,7 +374,7 @@ public class UpstreamOAuthTokenClient {
      *   <li>{@code not_connected}: nobody connected the server or agent, or it was disconnected.</li>
      *   <li>{@code invalid_grant}: the authorization server refused the control plane's renewal; someone must connect it
      *   again. What this pod kept for the connection is dropped.</li>
-     *   <li>{@code forbidden}: The control plane says this pod's certificate does not cover the workspace.</li>
+     *   <li>{@code forbidden}: the control plane says this pod's certificate does not cover the workspace.</li>
      * </ul>
      * Any failure refuses the call; nothing is sent in place of the access.
      *
@@ -432,9 +432,9 @@ public class UpstreamOAuthTokenClient {
                     reason);
             return new Failure(reason, switch (reason) {
                 case "invalid_grant" -> "The upstream refused the stored grant: connect the server or agent again in "
-                        + "The control plane";
+                        + "the control plane";
                 case "not_connected" -> "The server or agent is not connected: an administrator must connect it in "
-                        + "The control plane";
+                        + "the control plane";
                 case "forbidden" -> "The control plane refused this gateway the access for this workspace";
                 default -> "The control plane could not give the access now";
             });
