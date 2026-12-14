@@ -229,7 +229,7 @@ public class McpAccessTokenValidator {
      * A user's token sent on the user's behalf: the same signature, algorithm, issuer, time and {@code sub}
      * checks as {@link #validate}. And its audience ({@link
      * com.dvarahq.gateway.core.auth.UserTokenAudiences}): one of the issuer's {@code audiences}, or, for an MCP
-     * authorization server or a the control plane MCP sign-in provider, this plane's resource. An issuer with neither has its
+     * authorization server or an MCP sign-in provider set in the control plane, this plane's resource. An issuer with neither has its
      * tokens refused. The workspace the token names is read, not required. Never use it to admit a caller to the MCP
      * plane.
      *
