@@ -19,6 +19,7 @@ import com.dvarahq.core.provider.LlmProvider;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.ProviderTypes;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
+import com.dvarahq.providers.azureai.AzureAiProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.cerebras.CerebrasProvider;
@@ -67,7 +68,7 @@ public class ProviderFactory {
      * What to build. {@code baseUrl} is read by every type but Bedrock, which reads {@code region}; a blank one means
      * the type's usual endpoint. Vertex AI reads both, {@code region} as its location, and {@code project}; a blank
      * one of either means the configured value. Its credential is found per call, as for a provider configured at
-     * startup. {@code apiVersion} is Azure OpenAI's Responses API version, or blank.
+     * startup. {@code apiVersion} is Azure OpenAI's Responses API version, or Azure AI Foundry's api-version, or blank.
      */
     public record Spec(String type, String baseUrl, String region, String apiVersion, String project) {
 
@@ -93,7 +94,8 @@ public class ProviderFactory {
     /**
      * A new provider for this spec.
      *
-     * @throws IllegalArgumentException for an unknown type, Azure OpenAI with no base URL, or Vertex AI with no
+     * @throws IllegalArgumentException for an unknown type, Azure OpenAI or Azure AI Foundry with no base URL, or
+     *                                  Vertex AI with no
      *                                  project or a location that is not one
      */
     public LlmProvider create(Spec spec) {
@@ -121,6 +123,20 @@ public class ProviderFactory {
                 }
                 yield new AzureOpenAiProvider(secret(), url, keyed(type, base))
                         .responsesApiVersion(blank(spec.apiVersion()) ? null : spec.apiVersion().trim());
+            }
+            case "azure-ai" -> {
+                if (url == null) {
+                    throw new IllegalArgumentException("Azure AI Foundry needs a base URL.");
+                }
+                GatewayProperties.ProviderConfig cfg = props.getProviders().getAzureAi();
+                if (!blank(spec.apiVersion())) {
+                    GatewayProperties.ProviderConfig copy = new GatewayProperties.ProviderConfig();
+                    copy.setAuth(cfg.getAuth());
+                    copy.setEntra(cfg.getEntra());
+                    copy.setApiVersion(spec.apiVersion().trim());
+                    cfg = copy;
+                }
+                yield ProviderAutoConfiguration.azureAi(cfg, url, secret(), keyed(type, base));
             }
             case "mistral" -> new MistralProvider(secret(), or(url, ProviderAutoConfiguration.MISTRAL_BASE_URL),
                     keyed(type, base));

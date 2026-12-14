@@ -18,6 +18,7 @@ package com.dvarahq.autoconfigure;
 import com.dvarahq.autoconfigure.tls.ProviderTlsCustomizer;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.anthropic.AnthropicProvider;
+import com.dvarahq.providers.azureai.AzureAiProvider;
 import com.dvarahq.providers.azureopenai.AzureOpenAiProvider;
 import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.cerebras.CerebrasProvider;
@@ -452,6 +453,40 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         }
         return new AzureOpenAiProvider(secretProvider, cfg.getBaseUrl(), builder)
                 .responsesApiVersion(cfg.getResponsesApiVersion());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(AzureAiProvider.class)
+    @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.azure-ai.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.azure-ai.enabled:false}' == 'true' "
+            + "or '${dvara.llm-gateway.providers.azure-ai.auth:}' == 'entra') "
+            + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.azure-ai.base-url:}')")
+    public AzureAiProvider azureAiProvider(GatewayProperties props, SecretProvider secretProvider,
+                                           RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getAzureAi();
+        RestClient.Builder builder = clientFor(AzureAiProvider.TYPE, restClientBuilder, secretProvider);
+        return azureAi(cfg, cfg.getBaseUrl(), secretProvider, builder);
+    }
+
+    /**
+     * An Azure AI Foundry provider for {@code cfg}, signed in with Entra ID when {@code auth} is {@code entra} and with
+     * the api-key otherwise. The token client is a copy of {@code builder} taken before the base URL is set, so it
+     * carries the same TLS and proxy.
+     */
+    static AzureAiProvider azureAi(GatewayProperties.ProviderConfig cfg, String baseUrl, SecretProvider secretProvider,
+                                   RestClient.Builder builder) {
+        if ("entra".equalsIgnoreCase(cfg.getAuth() == null ? "" : cfg.getAuth().trim())) {
+            GatewayProperties.EntraConfig entra = cfg.getEntra();
+            com.dvarahq.providers.azureopenai.EntraIdTokens.Settings settings =
+                    com.dvarahq.providers.azureopenai.EntraIdTokens.Settings.of(
+                            com.dvarahq.providers.azureopenai.EntraIdTokens.Mode.parse(entra.getMode()),
+                            entra.getClientId(), entra.getTenantId(), System::getenv);
+            com.dvarahq.providers.azureopenai.EntraIdTokens tokens = new com.dvarahq.providers.azureopenai.EntraIdTokens(
+                    builder.clone().build(), settings,
+                    () -> secretProvider.getSecret("provider.azure-ai.client-secret").orElse(null));
+            return new AzureAiProvider(tokens, baseUrl, cfg.getApiVersion(), builder);
+        }
+        return new AzureAiProvider(secretProvider, baseUrl, cfg.getApiVersion(), builder);
     }
 
     @Bean

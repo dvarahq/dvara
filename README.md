@@ -173,7 +173,7 @@ gateway key.
 
 ## Supported providers
 
-OpenAI, Azure OpenAI, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
+OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
 Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
@@ -218,9 +218,24 @@ providers:
       tenant_id: ""               # workload-identity and client-secret
 ```
 
+Azure AI Foundry serves the models deployed in a Foundry resource (Mistral, Llama, DeepSeek, Phi, Cohere and others)
+from one endpoint, `https://<resource>.services.ai.azure.com/models`. Ask for a model as `azure-ai/<deployment>`, the
+deployment's name in the resource, such as `azure-ai/Mistral-Large-2411`; the same rule serves embeddings. It signs in
+as Azure OpenAI does: an `api-key`, or `auth: entra` with the same three modes, its client secret read from the secret
+store as `provider.azure-ai.client-secret`. `AZURE_AI_API_VERSION` sets the `api-version` sent with each call,
+`2024-05-01-preview` by default.
+
+```yaml
+providers:
+  - type: azure-ai
+    base_url: https://my-resource.services.ai.azure.com/models
+    api_key: ${AZURE_AI_API_KEY}   # or auth: entra, as above
+```
+
 | Provider | Streaming | Vision | Tool calls | Structured outputs | Batch |
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenAI, Azure OpenAI | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Azure AI Foundry (as far as each deployed model allows) | ✅ | ✅ | ✅ | ✅ | — |
 | Anthropic, Gemini, Vertex AI, Bedrock, Grok, Mistral, Ollama | ✅ | ✅ | ✅ | ✅ | — |
 | Cohere, Groq | ✅ | ✅ | ✅ | — | — |
 | DeepSeek, Moonshot, ChatGLM | ✅ | — | ✅ | — | — |

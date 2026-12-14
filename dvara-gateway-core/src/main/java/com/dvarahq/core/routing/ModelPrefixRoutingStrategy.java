@@ -37,6 +37,7 @@ public class ModelPrefixRoutingStrategy implements RoutingStrategy {
         var map = new LinkedHashMap<String, String>();
         map.put("ollama/", "OLLAMA_ENABLED=true");
         map.put("azure/", "AZURE_OPENAI_API_KEY and AZURE_OPENAI_BASE_URL");
+        map.put("azure-ai/", "AZURE_AI_API_KEY and AZURE_AI_BASE_URL");
         map.put("groq/", "GROQ_API_KEY");
         map.put("bedrock/", "BEDROCK_ENABLED=true");
         map.put("vertex/", "VERTEX_AI_ENABLED=true and VERTEX_AI_PROJECT");

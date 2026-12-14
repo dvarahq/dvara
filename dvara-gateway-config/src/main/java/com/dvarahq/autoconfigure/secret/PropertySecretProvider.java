@@ -115,6 +115,7 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.anthropic.api-key" -> properties.getProviders().getAnthropic().getApiKey();
             case "provider.gemini.api-key" -> properties.getProviders().getGemini().getApiKey();
             case "provider.azure-openai.api-key" -> properties.getProviders().getAzureOpenai().getApiKey();
+            case "provider.azure-ai.api-key" -> properties.getProviders().getAzureAi().getApiKey();
             case "provider.mistral.api-key" -> properties.getProviders().getMistral().getApiKey();
             case "provider.cohere.api-key" -> properties.getProviders().getCohere().getApiKey();
             case "provider.groq.api-key" -> properties.getProviders().getGroq().getApiKey();

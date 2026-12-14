@@ -43,6 +43,7 @@ public enum YamlProviderType {
     ANTHROPIC("anthropic", Switch.API_KEY, true, false),
     GEMINI("gemini", Switch.API_KEY, true, false),
     AZURE_OPENAI("azure-openai", Switch.API_KEY, true, true),
+    AZURE_AI("azure-ai", Switch.API_KEY, true, true),
     MISTRAL("mistral", Switch.API_KEY, true, false),
     COHERE("cohere", Switch.API_KEY, true, false),
     GROQ("groq", Switch.API_KEY, true, false),
@@ -99,9 +100,14 @@ public enum YamlProviderType {
         return readsBaseUrl;
     }
 
-    /** Whether the bean condition needs a {@code base-url} as well as the key — Azure OpenAI. */
+    /** Whether the bean condition needs a {@code base-url} as well as the key — Azure OpenAI and Azure AI Foundry. */
     public boolean baseUrlRequiredToRegister() {
         return baseUrlRequiredToRegister;
+    }
+
+    /** Whether the type can sign in with Microsoft Entra ID, and so reads {@code auth} and {@code entra}. */
+    public boolean signsInWithEntra() {
+        return this == AZURE_OPENAI || this == AZURE_AI;
     }
 
     /** The property prefix this type's bean condition and properties bind under. */
@@ -137,10 +143,10 @@ public enum YamlProviderType {
         if (this == VERTEX_AI && isBlank(entry.getProject())) {
             return List.of("project: required for vertex-ai, the Google Cloud project to call");
         }
-        if (this != AZURE_OPENAI && (!isBlank(entry.getAuth()) || entry.getEntra() != null)) {
-            return List.of("auth: read only by azure-openai");
+        if (!signsInWithEntra() && (!isBlank(entry.getAuth()) || entry.getEntra() != null)) {
+            return List.of("auth: read only by azure-openai and azure-ai");
         }
-        if (this == AZURE_OPENAI && !isBlank(entry.getAuth())
+        if (signsInWithEntra() && !isBlank(entry.getAuth())
                 && !entry.getAuth().trim().equalsIgnoreCase("api-key") && !entry.getAuth().trim().equalsIgnoreCase("entra")) {
             return List.of("auth: api-key or entra");
         }
@@ -154,7 +160,7 @@ public enum YamlProviderType {
             case API_KEY -> {
                 putIfNotBlank(props, p + "api-key", entry.getApiKey());
                 if (readsBaseUrl) putIfNotBlank(props, p + "base-url", entry.getBaseUrl());
-                if (this == AZURE_OPENAI) {
+                if (signsInWithEntra()) {
                     putIfNotBlank(props, p + "auth", entry.getAuth() == null ? null : entry.getAuth().trim().toLowerCase(java.util.Locale.ROOT));
                     GatewayYamlConfig.EntraEntry entra = entry.getEntra();
                     if (entra != null) {

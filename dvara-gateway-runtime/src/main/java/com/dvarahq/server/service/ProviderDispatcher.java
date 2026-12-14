@@ -79,6 +79,7 @@ public class ProviderDispatcher {
             Map.entry("anthropic", "anthropic"),
             Map.entry("bedrock", "aws.bedrock"),
             Map.entry("azure-openai", "azure.ai.openai"),
+            Map.entry("azure-ai", "azure.ai.inference"),
             Map.entry("gemini", "gcp.gemini"),
             Map.entry("vertex-ai", "gcp.vertex_ai"),
             Map.entry("cohere", "cohere"),
@@ -92,6 +93,7 @@ public class ProviderDispatcher {
     // built on it keep working; these are the two that differ.
     private static final Map<String, String> GEN_AI_SYSTEM_OLD_VALUES = Map.of(
             "azure-openai", "az.ai.openai",
+            "azure-ai", "az.ai.inference",
             "grok", "xai");
 
     /** Asked on every use, so providers added or removed at runtime are seen at once. */
