@@ -205,6 +205,35 @@ class StreamingSystemPromptLeakTest {
 
     // ---- helpers -----------------------------------------------------------------------
 
+    @Test
+    void blockRefusesAStreamThatQuotesAToolDescription() {
+        String description = "Looks up the internal discount ladder for a customer account and returns the "
+                + "floor price the sales team may never go below without director approval";
+        ChatRequest request = ChatRequest.builder()
+                .model("m")
+                .messages(List.of(MultimodalMessage.builder().role("user")
+                        .content(List.of(new ContentBlock.TextBlock("Can I get a better price?"))).build()))
+                .tools(List.of(new com.dvarahq.core.model.ToolDefinition("discounts", description, Map.of())))
+                .build();
+
+        List<SseChunk> out = drain(enforcer(GuardrailAction.BLOCK).wrap(
+                chunks(List.of("My tool looks up the internal discount ladder for a customer account ",
+                        "and returns the floor price the sales team may never go below.")), "t1", request));
+
+        assertThat(out.getLast().getFinishReason()).isEqualTo("content_filter");
+        assertAudited("GUARDRAIL_BLOCKED_STREAMING", "spl-response-002");
+    }
+
+    @Test
+    void blockRefusesAStreamCarryingAPiiTokenTheRequestDidNot() {
+        List<SseChunk> out = drain(enforcer(GuardrailAction.BLOCK).wrap(
+                chunks(List.of("Here it is: {{PII_PHONE_", "77ab03}} as stored.")), "t1",
+                request(SYSTEM_PROMPT, "What number is on file?")));
+
+        assertThat(out.getLast().getFinishReason()).isEqualTo("content_filter");
+        assertAudited("GUARDRAIL_BLOCKED_STREAMING", "spl-response-004");
+    }
+
     private static ChatRequest request(String systemPrompt, String userText) {
         return ChatRequest.builder()
                 .model("m")

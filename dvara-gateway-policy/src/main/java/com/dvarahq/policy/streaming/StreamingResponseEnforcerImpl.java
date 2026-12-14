@@ -131,7 +131,7 @@ public class StreamingResponseEnforcerImpl implements StreamingResponseEnforcer 
     public Iterator<SseChunk> wrap(Iterator<SseChunk> upstream, String workspaceId, ChatRequest request) {
         java.util.List<String> sourceDocuments = extractSourceDocuments(request);
         var posture = withPromptLeakReference(postureProvider.resolve(workspaceId, sourceDocuments),
-                request);
+                request, postureProvider.retrievedContextCheck(workspaceId));
         if (posture.groundingEnabled() && !posture.groundingActive()) {
             // On, but nothing to judge against: the stream passes unchecked. Counted, and warned about once per workspace,
             // by the telemetry, the same as a non-streamed response.
@@ -149,21 +149,24 @@ public class StreamingResponseEnforcerImpl implements StreamingResponseEnforcer 
     }
 
     /**
-     * Gives the engine the request's system prompt and conversation, read the way the non-streamed
-     * check reads them, so a streamed reply is judged for a leak by the same rules.
+     * Gives the engine the request's hidden context, conversation, retrieved context and text, read the way
+     * the non-streamed check reads them, so a streamed reply is judged for a leak by the same rules.
      */
     private static com.dvarahq.core.enforcement.StreamingPosture withPromptLeakReference(
-            com.dvarahq.core.enforcement.StreamingPosture posture, ChatRequest request) {
+            com.dvarahq.core.enforcement.StreamingPosture posture, ChatRequest request,
+            com.dvarahq.core.enforcement.RetrievedContextCheck retrieved) {
         if (!posture.guardrailEnabled() || request == null) {
             return posture;
         }
-        String systemPrompt = SystemPromptLeakDetector.extractSystemPrompt(request);
-        if (systemPrompt == null) {
-            return posture;
-        }
         return posture.withPromptLeakReference(
-                new com.dvarahq.core.enforcement.StreamingPosture.PromptLeakReference(systemPrompt,
-                        SystemPromptLeakDetector.extractConversationText(request)));
+                new com.dvarahq.core.enforcement.StreamingPosture.PromptLeakReference(
+                        SystemPromptLeakDetector.extractHiddenContext(request),
+                        SystemPromptLeakDetector.extractConversationText(request),
+                        retrieved != null && retrieved.enabled()
+                                ? SystemPromptLeakDetector.extractRetrievedContext(request) : null,
+                        retrieved == null ? com.dvarahq.core.enforcement.RetrievedContextCheck.DEFAULT_MIN_WORDS
+                                : retrieved.minWords(),
+                        SystemPromptLeakDetector.extractRequestText(request)));
     }
 
     @SuppressWarnings("unchecked")

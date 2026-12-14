@@ -66,4 +66,12 @@ public final class DefaultStreamingPostureProvider implements StreamingPosturePr
                         ? null : guardrailSettings.findByWorkspaceId(workspaceId).orElse(null),
                 metadata, groundingSources, workspaceId);
     }
+
+    @Override
+    public com.dvarahq.core.enforcement.RetrievedContextCheck retrievedContextCheck(String workspaceId) {
+        Workspace workspace = workspaceId == null || workspaces == null
+                ? null : workspaces.findById(workspaceId).orElse(null);
+        return workspace == null ? com.dvarahq.core.enforcement.RetrievedContextCheck.OFF
+                : com.dvarahq.core.enforcement.RetrievedContextCheck.from(workspace.governanceSettings());
+    }
 }

@@ -22,4 +22,12 @@ import java.util.List;
 public interface StreamingPostureProvider {
 
     StreamingPosture resolve(String workspaceId, List<String> groundingSources);
+
+    /**
+     * Whether the workspace checks replies for long copies of its requests' retrieved context. Off unless a
+     * provider reads the workspace's settings.
+     */
+    default RetrievedContextCheck retrievedContextCheck(String workspaceId) {
+        return RetrievedContextCheck.OFF;
+    }
 }
