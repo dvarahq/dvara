@@ -443,7 +443,7 @@ public class McpGatewayAutoConfiguration {
      *
      * <p>And its governance across the task's life: the task registry (the gateways' cluster cache when there
      * is a cluster, else this process's memory), an audit record per status change, a per-task call budget
-     * ({@code dvara.mcp-gateway.tasks.max-calls}), and cancelling on a session kill or a the control plane cancel.</p>
+     * ({@code dvara.mcp-gateway.tasks.max-calls}), and cancelling on a session kill or a cancel from the control plane.</p>
      *
      * <p>Kills and cancels come from the context's {@code McpSessionKills}; with none, this gateway's own kills
      * only. An add-on may install a fleet-wide kill index instead.</p>
