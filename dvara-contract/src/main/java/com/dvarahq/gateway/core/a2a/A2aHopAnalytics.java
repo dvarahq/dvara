@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The figures the control plane A2A analytics page shows, aggregated over a workspace's hops or the whole install
- *. Every map is ordered most frequent first.
+ * The figures the control plane A2A analytics page shows, aggregated over a workspace's hops or the whole install.
+ * Every map is ordered most frequent first.
  *
  * @param totalHops             every hop
  * @param errorHops             hops that failed
