@@ -43,6 +43,7 @@ class ProviderFactoryTest {
             for (String type : ProviderFactory.TYPES) {
                 String url = switch (type) {
                     case "azure-openai" -> "https://example.openai.azure.com";
+                    case "azure-ai" -> "https://example.services.ai.azure.com/models";
                     case "vllm" -> "http://vllm.test:8000/v1";
                     default -> null;
                 };
@@ -60,11 +61,27 @@ class ProviderFactoryTest {
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("azure-openai", " ", null, null)))
                     .withMessageContaining("base URL");
             assertThatIllegalArgumentException()
+                    .isThrownBy(() -> factory.create(new ProviderFactory.Spec("azure-ai", null, null, null)))
+                    .withMessageContaining("Azure AI Foundry needs a base URL");
+            assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("vllm", null, null, null)))
                     .withMessageContaining("vLLM needs a base URL");
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("acme", null, null, null)))
                     .withMessageContaining("Unknown provider type 'acme'");
+        });
+    }
+
+    /** Azure AI Foundry takes the spec's api-version, and the configured one when the spec has none. */
+    @Test
+    void azureAiTakesItsApiVersionFromTheSpec_orFromConfiguration() {
+        runner.withPropertyValues("dvara.llm-gateway.providers.azure-ai.api-version=2025-01-01").run(ctx -> {
+            ProviderFactory factory = ctx.getBean(ProviderFactory.class);
+            String url = "https://example.services.ai.azure.com/models";
+            assertThat(((com.dvarahq.providers.azureai.AzureAiProvider) factory.create(
+                    new ProviderFactory.Spec("azure-ai", url, null, "2025-05-01"))).apiVersion()).isEqualTo("2025-05-01");
+            assertThat(((com.dvarahq.providers.azureai.AzureAiProvider) factory.create(
+                    new ProviderFactory.Spec("azure-ai", url, null, null))).apiVersion()).isEqualTo("2025-01-01");
         });
     }
 

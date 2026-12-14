@@ -88,7 +88,7 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(28);
+        assertThat(registered).hasSize(29);
     }
 
     /** Two providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
@@ -118,7 +118,7 @@ class YamlProviderTypeTest {
                     .as(matcher.group(1)).isEqualTo(needsUrl);
         }
         assertThat(java.util.Arrays.stream(YamlProviderType.values()).filter(YamlProviderType::baseUrlRequiredToRegister))
-                .containsExactly(YamlProviderType.AZURE_OPENAI, YamlProviderType.VLLM);
+                .containsExactly(YamlProviderType.AZURE_OPENAI, YamlProviderType.AZURE_AI, YamlProviderType.VLLM);
     }
 
     /** The file is judged only on what it alone can decide: a base_url a fixed-endpoint provider would never read. */
@@ -188,7 +188,30 @@ class YamlProviderTypeTest {
 
         GatewayYamlConfig.ProviderEntry openai = new GatewayYamlConfig.ProviderEntry();
         openai.setAuth("entra");
-        assertThat(YamlProviderType.OPENAI.problems(openai)).containsExactly("auth: read only by azure-openai");
+        assertThat(YamlProviderType.OPENAI.problems(openai)).containsExactly("auth: read only by azure-openai and azure-ai");
+    }
+
+    @Test
+    void azureAiCarriesItsEntraIdSignIn_underItsOwnPrefix() {
+        GatewayYamlConfig.ProviderEntry foundry = new GatewayYamlConfig.ProviderEntry();
+        foundry.setType("azure-ai");
+        foundry.setBaseUrl("https://my-resource.services.ai.azure.com/models");
+        foundry.setAuth("entra");
+        GatewayYamlConfig.EntraEntry entra = new GatewayYamlConfig.EntraEntry();
+        entra.setMode("managed-identity");
+        foundry.setEntra(entra);
+        Map<String, Object> props = new HashMap<>();
+
+        assertThat(YamlProviderType.AZURE_AI.problems(foundry)).isEmpty();
+        YamlProviderType.AZURE_AI.mapTo(foundry, props);
+
+        String p = "dvara.llm-gateway.providers.azure-ai.";
+        assertThat(props).containsEntry(p + "base-url", "https://my-resource.services.ai.azure.com/models")
+                .containsEntry(p + "auth", "entra")
+                .containsEntry(p + "entra.mode", "managed-identity")
+                .doesNotContainKey(p + "api-key");
+        assertThat(YamlProviderType.AZURE_AI.signsInWithEntra()).isTrue();
+        assertThat(YamlProviderType.MISTRAL.signsInWithEntra()).isFalse();
     }
 
     @Test

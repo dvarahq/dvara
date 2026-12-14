@@ -64,6 +64,18 @@ class ProviderEnabledSwitchTest {
     }
 
     @Test
+    void azureAiNeedsItsBaseUrl_andRegistersOnEntraWithNoKey() {
+        runner.withPropertyValues("dvara.llm-gateway.providers.azure-ai.enabled=true")
+                .run(ctx -> assertThat(ctx).doesNotHaveBean(com.dvarahq.providers.azureai.AzureAiProvider.class));
+        runner.withPropertyValues("dvara.llm-gateway.providers.azure-ai.enabled=true",
+                        "dvara.llm-gateway.providers.azure-ai.base-url=https://example.services.ai.azure.com/models")
+                .run(ctx -> assertThat(ctx).hasSingleBean(com.dvarahq.providers.azureai.AzureAiProvider.class));
+        runner.withPropertyValues("dvara.llm-gateway.providers.azure-ai.auth=entra",
+                        "dvara.llm-gateway.providers.azure-ai.base-url=https://example.services.ai.azure.com/models")
+                .run(ctx -> assertThat(ctx).hasSingleBean(com.dvarahq.providers.azureai.AzureAiProvider.class));
+    }
+
+    @Test
     void azureStillNeedsItsBaseUrl() {
         runner.withPropertyValues("dvara.llm-gateway.providers.azure-openai.enabled=true")
                 .run(ctx -> assertThat(ctx).doesNotHaveBean(AzureOpenAiProvider.class));

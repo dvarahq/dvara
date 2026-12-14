@@ -27,7 +27,7 @@ import java.util.List;
 public final class ProviderTypes {
 
     /** Every built-in type, in the order a list of them is shown. */
-    public static final List<String> ALL = List.of("openai", "anthropic", "gemini", "azure-openai", "mistral",
+    public static final List<String> ALL = List.of("openai", "anthropic", "gemini", "azure-openai", "azure-ai", "mistral",
             "cohere", "groq", "qwen", "deepseek", "moonshot", "chatglm", "grok", "vllm", "nvidia-nim", "together", "fireworks", "openrouter", "deepinfra", "cerebras", "sambanova", "perplexity", "elevenlabs", "deepgram", "tavily", "ollama", "bedrock", "vertex-ai");
 
     private ProviderTypes() {

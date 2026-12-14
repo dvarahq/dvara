@@ -103,6 +103,7 @@ class PropertySecretProviderTest {
         keyed.put("anthropic", p.getAnthropic());
         keyed.put("gemini", p.getGemini());
         keyed.put("azure-openai", p.getAzureOpenai());
+        keyed.put("azure-ai", p.getAzureAi());
         keyed.put("mistral", p.getMistral());
         keyed.put("cohere", p.getCohere());
         keyed.put("groq", p.getGroq());

@@ -221,8 +221,9 @@ class GenAiSemconvTracingTest {
 
     @Test
     void genAiProviderName_usesTheCurrentConventionValues() {
-        // The two names the convention changed when gen_ai.system became gen_ai.provider.name.
+        // The names the convention changed when gen_ai.system became gen_ai.provider.name.
         assertProviderName("azure-openai", "azure.ai.openai", "az.ai.openai");
+        assertProviderName("azure-ai", "azure.ai.inference", "az.ai.inference");
         assertProviderName("Grok", "x_ai", "xai");
         // The rest are the same under both keys.
         assertProviderName("bedrock", "aws.bedrock", "aws.bedrock");

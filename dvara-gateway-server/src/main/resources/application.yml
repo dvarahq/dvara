@@ -107,6 +107,20 @@ dvara:
           mode: ${AZURE_OPENAI_ENTRA_MODE:managed-identity}
           client-id: ${AZURE_OPENAI_ENTRA_CLIENT_ID:}
           tenant-id: ${AZURE_OPENAI_ENTRA_TENANT_ID:}
+      azure-ai:
+        # Azure AI Foundry Models: https://<resource>.services.ai.azure.com/models. Ask for a model as
+        # azure-ai/<deployment>.
+        enabled: ${AZURE_AI_ENABLED:false}
+        api-key: ${AZURE_AI_API_KEY:}
+        base-url: ${AZURE_AI_BASE_URL:}
+        api-version: ${AZURE_AI_API_VERSION:2024-05-01-preview}
+        # api-key (the default), or entra, as for azure-openai. A client secret is read from the secret store under
+        # provider.azure-ai.client-secret.
+        auth: ${AZURE_AI_AUTH:api-key}
+        entra:
+          mode: ${AZURE_AI_ENTRA_MODE:managed-identity}
+          client-id: ${AZURE_AI_ENTRA_CLIENT_ID:}
+          tenant-id: ${AZURE_AI_ENTRA_TENANT_ID:}
       mistral:
         enabled: ${MISTRAL_ENABLED:false}
         api-key: ${MISTRAL_API_KEY:}
