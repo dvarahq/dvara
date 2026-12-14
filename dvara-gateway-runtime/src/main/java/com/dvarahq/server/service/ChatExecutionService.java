@@ -475,7 +475,10 @@ public class ChatExecutionService {
         }
         // Use the number the upstream reported, when it reported one. `estimated` means exactly
         // that: no upstream usage block.
-        boolean estimated = reportedUsage == null || reportedUsage.getTotalTokens() <= 0;
+        // A block that reports only other units, such as images, is a reported block with no tokens.
+        boolean reportedUnits = reportedUsage != null && reportedUsage.getUnits() != null
+                && !reportedUsage.getUnits().isEmpty();
+        boolean estimated = reportedUsage == null || (reportedUsage.getTotalTokens() <= 0 && !reportedUnits);
         int inputTokens = estimated
                 ? tokenEstimator.estimateTokens(streamRequest) : reportedUsage.getPromptTokens();
         int outputTokens = estimated
@@ -491,6 +494,7 @@ public class ChatExecutionService {
                         .cachedInputTokens(estimated ? 0 : reportedUsage.getCachedInputTokens())
                         .cacheWriteTokens(estimated ? 0 : reportedUsage.getCacheWriteTokens())
                         .reasoningTokens(estimated ? 0 : reportedUsage.getReasoningTokens())
+                        .units(reportedUnits ? reportedUsage.getUnits() : null)
                         .build())
                 .build();
         // Settle the caller's token window against the reservation made at admission, as the sync
@@ -572,7 +576,9 @@ public class ChatExecutionService {
         int inputTokens = usage != null ? usage.getPromptTokens() : 0;
         int outputTokens = usage != null ? usage.getCompletionTokens() : 0;
         int totalTokens = usage != null ? usage.getTotalTokens() : 0;
-        if (totalTokens <= 0 && !estimated) return;
+        // A call that consumed other units, such as an image generation, keeps its row with no tokens.
+        boolean hasUnits = usage != null && usage.getUnits() != null && !usage.getUnits().isEmpty();
+        if (totalTokens <= 0 && !estimated && !hasUnits) return;
 
         String apiKeyId = who.apiKeyId();
         String provider = who.provider();
@@ -595,6 +601,7 @@ public class ChatExecutionService {
                 .cacheStatus(cacheStatus)
                 .credentialFingerprint(credentialFingerprint)
                 .doorway(who.doorway() != null ? who.doorway().wireName() : null)
+                .units(hasUnits ? usage.getUnits() : null)
                 .timestamp(Instant.now())
                 .build());
 

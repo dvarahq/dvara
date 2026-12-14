@@ -121,6 +121,38 @@ class StreamingAttributionTest {
                 org.mockito.ArgumentMatchers.eq(com.dvarahq.core.metering.Doorway.RESPONSES));
     }
 
+    @Test
+    void aCallThatConsumedOnlyOtherUnitsKeepsItsRow_withTheUnits() {
+        ChatExecutionService.Attribution who = ChatExecutionService.Attribution.capture(live());
+        ChatExecutionService.TokenSettlement settlement = new ChatExecutionService.TokenSettlement("key-1", 0, 0L);
+        com.dvarahq.core.metering.UsageUnits oneImage =
+                new com.dvarahq.core.metering.UsageUnits(0, 1, "1024x1024", "hd", null, 0, null, null, null, 0);
+        ChatResponse.Usage imageOnly = ChatResponse.Usage.builder().units(oneImage).build();
+
+        service.persistStreamingUsage(recycled(), ChatRequest.builder().model("image-model").build(),
+                "", FilterContext.builder().workspaceId("ws-1").build(), 12L, false, imageOnly, settlement, who);
+
+        org.mockito.ArgumentCaptor<com.dvarahq.core.metering.TokenUsageRecord> row =
+                org.mockito.ArgumentCaptor.forClass(com.dvarahq.core.metering.TokenUsageRecord.class);
+        verify(tokenUsageRepository).save(row.capture());
+        org.assertj.core.api.Assertions.assertThat(row.getValue().getTotalTokens()).isZero();
+        org.assertj.core.api.Assertions.assertThat(row.getValue().getUnits()).isEqualTo(oneImage);
+    }
+
+    @Test
+    void aCallOfTokensAloneRecordsNoUnits() {
+        ChatExecutionService.Attribution who = ChatExecutionService.Attribution.capture(live());
+        ChatExecutionService.TokenSettlement settlement = new ChatExecutionService.TokenSettlement("key-1", 0, 0L);
+
+        service.persistStreamingUsage(recycled(), ChatRequest.builder().model("gpt-4o").build(),
+                "hello", FilterContext.builder().workspaceId("ws-1").build(), 12L, false, usage(80, 40), settlement, who);
+
+        org.mockito.ArgumentCaptor<com.dvarahq.core.metering.TokenUsageRecord> row =
+                org.mockito.ArgumentCaptor.forClass(com.dvarahq.core.metering.TokenUsageRecord.class);
+        verify(tokenUsageRepository).save(row.capture());
+        org.assertj.core.api.Assertions.assertThat(row.getValue().getUnits()).isNull();
+    }
+
     /** An attribution captured from a request that answers nothing is all nulls, which is why the tail must not capture late. */
     @Test
     void anAttributionCapturedFromARecycledRequestWouldBeUnknown_whichIsTheOldDefect() {

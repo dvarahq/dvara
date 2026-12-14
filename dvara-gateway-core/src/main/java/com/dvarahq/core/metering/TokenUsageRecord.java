@@ -81,13 +81,20 @@ public class TokenUsageRecord {
      * written before the gateway recorded it.
      */
     private String doorway;
+    /**
+     * What the call consumed that is not counted in tokens, such as images or seconds of audio. Null on a
+     * row that consumed only tokens, and on a row written before the gateway recorded units.
+     * Left out of the JSON when null, so a row of tokens alone is written as before.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private UsageUnits units;
 
     /** A row with no cache or reasoning breakdown. */
     public TokenUsageRecord(String id, String workspaceId, String apiKey, String model, String provider,
                             int inputTokens, int outputTokens, int totalTokens, boolean estimated,
                             String credentialFingerprint, String cacheStatus, Instant timestamp) {
         this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, totalTokens, estimated,
-                credentialFingerprint, cacheStatus, timestamp, 0, 0, 0, null);
+                credentialFingerprint, cacheStatus, timestamp, 0, 0, 0, null, null);
     }
 
     /** A row with the cache and reasoning breakdown and no doorway. */
@@ -96,6 +103,17 @@ public class TokenUsageRecord {
                             String credentialFingerprint, String cacheStatus, Instant timestamp,
                             int cachedInputTokens, int cacheWriteTokens, int reasoningTokens) {
         this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, totalTokens, estimated,
-                credentialFingerprint, cacheStatus, timestamp, cachedInputTokens, cacheWriteTokens, reasoningTokens, null);
+                credentialFingerprint, cacheStatus, timestamp, cachedInputTokens, cacheWriteTokens, reasoningTokens, null,
+                null);
+    }
+
+    /** A row with the cache and reasoning breakdown and its doorway, and no other units. */
+    public TokenUsageRecord(String id, String workspaceId, String apiKey, String model, String provider,
+                            int inputTokens, int outputTokens, int totalTokens, boolean estimated,
+                            String credentialFingerprint, String cacheStatus, Instant timestamp,
+                            int cachedInputTokens, int cacheWriteTokens, int reasoningTokens, String doorway) {
+        this(id, workspaceId, apiKey, model, provider, inputTokens, outputTokens, totalTokens, estimated,
+                credentialFingerprint, cacheStatus, timestamp, cachedInputTokens, cacheWriteTokens, reasoningTokens, doorway,
+                null);
     }
 }
