@@ -57,6 +57,7 @@
         <module>dvara-security-base</module>
         <module>dvara-policy-base</module>
         <module>dvara-mcp-gateway</module>
+        <module>dvara-a2a-gateway</module>
         <module>dvara-gateway-policy</module>
         <module>dvara-gateway-policy-autoconfigure</module>
         <module>dvara-gateway-runtime</module>
