@@ -1,0 +1,77 @@
+{
+  "name": "Researcher",
+  "description": "Finds and summarises papers.",
+  "supportedInterfaces": [
+    {
+      "url": "https://researcher.example.com/a2a",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    },
+    {
+      "url": "https://researcher.example.com/a2a/v03",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "0.3"
+    }
+  ],
+  "provider": {
+    "url": "https://example.com",
+    "organization": "Example Labs"
+  },
+  "version": "2.1.0",
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false
+  },
+  "securitySchemes": {
+    "bearer": {
+      "httpAuthSecurityScheme": {
+        "scheme": "Bearer",
+        "bearerFormat": "JWT"
+      },
+      "bearerFormat": "JWT",
+      "scheme": "Bearer",
+      "type": "http"
+    }
+  },
+  "securityRequirements": [
+    {
+      "schemes": {
+        "bearer": {}
+      }
+    }
+  ],
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "summarize",
+      "name": "Summarize",
+      "description": "Summarise a paper.",
+      "tags": [
+        "papers"
+      ],
+      "examples": [
+        "Summarise arXiv 2401.00001"
+      ]
+    }
+  ],
+  "signatures": [
+    {
+      "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6InJlc2VhcmNoZXItMjAyNiIsInR5cCI6IkpPU0UifQ",
+      "signature": "N3YLSE38T6WC-Ae1ltCe7uJ5yCEJX_zR68jLacwsHfC1aIazE-hF09i829IbcQLLiJpBVtnubATk-bjqWyq0-Q"
+    }
+  ],
+  "preferredTransport": "JSONRPC",
+  "protocolVersion": "0.3",
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "url": "https://researcher.example.com/a2a/v03"
+}
