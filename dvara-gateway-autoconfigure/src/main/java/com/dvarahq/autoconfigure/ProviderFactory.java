@@ -41,6 +41,7 @@ import com.dvarahq.providers.perplexity.PerplexityProvider;
 import com.dvarahq.providers.elevenlabs.ElevenLabsProvider;
 import com.dvarahq.providers.deepgram.DeepgramProvider;
 import com.dvarahq.providers.tavily.TavilyProvider;
+import com.dvarahq.providers.voyage.VoyageProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
@@ -190,6 +191,8 @@ public class ProviderFactory {
             case "deepgram" -> new DeepgramProvider(secret(), or(url, ProviderAutoConfiguration.DEEPGRAM_BASE_URL),
                     keyed(type, base));
             case "tavily" -> new TavilyProvider(secret(), or(url, ProviderAutoConfiguration.TAVILY_BASE_URL),
+                    keyed(type, base));
+            case "voyage" -> new VoyageProvider(secret(), or(url, ProviderAutoConfiguration.VOYAGE_BASE_URL),
                     keyed(type, base));
             case "ollama" -> {
                 OllamaProvider ollama = new OllamaProvider(or(url, props.getProviders().getOllama().getBaseUrl()),
