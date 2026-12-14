@@ -36,8 +36,8 @@ import java.util.function.UnaryOperator;
  *
  * <p>A caller asks with a {@code progressToken} in {@code _meta}; the servlet then answers as an event stream and gives
  * the handler a way to send notifications on it. Two things are reported on that stream, both through this class:
- * the gateway's own "held for approval" progress, and the progress the upstream server sends for the call
- *. The connector sends the server a token of its own and hands each notification for it here.
+ * the gateway's own "held for approval" progress, and the progress the upstream server sends for the call.
+ * The connector sends the server a token of its own and hands each notification for it here.
  *
  * <p>What the caller gets, on every revision the gateway serves:
  * <ul>
