@@ -13,12 +13,12 @@
   <a href="https://dvarahq.com/docs">Docs</a> ·
   <a href="https://dvarahq.com">Website</a> ·
   <a href="https://github.com/dvarahq/dvara-examples">Examples</a> ·
-  <a href="https://github.com/dvarahq/dvara/releases">Releases</a>
+  <a href="https://github.com/dvarahq/dvara-ai-gateway/releases">Releases</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dvarahq/dvara/actions/workflows/build.yml"><img src="https://github.com/dvarahq/dvara/actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
-  <a href="https://github.com/dvarahq/dvara/releases"><img src="https://img.shields.io/github/v/release/dvarahq/dvara?label=release&include_prereleases" alt="release"></a>
+  <a href="https://github.com/dvarahq/dvara-ai-gateway/actions/workflows/build.yml"><img src="https://github.com/dvarahq/dvara-ai-gateway/actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
+  <a href="https://github.com/dvarahq/dvara-ai-gateway/releases"><img src="https://img.shields.io/github/v/release/dvarahq/dvara-ai-gateway?label=release&include_prereleases" alt="release"></a>
   <a href="https://central.sonatype.com/namespace/com.dvarahq"><img src="https://img.shields.io/maven-central/v/com.dvarahq/dvara-spring-boot-starter?label=maven%20central" alt="maven central"></a>
   <a href="#building"><img src="https://img.shields.io/badge/java-25%2B-orange.svg" alt="java"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="license"></a>
@@ -44,6 +44,8 @@ This runs against the built-in mock provider, so you need no provider account.
 
 **1. Mint an API key.** Every request needs one. It ties the request to a workspace, and the
 workspace holds the PII and guardrail settings.
+
+The image is published as `ghcr.io/dvarahq/dvara-ai-gateway` from 1.36.0. Earlier releases are only under the earlier name, `ghcr.io/dvarahq/dvara-gateway-oss`, which the commands below use; the 1.36 releases are published under both names.
 
 ```bash
 docker run --rm ghcr.io/dvarahq/dvara-gateway-oss:latest \
@@ -84,7 +86,7 @@ docker run --rm --name dvara -p 8080:8080 \
   ghcr.io/dvarahq/dvara-gateway-oss:latest
 ```
 
-On a JDK 25 you can run the jar from a [release](https://github.com/dvarahq/dvara/releases)
+On a JDK 25 you can run the jar from a [release](https://github.com/dvarahq/dvara-ai-gateway/releases)
 instead, with the same two variables set: `java -jar dvara-gateway-server-*-app.jar`.
 
 **4. See it govern.** With the key from step 1:
@@ -282,7 +284,7 @@ Then add the repository to your `pom.xml`, with the same id:
 <repositories>
   <repository>
     <id>dvara</id>
-    <url>https://maven.pkg.github.com/dvarahq/dvara</url>
+    <url>https://maven.pkg.github.com/dvarahq/dvara-ai-gateway</url>
   </repository>
 </repositories>
 ```
@@ -319,7 +321,7 @@ LLM applications on the JVM).
 
 ## Contributing and support
 
-Bugs and feature requests go to [GitHub issues](https://github.com/dvarahq/dvara/issues).
+Bugs and feature requests go to [GitHub issues](https://github.com/dvarahq/dvara-ai-gateway/issues).
 Contributions are accepted under Apache-2.0; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security
 issues as described in [SECURITY.md](SECURITY.md), not in the issue tracker. For commercial support,
 see [pricing](https://dvarahq.com/pricing).

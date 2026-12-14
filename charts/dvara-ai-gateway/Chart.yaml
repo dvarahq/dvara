@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 apiVersion: v2
-name: dvara-gateway
+name: dvara-ai-gateway
 description: The open-source DVARA AI gateway, one OpenAI-compatible API in front of many LLM providers
 type: application
 version: 1.36.0-SNAPSHOT
@@ -25,9 +25,9 @@ keywords:
   - openai
   - mcp
   - a2a
-home: https://github.com/dvarahq/dvara
+home: https://github.com/dvarahq/dvara-ai-gateway
 sources:
-  - https://github.com/dvarahq/dvara
+  - https://github.com/dvarahq/dvara-ai-gateway
 license: Apache-2.0
 maintainers:
   - name: DVARA Contributors

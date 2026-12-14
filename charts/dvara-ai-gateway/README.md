@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
-# dvara-gateway Helm chart
+# dvara-ai-gateway Helm chart
 
 This chart installs the open-source DVARA gateway on Kubernetes. The gateway reads one `gateway.yaml` file. It needs
 no licence, no database and no control plane.
@@ -30,7 +30,7 @@ no licence, no database and no control plane.
 2. Install the chart with the hash:
 
    ```bash
-   helm install gateway charts/dvara-gateway \
+   helm install gateway charts/dvara-ai-gateway \
      --set secrets.values.DVARA_API_KEY_HASH=sha256:...
    ```
 
@@ -38,7 +38,7 @@ no licence, no database and no control plane.
 
    ```bash
    helm test gateway
-   kubectl port-forward svc/gateway-dvara-gateway 8080:8080
+   kubectl port-forward svc/gateway-dvara-ai-gateway 8080:8080
    curl http://localhost:8080/v1/chat/completions \
      -H "Authorization: Bearer gw_..." -H "Content-Type: application/json" \
      -d '{"model":"mock","messages":[{"role":"user","content":"hello"}]}'

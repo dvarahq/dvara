@@ -174,7 +174,7 @@ READMES=(README.md dvara-spring-boot-starter/README.md dvara-spring-boot-starter
 # major.minor stream are left alone, as check-readme-versions.py accepts both.
 rewrite_readme() {
   TAG="$TAG" perl -pi -e '
-    s{(dvara-gateway-oss:)\d+\.\d+\.\d+[A-Za-z0-9.-]*}{$1$ENV{TAG}}g;
+    s{(dvara-(?:ai-gateway|gateway-oss):)\d+\.\d+\.\d+[A-Za-z0-9.-]*}{$1$ENV{TAG}}g;
     s{<version>\d[^<]*</version>}{<version>$ENV{TAG}</version>}g;
     s{(com\.dvarahq:[A-Za-z0-9.-]+:)\d[A-Za-z0-9.-]*}{$1$ENV{TAG}}g;
   ' "${READMES[@]}"

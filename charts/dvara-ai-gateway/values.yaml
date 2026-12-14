@@ -16,6 +16,8 @@
 # control plane.
 
 image:
+  # The image is published as ghcr.io/dvarahq/dvara-ai-gateway from 1.36.0. Earlier releases, such as
+  # this chart's appVersion, exist only under the earlier name, so the default moves at 1.36.0.
   repository: ghcr.io/dvarahq/dvara-gateway-oss
   # Empty means the chart's appVersion.
   tag: ""
