@@ -48,6 +48,23 @@ class MockProviderTest {
     }
 
     @Test
+    void rerank_ranksByTheQueryWordsEachDocumentHolds_andHonoursTopN() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsRerank("mock/rerank")).isTrue();
+        assertThat(provider.supportsRerank("rerank-v3.5")).isFalse();
+
+        var resp = provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("mock/rerank").query("capital of France")
+                .documents(List.of("Berlin is a city", "Paris is the capital of France", "the capital of Italy"))
+                .topN(2).build());
+
+        assertThat(resp.getResults()).extracting(com.dvarahq.core.model.RerankResponse.Result::index)
+                .containsExactly(1, 2);
+        assertThat(resp.getResults().getFirst().relevanceScore()).isEqualTo(1.0);
+        assertThat(resp.getSearches()).isEqualTo(1);
+    }
+
+    @Test
     void supports_matchesMockPrefix() {
         var provider = new MockProvider("response", 0, 0, 0.0);
         assertThat(provider.supports(sampleRequest())).isTrue();

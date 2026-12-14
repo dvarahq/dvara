@@ -36,6 +36,7 @@ class DoorwayTest {
             "/v1/embeddings, EMBEDDINGS",
             "/v1/images/generations, IMAGES",
             "/v1/imagesX, OTHER",
+            "/v1/rerank, RERANK",
             "/v1/batches/batch_1/cancel, BATCHES",
             "/v1/models, OTHER",
             "/v1/messagesX, OTHER",

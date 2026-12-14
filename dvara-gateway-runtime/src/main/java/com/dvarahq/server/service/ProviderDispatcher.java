@@ -513,6 +513,28 @@ public class ProviderDispatcher {
                         + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI images."));
     }
 
+    /**
+     * Sends a rerank call to the first provider that serves its model. There is no fallback: scores from two
+     * providers' models are not on the same scale, so another provider's answer is a different ranking, not a
+     * retry of the same one.
+     */
+    public com.dvarahq.core.model.RerankResponse rerank(com.dvarahq.core.model.RerankRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsRerank(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for rerank model: " + request.getModel()
+                        + ". Configure a provider that reranks, such as Cohere or Bedrock."));
+        Observation obs = Observation.createNotStarted("gateway.provider.rerank", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "rerank", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.rerank(request);
+        });
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

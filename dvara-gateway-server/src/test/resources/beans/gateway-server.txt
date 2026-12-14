@@ -393,6 +393,7 @@ requestMappingHandlerMapping | org.springframework.web.servlet.mvc.method.annota
 requestPipeline | com.dvarahq.core.filter.RequestPipeline
 requestPipelineConfig | com.dvarahq.server.filter.RequestPipelineConfig
 requestTypeToIgnoreConverter | org.springdoc.core.converters.JavaTypeToIgnoreConverter
+rerankController | com.dvarahq.server.v1.RerankController
 resilienceSettings | com.dvarahq.autoconfigure.resilience.ResilienceSettings
 resilientProviderPostProcessor | com.dvarahq.autoconfigure.resilience.ResilienceAutoConfiguration$1
 resourceHandlerMapping | org.springframework.web.servlet.handler.SimpleUrlHandlerMapping

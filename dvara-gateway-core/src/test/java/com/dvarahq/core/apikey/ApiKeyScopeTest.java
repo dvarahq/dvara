@@ -39,6 +39,9 @@ class ApiKeyScopeTest {
         assertThat(ApiKeyScope.permits(completions, "/v1/batches")).isFalse();
         assertThat(ApiKeyScope.permits(completions, "/v1/models")).isFalse();
         assertThat(ApiKeyScope.permits(List.of("embeddings:write"), "/v1/embeddings")).isTrue();
+        // Rerank is the retrieval step after embedding search: the embeddings key may make it, a completions key may not.
+        assertThat(ApiKeyScope.permits(List.of("embeddings:write"), "/v1/rerank")).isTrue();
+        assertThat(ApiKeyScope.permits(completions, "/v1/rerank")).isFalse();
         assertThat(ApiKeyScope.permits(List.of("batches:write"), "/v1/batches/abc")).isTrue();
         assertThat(ApiKeyScope.permits(List.of("models:read"), "/v1/models")).isTrue();
     }

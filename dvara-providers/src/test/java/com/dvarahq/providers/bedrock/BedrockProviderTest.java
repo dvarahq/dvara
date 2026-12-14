@@ -62,6 +62,55 @@ class BedrockProviderTest {
     }
 
     // -------------------------------------------------------------------------
+    // Rerank
+    // -------------------------------------------------------------------------
+
+    @Test
+    void rerankModelsAreServed_chatModelsAreNot() {
+        assertThat(provider.supportsRerank("bedrock/amazon.rerank-v1:0")).isTrue();
+        assertThat(provider.supportsRerank("bedrock/cohere.rerank-v3-5:0")).isTrue();
+        assertThat(provider.supportsRerank("bedrock/anthropic.claude-3-sonnet-20240229-v1")).isFalse();
+        assertThat(provider.supportsRerank("rerank-v3.5")).as("another provider's model").isFalse();
+    }
+
+    @Test
+    void rerank_cohereOnBedrock_sendsApiVersion2ThroughInvokeModel() {
+        server.expect(requestTo("https://bedrock-runtime.us-east-1.amazonaws.com/model/cohere.rerank-v3-5%3A0/invoke"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.query").value("capital of France"))
+                .andExpect(jsonPath("$.documents[0]").value("Paris"))
+                .andExpect(jsonPath("$.top_n").value(1))
+                .andExpect(jsonPath("$.api_version").value(2))
+                .andRespond(withSuccess("""
+                        {"id":"b-1","results":[{"index":0,"relevance_score":0.88}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        com.dvarahq.core.model.RerankResponse resp = provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("bedrock/cohere.rerank-v3-5:0").query("capital of France").documents(List.of("Paris"))
+                .topN(1).build());
+
+        assertThat(resp.getId()).isEqualTo("b-1");
+        assertThat(resp.getResults()).containsExactly(new com.dvarahq.core.model.RerankResponse.Result(0, 0.88));
+        assertThat(resp.getSearches()).isEqualTo(1);
+        server.verify();
+    }
+
+    @Test
+    void rerank_amazonsModel_hasNoApiVersion_andCountsASearchPerHundredDocuments() {
+        server.expect(requestTo("https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.rerank-v1%3A0/invoke"))
+                .andExpect(jsonPath("$.api_version").doesNotExist())
+                .andRespond(withSuccess("{\"results\":[{\"index\":3,\"relevance_score\":0.5}]}",
+                        MediaType.APPLICATION_JSON));
+
+        List<String> docs = java.util.stream.IntStream.range(0, 150).mapToObj(i -> "doc " + i).toList();
+        com.dvarahq.core.model.RerankResponse resp = provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("bedrock/amazon.rerank-v1:0").query("q").documents(docs).build());
+
+        assertThat(resp.getSearches()).as("150 documents are two billed queries").isEqualTo(2);
+        assertThat(resp.getResults()).hasSize(1);
+    }
+
+    // -------------------------------------------------------------------------
     // Routing / capability
     // -------------------------------------------------------------------------
 

@@ -45,7 +45,10 @@ public enum ApiKeyScope {
      * {@code /v1/images}, a call to a provider's image model.
      */
     COMPLETIONS_WRITE("completions:write"),
-    /** {@code /v1/embeddings}. Not covered by completions, so an embeddings-only key can be issued. */
+    /**
+     * {@code /v1/embeddings} and {@code /v1/rerank}, the two retrieval calls. Not covered by completions, so a
+     * key for a retrieval pipeline can be issued without the right to generate text.
+     */
     EMBEDDINGS_WRITE("embeddings:write"),
     /** {@code /v1/batches} and everything under it, and {@code /v1/files} — the batch input upload. */
     BATCHES_WRITE("batches:write"),
@@ -112,6 +115,10 @@ public enum ApiKeyScope {
             return Optional.of(COMPLETIONS_WRITE);
         }
         if (under(path, "/v1/embeddings")) {
+            return Optional.of(EMBEDDINGS_WRITE);
+        }
+        // Reranking is the step after embedding search in a retrieval pipeline, so the same key may make it.
+        if (under(path, "/v1/rerank")) {
             return Optional.of(EMBEDDINGS_WRITE);
         }
         // Uploading a batch input file is the first step of the batch workflow, so it is governed

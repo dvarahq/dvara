@@ -22,6 +22,8 @@ import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.ContentBlock;
 import com.dvarahq.core.model.MultimodalMessage;
+import com.dvarahq.core.model.RerankRequest;
+import com.dvarahq.core.model.RerankResponse;
 import com.dvarahq.core.model.ResponseFormat;
 import com.dvarahq.core.model.ReleasableUpstream;
 import com.dvarahq.providers.support.StreamTransport;
@@ -344,6 +346,51 @@ public class CohereProvider extends AbstractLlmProvider {
     }
 
     // -------------------------------------------------------------------------
+    // Rerank
+    // -------------------------------------------------------------------------
+
+    /** Cohere's rerank models, such as {@code rerank-v3.5} and {@code rerank-multilingual-v3.0}. */
+    @Override
+    public boolean supportsRerank(String model) {
+        return model != null && model.startsWith("rerank");
+    }
+
+    /** Cohere's v2 rerank. The search units it bills are carried on the answer, so the call is metered in them. */
+    @Override
+    public RerankResponse rerank(RerankRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", request.getModel());
+        body.put("query", request.getQuery());
+        body.put("documents", request.getDocuments());
+        if (request.getTopN() != null) {
+            body.put("top_n", request.getTopN());
+        }
+
+        CohereRerankResponse cohere = restClient.post()
+                .uri("/rerank")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal("Cohere", res, "Cohere rerank error");
+                })
+                .body(CohereRerankResponse.class);
+
+        List<RerankResponse.Result> results = cohere == null || cohere.results == null ? List.of()
+                : cohere.results.stream()
+                        .map(r -> new RerankResponse.Result(r.index, r.relevanceScore))
+                        .toList();
+        int searches = cohere != null && cohere.meta != null && cohere.meta.billedUnits != null
+                ? cohere.meta.billedUnits.searchUnits : 0;
+        return RerankResponse.builder()
+                .id(cohere != null ? cohere.id : null)
+                .model(request.getModel())
+                .results(results)
+                .searches(searches)
+                .build();
+    }
+
+    // -------------------------------------------------------------------------
     // Capabilities / routing
     // -------------------------------------------------------------------------
 
@@ -629,6 +676,29 @@ public class CohereProvider extends AbstractLlmProvider {
             com.fasterxml.jackson.databind.JsonNode text = content.get("text");
             return text == null || text.isNull() ? null : text.asText();
         }
+    }
+
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    private static class CohereRerankResponse {
+        private String id;
+        private List<CohereRerankResult> results;
+        private CohereRerankMeta meta;
+    }
+
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    private static class CohereRerankResult {
+        private int index;
+        @JsonProperty("relevance_score") private double relevanceScore;
+    }
+
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    private static class CohereRerankMeta {
+        @JsonProperty("billed_units") private CohereSearchUnits billedUnits;
+    }
+
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    private static class CohereSearchUnits {
+        @JsonProperty("search_units") private int searchUnits;
     }
 
     @Data

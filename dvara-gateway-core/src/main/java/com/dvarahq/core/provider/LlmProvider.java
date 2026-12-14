@@ -23,6 +23,8 @@ import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
+import com.dvarahq.core.model.RerankRequest;
+import com.dvarahq.core.model.RerankResponse;
 import com.dvarahq.core.model.SseChunk;
 
 import java.util.Iterator;
@@ -78,6 +80,15 @@ public interface LlmProvider {
 
     default ImageResponse createImageVariations(ImageRequest request) {
         throw new UnsupportedOperationException("Image variations not supported by provider: " + name());
+    }
+
+    /** Whether this provider serves {@code model} on its rerank endpoint. */
+    default boolean supportsRerank(String model) {
+        return false;
+    }
+
+    default RerankResponse rerank(RerankRequest request) {
+        throw new UnsupportedOperationException("Rerank not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {

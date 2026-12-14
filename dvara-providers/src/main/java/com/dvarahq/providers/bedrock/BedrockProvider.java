@@ -24,6 +24,8 @@ import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.ContentBlock;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.ToolDefinition;
+import com.dvarahq.core.model.RerankRequest;
+import com.dvarahq.core.model.RerankResponse;
 import com.dvarahq.core.model.ResponseFormat;
 import com.dvarahq.core.model.ReleasableUpstream;
 import com.dvarahq.providers.support.StreamTransport;
@@ -486,6 +488,59 @@ public class BedrockProvider extends AbstractLlmProvider {
     // -------------------------------------------------------------------------
     // Capabilities / routing
     // -------------------------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    // Rerank
+    // -------------------------------------------------------------------------
+
+    /** The rerank models Bedrock serves through InvokeModel: Amazon Rerank and Cohere Rerank. */
+    @Override
+    public boolean supportsRerank(String model) {
+        return model != null && model.startsWith("bedrock/") && stripPrefix(model).contains(".rerank-");
+    }
+
+    /**
+     * A rerank model through InvokeModel, signed like every other Bedrock call. Cohere's model on Bedrock needs
+     * {@code api_version: 2}; Amazon's takes the same body without it. Bedrock bills a rerank query per hundred
+     * documents, so the call counts one search for each hundred, and one for fewer.
+     */
+    @Override
+    public RerankResponse rerank(RerankRequest request) {
+        String modelId = stripPrefix(request.getModel());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", request.getQuery());
+        body.put("documents", request.getDocuments());
+        if (request.getTopN() != null) {
+            body.put("top_n", request.getTopN());
+        }
+        if (modelId.startsWith("cohere.")) {
+            body.put("api_version", 2);
+        }
+
+        JsonNode resp = restClient.post()
+                .uri("/model/{modelId}/invoke", modelId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal("Bedrock", res, "Bedrock rerank error");
+                })
+                .body(JsonNode.class);
+
+        List<RerankResponse.Result> results = new ArrayList<>();
+        if (resp != null && resp.path("results").isArray()) {
+            for (JsonNode r : resp.path("results")) {
+                results.add(new RerankResponse.Result(r.path("index").asInt(), r.path("relevance_score").asDouble()));
+            }
+        }
+        int documents = request.getDocuments() == null ? 0 : request.getDocuments().size();
+        return RerankResponse.builder()
+                .id(resp != null && resp.hasNonNull("id") ? resp.get("id").asText() : null)
+                .model(request.getModel())
+                .results(results)
+                .searches(Math.max(1, (documents + 99) / 100))
+                .build();
+    }
 
     @Override
     public boolean takesImagesInToolResults() {

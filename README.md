@@ -171,6 +171,12 @@ Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA N
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
+
+`POST /v1/rerank` orders documents by how well each answers a query, in Cohere's shape (`model`, `query`,
+`documents`, `top_n`, `return_documents`). Cohere's rerank models and, on Bedrock, `bedrock/amazon.rerank-v1:0` and
+`bedrock/cohere.rerank-v3-5:0` serve it. The query and every document go through the same policy, PII and guardrail
+checks as a chat call. The call is metered in searches, and an embeddings key may make it. In `/v1/models`, a rerank
+model carries `supports_rerank: true`.
 [Details per provider](https://dvarahq.com/docs/open-source/apis#supported-providers) ·
 [provider docs](https://dvarahq.com/docs/providers).
 

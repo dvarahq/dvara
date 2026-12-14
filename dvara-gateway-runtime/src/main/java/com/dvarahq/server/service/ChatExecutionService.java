@@ -586,6 +586,30 @@ public class ChatExecutionService {
         calculateCost(who, governedRequest, synthetic, false);
     }
 
+    /**
+     * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s searches: a usage
+     * row with no tokens and the units, and a cost record priced from them. Nothing is written when the call
+     * consumed no units.
+     */
+    public void persistUnitUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
+                                 com.dvarahq.core.metering.UsageUnits units) {
+        if (units == null || units.isEmpty()) {
+            return;
+        }
+        ChatResponse synthetic = ChatResponse.builder()
+                .model(governedRequest.getModel())
+                .usage(ChatResponse.Usage.builder()
+                        .promptTokens(0)
+                        .completionTokens(0)
+                        .totalTokens(0)
+                        .units(units)
+                        .build())
+                .build();
+        Attribution who = Attribution.capture(httpRequest);
+        persistTokenUsage(who, governedRequest, synthetic, false, "MISS");
+        calculateCost(who, governedRequest, synthetic, false);
+    }
+
     private void persistTokenUsage(Attribution who, ChatRequest callerRequest,
                                    ChatResponse response, boolean estimated, String cacheStatus) {
         ChatRequest internalRequest = who.billed(callerRequest);

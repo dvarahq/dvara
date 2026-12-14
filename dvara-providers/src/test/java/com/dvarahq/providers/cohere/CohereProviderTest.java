@@ -58,6 +58,64 @@ class CohereProviderTest {
     }
 
     // -------------------------------------------------------------------------
+    // Rerank
+    // -------------------------------------------------------------------------
+
+    @Test
+    void rerankModelsAreServed_chatModelsAreNot() {
+        assertThat(provider.supportsRerank("rerank-v3.5")).isTrue();
+        assertThat(provider.supportsRerank("rerank-multilingual-v3.0")).isTrue();
+        assertThat(provider.supportsRerank("command-r")).isFalse();
+        assertThat(provider.supportsRerank(null)).isFalse();
+    }
+
+    @Test
+    void rerank_sendsCoheresShape_andReadsTheRankingAndSearchUnits() {
+        server.expect(requestTo("https://api.cohere.com/v2/rerank"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.model").value("rerank-v3.5"))
+                .andExpect(jsonPath("$.query").value("capital of France"))
+                .andExpect(jsonPath("$.documents[1]").value("Paris"))
+                .andExpect(jsonPath("$.top_n").value(1))
+                .andRespond(withSuccess("""
+                        {"id":"rr-9","results":[{"index":1,"relevance_score":0.97}],
+                         "meta":{"billed_units":{"search_units":1}}}
+                        """, MediaType.APPLICATION_JSON));
+
+        com.dvarahq.core.model.RerankResponse resp = provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("rerank-v3.5").query("capital of France").documents(List.of("Berlin", "Paris")).topN(1)
+                .build());
+
+        assertThat(resp.getId()).isEqualTo("rr-9");
+        assertThat(resp.getResults()).containsExactly(new com.dvarahq.core.model.RerankResponse.Result(1, 0.97));
+        assertThat(resp.getSearches()).isEqualTo(1);
+        server.verify();
+    }
+
+    @Test
+    void rerank_withoutTopN_sendsNone_andAMissingMetaIsNoSearches() {
+        server.expect(requestTo("https://api.cohere.com/v2/rerank"))
+                .andExpect(jsonPath("$.top_n").doesNotExist())
+                .andRespond(withSuccess("{\"results\":[{\"index\":0,\"relevance_score\":0.4}]}",
+                        MediaType.APPLICATION_JSON));
+
+        com.dvarahq.core.model.RerankResponse resp = provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("rerank-v3.5").query("q").documents(List.of("d")).build());
+
+        assertThat(resp.getSearches()).isZero();
+        assertThat(resp.getResults()).hasSize(1);
+    }
+
+    @Test
+    void rerank_anUpstreamErrorIsRefused() {
+        server.expect(requestTo("https://api.cohere.com/v2/rerank")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> provider.rerank(com.dvarahq.core.model.RerankRequest.builder()
+                .model("rerank-v3.5").query("q").documents(List.of("d")).build()))
+                .isInstanceOf(GatewayException.class);
+    }
+
+    // -------------------------------------------------------------------------
     // Routing / capability
     // -------------------------------------------------------------------------
 
