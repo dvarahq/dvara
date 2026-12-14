@@ -43,8 +43,9 @@ public enum ApiKeyScope {
      * the pre-flight estimate for one of them — {@code /v1/tokens}, the pre-flight token count,
      * {@code /v1/moderations}, a call to a provider's moderation model,
      * {@code /v1/images}, a call to a provider's image model,
-     * {@code /v1/audio}, a call to a provider's speech model, and
-     * {@code /v1/search}, a web search.
+     * {@code /v1/audio}, a call to a provider's speech model,
+     * {@code /v1/search}, a web search, and
+     * {@code /v1/videos}, a video job on a provider's model.
      */
     COMPLETIONS_WRITE("completions:write"),
     /**
@@ -125,6 +126,11 @@ public enum ApiKeyScope {
         // A web search sends the caller's query to a provider and is billed per search, like a completion is per
         // call, so a key needs the same scope; a key limited to models or embeddings may not make one.
         if (under(path, "/v1/search")) {
+            return Optional.of(COMPLETIONS_WRITE);
+        }
+        // A video job sends the caller's prompt to a provider's model and is billed like a completion, so every
+        // call on it, reading its status and content included, needs the same scope.
+        if (under(path, "/v1/videos")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
         if (under(path, "/v1/embeddings")) {

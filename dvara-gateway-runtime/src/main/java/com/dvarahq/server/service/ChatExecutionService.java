@@ -668,6 +668,26 @@ public class ChatExecutionService {
         return piiEnforcer.detokenizeResponse(governed, governedRequest, workspaceId);
     }
 
+    /**
+     * Metering for {@code /v1/videos}, on the same ledger as chat: a usage row that carries the video's seconds
+     * and resolution as units, and a cost record. Called once per job, when the gateway first sees it completed,
+     * which may be on a later call by another key of the same workspace: the row goes to {@code startedByKeyId},
+     * the key that started the job. {@code cacheStatus=MISS}: videos are never cached.
+     */
+    public void persistVideoUsage(HttpServletRequest httpRequest, ChatRequest job, String startedByKeyId,
+                                  com.dvarahq.core.metering.UsageUnits units) {
+        ChatResponse synthetic = ChatResponse.builder()
+                .model(job.getModel())
+                .usage(ChatResponse.Usage.builder().promptTokens(0).completionTokens(0).totalTokens(0)
+                        .units(units).build())
+                .build();
+        Attribution seen = Attribution.capture(httpRequest);
+        Attribution who = new Attribution(startedByKeyId != null ? startedByKeyId : seen.apiKeyId(),
+                seen.workspaceId(), seen.provider(), seen.credentialFingerprint(), seen.servedModel(), seen.doorway());
+        persistTokenUsage(who, job, synthetic, false, "MISS");
+        calculateCost(who, job, synthetic, false);
+    }
+
     private void persistTokenUsage(Attribution who, ChatRequest callerRequest,
                                    ChatResponse response, boolean estimated, String cacheStatus) {
         ChatRequest internalRequest = who.billed(callerRequest);

@@ -734,4 +734,25 @@ class MockProviderTest {
         assertThat(two.answer()).isEqualTo("Mock answer for: cats");
         assertThat(two.citations()).containsExactly("https://example.com/one", "https://docs.example.org/two");
     }
+
+    @Test
+    void aVideoJobIsCompletedAtOnceAndDownloadsTheMockBytes() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsVideoGeneration("mock/video")).isTrue();
+        assertThat(provider.supportsVideoGeneration("sora-2")).isFalse();
+
+        var job = provider.createVideo(com.dvarahq.core.model.VideoRequest.builder()
+                .model("mock/video").prompt("waves").seconds("8").build());
+        assertThat(job.isCompleted()).isTrue();
+        assertThat(job.getSeconds()).isEqualTo("8");
+        assertThat(provider.getVideo("mock/video", job.getId()).getId()).isEqualTo(job.getId());
+
+        var out = new java.io.ByteArrayOutputStream();
+        provider.downloadVideo("mock/video", job.getId(), null, (type, length) -> out);
+        assertThat(out.toByteArray()).isEqualTo(MockProvider.MOCK_VIDEO);
+
+        assertThat(provider.deleteVideo("mock/video", job.getId()).isDeleted()).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> provider.getVideo("mock/video", job.getId()))
+                .isInstanceOf(com.dvarahq.core.exception.GatewayException.class);
+    }
 }

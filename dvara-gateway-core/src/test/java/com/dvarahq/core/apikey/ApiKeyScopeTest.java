@@ -161,4 +161,13 @@ class ApiKeyScopeTest {
         assertThat(ApiKeyScope.permits(java.util.List.of("models:read"), path)).isFalse();
         assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
     }
+
+    @Test
+    void theVideosDoorway_takesTheCompletionsScope() {
+        for (String path : java.util.List.of("/v1/videos", "/v1/videos/video_1", "/v1/videos/video_1/content")) {
+            assertThat(ApiKeyScope.forPath(path)).contains(ApiKeyScope.COMPLETIONS_WRITE);
+            assertThat(ApiKeyScope.permits(java.util.List.of("models:read"), path)).isFalse();
+            assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
+        }
+    }
 }

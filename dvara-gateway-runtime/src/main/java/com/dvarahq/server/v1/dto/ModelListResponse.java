@@ -95,5 +95,10 @@ public class ModelListResponse {
         @JsonProperty("supports_search")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsSearch;
+
+        /** True for a model {@code /v1/videos} serves; left out for every other model. */
+        @JsonProperty("supports_video_generation")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsVideoGeneration;
     }
 }

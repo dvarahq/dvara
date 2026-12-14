@@ -468,6 +468,28 @@ public class ProviderDispatcher {
     }
 
     /**
+     * Starts a video job on the first provider that serves its model. There is no fallback: another provider's
+     * model makes a different video at a different price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsVideoGeneration(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for video model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI videos."));
+        Observation obs = Observation.createNotStarted("gateway.provider.videos", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "video_generation", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            setServedModelAttribute(request.getModel());
+            return provider.createVideo(request);
+        });
+    }
+
+    /**
      * Sends an image generation to the first provider that serves its model. There is no fallback: another
      * provider's model draws a different picture at a different price, which is not a retry of the same call.
      */
@@ -597,6 +619,24 @@ public class ProviderDispatcher {
             setProviderAttribute(provider.name());
             return provider.search(request);
         });
+    }
+
+    /**
+     * The provider named {@code name}, for a call on a video job it already holds. A provider that has since been
+     * removed is not found, and the job can no longer be reached.
+     */
+    public LlmProvider videoProvider(String name) {
+        return registry.current().stream()
+                .filter(p -> p.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "The provider that holds this video job is no longer configured: " + name));
+    }
+
+    /** Stamps the provider and model a video job call went to, for its usage row and access log. */
+    public void stampVideoCall(String provider, String model) {
+        setProviderAttribute(provider);
+        setServedModelAttribute(model);
     }
 
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */

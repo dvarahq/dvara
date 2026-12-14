@@ -154,6 +154,7 @@ gateway key.
 - **One API, 15 providers**, with routing by model prefix, round-robin, weighted split or canary.
 - **Retries, circuit breakers, timeouts and failover** to backup providers, on by default.
 - **Streaming**, including streamed tool calls.
+- **Videos**: `/v1/videos` jobs on OpenAI and Azure OpenAI (Sora): start, check, download, list and delete, after the same policy, PII and guardrail checks as a chat call. A job is visible only to the workspace that started it, is metered once in seconds of video when it completes, and its audit record carries a SHA-256 of the starting image and of the downloaded content, never the video. In `/v1/models`, a video model carries `supports_video_generation: true`.
 - **Anthropic Messages, OpenAI Responses and Gemini `generateContent` APIs**, so Claude Code, Codex CLI and Gemini CLI can point at the gateway.
 - **Cursor** (preview), **Batch** and an in-memory **response cache**.
 - **Images**: `POST /v1/images/generations`, `/v1/images/edits` and `/v1/images/variations` on OpenAI and Azure OpenAI (gpt-image and DALL·E; variations are DALL·E 2 on OpenAI only), after the same policy, PII and guardrail checks as a chat call; an uploaded image is checked as an image part, as in a vision chat. Each call is metered as images, by size and quality, and its audit record carries a SHA-256 of each image sent and returned, never the image. In `/v1/models`, an image model carries `supports_image_generation: true`.
