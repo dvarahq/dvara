@@ -182,8 +182,8 @@ public class A2aVerifiedDelegationCheck {
     }
 
     /**
-     * A workspace's own {@code a2a.delegation.max-token-lifetime-seconds} and {@code require-verified}
-     *. Until one is set, every workspace runs on the fleet's ceiling,
+     * A workspace's own {@code a2a.delegation.max-token-lifetime-seconds} and {@code require-verified}.
+     * Until one is set, every workspace runs on the fleet's ceiling,
      * forwards a bearer token unverified and accepts a {@code ver: 1} chain.
      */
     public void setWorkspaceSettings(Function<String, A2aVerifiedDelegationSettings> workspaceSettings) {
