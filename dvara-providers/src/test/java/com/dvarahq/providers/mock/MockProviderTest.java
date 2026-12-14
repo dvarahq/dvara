@@ -700,4 +700,20 @@ class MockProviderTest {
                     .isEqualTo(MockProvider.MOCK_AUDIO + "alloy");
         }
     }
+
+    @Test
+    void aMockModelTranscribes_reportingNoLength_soTheGatewayMeasuresIt() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsTranscription("mock/whisper")).isTrue();
+        assertThat(provider.supportsTranscription("whisper-1")).isFalse();
+
+        var heard = provider.transcribe(com.dvarahq.core.model.TranscriptionRequest.builder()
+                .model("mock/whisper").language("fr")
+                .audio(new com.dvarahq.core.model.TranscriptionRequest.AudioFile(new byte[] {1}, "a.wav", "audio/wav"))
+                .build());
+
+        assertThat(heard.getText()).isEqualTo(MockProvider.MOCK_TRANSCRIPT);
+        assertThat(heard.getLanguage()).isEqualTo("fr");
+        assertThat(heard.getDurationSeconds()).isNull();
+    }
 }

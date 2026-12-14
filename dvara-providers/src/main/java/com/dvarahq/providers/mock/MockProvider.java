@@ -331,6 +331,29 @@ public class MockProvider extends AbstractLlmProvider {
     /** What every mock speech call starts with. */
     public static final String MOCK_AUDIO = "MOCK-AUDIO:";
 
+    /** Any {@code mock/} model transcribes, so tests and demos can drive {@code /v1/audio/transcriptions}. */
+    @Override
+    public boolean supportsTranscription(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /** The transcript every mock transcription returns. */
+    public static final String MOCK_TRANSCRIPT = "This is a mock transcript.";
+
+    /**
+     * The same transcript for any audio, in the language the request names, or English. It reports no duration,
+     * so the gateway measures the audio itself, as it does for a provider that says nothing.
+     */
+    @Override
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        return com.dvarahq.core.model.TranscriptionResponse.builder()
+                .text(MOCK_TRANSCRIPT)
+                .language(request.getLanguage() != null ? request.getLanguage() : "en")
+                .build();
+    }
+
     @Override
     public ProviderCapabilities capabilities() {
         // 7-arg form: supportsBatch=true — the Mock provider drives the Batch API e2e path.

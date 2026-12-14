@@ -28,6 +28,8 @@ import com.dvarahq.core.model.RerankResponse;
 import com.dvarahq.core.model.SpeechRequest;
 import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
+import com.dvarahq.core.model.TranscriptionRequest;
+import com.dvarahq.core.model.TranscriptionResponse;
 
 import java.util.Iterator;
 import java.util.List;
@@ -101,6 +103,15 @@ public interface LlmProvider {
     /** Speech for {@code request}, as a stream the caller reads and then closes. */
     default SpeechResponse speech(SpeechRequest request) {
         throw new UnsupportedOperationException("Speech not supported by provider: " + name());
+    }
+
+    /** Whether this provider transcribes speech with {@code model}. */
+    default boolean supportsTranscription(String model) {
+        return false;
+    }
+
+    default TranscriptionResponse transcribe(TranscriptionRequest request) {
+        throw new UnsupportedOperationException("Transcription not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {

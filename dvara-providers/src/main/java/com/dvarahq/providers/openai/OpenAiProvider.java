@@ -103,6 +103,16 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
     // -------------------------------------------------------------------------
 
     @Override
+    public boolean supportsTranscription(String model) {
+        return isOpenAiTranscriptionModel(model);
+    }
+
+    @Override
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        return openAiTranscription(request);
+    }
+
+    @Override
     public boolean supportsEmbedding(String model) {
         return model != null && model.startsWith("text-embedding");
     }

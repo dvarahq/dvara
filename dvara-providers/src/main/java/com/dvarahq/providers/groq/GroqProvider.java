@@ -82,6 +82,23 @@ public class GroqProvider extends AbstractOpenAiCompatibleProvider {
     }
 
     /** Groq takes {@code parallel_tool_calls}, so a caller's {@code false} is sent on. */
+    /** Groq serves the Whisper models over the same Audio API as OpenAI, as {@code groq/whisper-large-v3}. */
+    @Override
+    public boolean supportsTranscription(String model) {
+        String own = model != null && model.startsWith("groq/") ? model.substring(5) : null;
+        return own != null && (own.startsWith("whisper") || own.startsWith("distil-whisper"));
+    }
+
+    @Override
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        return openAiTranscription(request);
+    }
+
+    @Override
+    protected String transcriptionModel(String model) {
+        return stripPrefix(model);
+    }
+
     @Override
     public boolean canDisableParallelToolCalls() {
         return true;

@@ -895,6 +895,34 @@ class ProviderDispatcherTest {
                 .hasMessageContaining("text-embedding-ada-002");
     }
 
+    @Test
+    void transcribe_goesToTheProviderThatServesTheModel_withNoFallback() {
+        LlmProvider other = mock(LlmProvider.class);
+        when(other.supportsTranscription(any())).thenReturn(false);
+        LlmProvider speech = mock(LlmProvider.class);
+        when(speech.supportsTranscription("whisper-1")).thenReturn(true);
+        com.dvarahq.core.model.TranscriptionResponse heard =
+                com.dvarahq.core.model.TranscriptionResponse.builder().text("hello").build();
+        when(speech.transcribe(any())).thenReturn(heard);
+        com.dvarahq.core.model.TranscriptionRequest request =
+                com.dvarahq.core.model.TranscriptionRequest.builder().model("whisper-1").build();
+
+        assertThat(dispatcher(List.of(other, speech)).transcribe(request)).isSameAs(heard);
+        verify(other, never()).transcribe(any());
+    }
+
+    @Test
+    void transcribe_noProviderServesTheModel_refusesBeforeAnyCall() {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.supportsTranscription(any())).thenReturn(false);
+
+        assertThatThrownBy(() -> dispatcher(List.of(provider)).transcribe(
+                com.dvarahq.core.model.TranscriptionRequest.builder().model("whisper-1").build()))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"));
+        verify(provider, never()).transcribe(any());
+    }
+
     // -------------------------------------------------------------------------
     // generateImages()
     // -------------------------------------------------------------------------

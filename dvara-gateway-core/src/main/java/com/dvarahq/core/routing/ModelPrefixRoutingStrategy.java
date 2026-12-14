@@ -67,6 +67,7 @@ public class ModelPrefixRoutingStrategy implements RoutingStrategy {
         map.put("glm", "ZHIPU_API_KEY");
         map.put("grok", "XAI_API_KEY");
         map.put("perplexity", "PERPLEXITY_API_KEY");
+        map.put("deepgram/", "DEEPGRAM_API_KEY");
         map.put("sambanova", "SAMBANOVA_API_KEY");
         map.put("cerebras", "CEREBRAS_API_KEY");
         map.put("deepinfra", "DEEPINFRA_API_KEY");

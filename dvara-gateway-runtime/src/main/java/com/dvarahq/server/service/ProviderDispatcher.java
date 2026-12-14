@@ -556,6 +556,27 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Sends a transcription to the first provider that serves its model. There is no fallback: another provider's
+     * model hears the audio differently, at a different price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsTranscription(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for transcription model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI transcription."));
+        Observation obs = Observation.createNotStarted("gateway.provider.transcribe", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "transcription", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.transcribe(request);
+        });
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

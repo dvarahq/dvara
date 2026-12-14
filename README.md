@@ -169,7 +169,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, Deepgram for speech to text, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -231,6 +231,20 @@ providers:
 | Perplexity | ✅ | — | — | — | — |
 | ElevenLabs (speech only, `ELEVENLABS_API_KEY`) | — | — | — | — | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
+
+### Speech to text
+
+`POST /v1/audio/transcriptions` takes OpenAI's request: a multipart `file`, `model`, and optionally `language`,
+`prompt`, `temperature` and `response_format` (`json`, `text` or `verbose_json`; subtitles and streaming are not
+served). OpenAI (`whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`), Azure OpenAI deployments named after
+those models, Groq (`groq/whisper-large-v3`) and Deepgram (`deepgram/nova-3`, with `DEEPGRAM_API_KEY`) serve it.
+
+- The file must be audio by its bytes (MP3, MP4 or M4A, WAV, WebM, Ogg, FLAC); anything else is refused before any call.
+- The prompt gets the same input checks as a chat message. The audio itself is not scanned.
+- The transcript gets the output checks a chat answer gets, PII redaction and the guardrails, before the caller sees it.
+- The call is metered in audio seconds: the length the provider reports, or the length in a WAV or MP3 header. When
+  neither is known the call carries no seconds and stays unpriced, rather than priced at zero.
+- The audit record holds the model, language, length and a SHA-256 of the audio, never the audio or the transcript.
 
 A host with an OpenAI-compatible chat API and no adapter of its own runs as a named instance. A named instance is
 **compatible but uncertified**: it works as far as the host's API matches OpenAI's, but it has none of the per-host
