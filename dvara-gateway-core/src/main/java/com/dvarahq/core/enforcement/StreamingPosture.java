@@ -55,13 +55,26 @@ public record StreamingPosture(
     }
 
     /**
-     * The request text a streamed response is checked against for a leaked system prompt.
+     * What a streamed reply is checked against for a leak of the request's hidden context, read the way the
+     * non-streamed check reads it.
      *
-     * @param systemPrompt     the request's system instructions; never blank
+     * @param systemPrompt     the request's hidden context: its system prompt, the prompt template the gateway
+     *                         filled in, and its tool descriptions, as separate parts; may be null
      * @param conversationText the caller's own user and assistant wording, which is not secret and
      *                         so never counts as leaked; may be null
+     * @param retrievedContext the text of the request's tool results, checked for long word-for-word copies
+     *                         only when the workspace turns that on; null when it is off
+     * @param retrievedMinWords the shortest copy of the retrieved context, in words, that counts
+     * @param requestText      all of the request's text, so a PII token the request carried is not counted
+     *                         when the reply repeats it; may be null
      */
-    public record PromptLeakReference(String systemPrompt, String conversationText) {
+    public record PromptLeakReference(String systemPrompt, String conversationText, String retrievedContext,
+                                      int retrievedMinWords, String requestText) {
+
+        /** The system prompt and conversation only, with no retrieved-context or PII token check. */
+        public PromptLeakReference(String systemPrompt, String conversationText) {
+            this(systemPrompt, conversationText, null, RetrievedContextCheck.DEFAULT_MIN_WORDS, null);
+        }
     }
 
     /** The same posture, checked for a leak of this request's system prompt. */

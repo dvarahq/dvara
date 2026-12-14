@@ -15,6 +15,7 @@
  */
 package com.dvarahq.policy.guardrail;
 
+import com.dvarahq.core.enforcement.RetrievedContextCheck;
 import com.dvarahq.core.audit.AuditEvent;
 import com.dvarahq.core.audit.AuditWriter;
 import com.dvarahq.core.exception.GatewayException;
@@ -125,7 +126,7 @@ public class GuardrailScanService implements GuardrailEnforcer {
             return request;
         }
 
-        // Request context for system prompt leak detection is passed explicitly through
+        // Request context for hidden context leak detection is passed explicitly through
         // enforceResponse(response, workspaceId, originalRequest).
 
         WorkspaceGuardrailConfig config = resolveWorkspaceConfig(workspaceId);
@@ -230,17 +231,22 @@ public class GuardrailScanService implements GuardrailEnforcer {
         ChatResponse scanned = withThinkingAsText(response);
         List<GuardrailScanResult> results = new ArrayList<>(detector.scanResponse(scanned, workspaceId));
 
-        // System prompt leak detection (OWASP LLM07)
+        // Hidden context leak detection (OWASP LLM08:2026): the system prompt, the filled-in template, the
+        // tool descriptions, PII tokens, and the retrieved context where the workspace turns that on.
         if (originalRequest != null) {
-            String systemPrompt = SystemPromptLeakDetector.extractSystemPrompt(originalRequest);
+            String hiddenContext = SystemPromptLeakDetector.extractHiddenContext(originalRequest);
             String conversationText = SystemPromptLeakDetector.extractConversationText(originalRequest);
-            if (systemPrompt != null && scanned.getChoices() != null) {
+            String retrievedContext = config.retrievedContextCheck.enabled()
+                    ? SystemPromptLeakDetector.extractRetrievedContext(originalRequest) : null;
+            String requestText = SystemPromptLeakDetector.extractRequestText(originalRequest);
+            if (scanned.getChoices() != null) {
                 for (var choice : scanned.getChoices()) {
                     if (choice.getMessage() != null && choice.getMessage().getContent() != null) {
                         for (ContentBlock block : choice.getMessage().getContent()) {
                             if (block instanceof ContentBlock.TextBlock tb) {
-                                GuardrailScanResult leakResult = leakDetector.scanForLeakedPrompt(
-                                        systemPrompt, conversationText, tb.text());
+                                GuardrailScanResult leakResult = leakDetector.scanForLeakedContext(
+                                        hiddenContext, conversationText, retrievedContext,
+                                        config.retrievedContextCheck.minWords(), requestText, tb.text());
                                 if (leakResult.hasDetections()) {
                                     results.add(leakResult);
                                 }
@@ -463,6 +469,7 @@ public class GuardrailScanService implements GuardrailEnforcer {
         int maxMessageLength = properties.getMaxMessageLength();
         int defaultMaxResponseTokens = properties.getDefaultMaxResponseTokens();
         GuardrailAction classifierAction = parseClassifierAction(properties.getClassifierAction(), null);
+        RetrievedContextCheck retrievedContextCheck = RetrievedContextCheck.OFF;
 
         if (workspaceId != null) {
             Workspace workspace = workspaceRepository.findById(workspaceId).orElse(null);
@@ -567,6 +574,9 @@ public class GuardrailScanService implements GuardrailEnforcer {
                             meta.get("guardrail.classifier-action"), workspaceId);
                 }
 
+                // Whether replies are checked for long copies of the retrieved context. No typed column.
+                retrievedContextCheck = RetrievedContextCheck.from(meta);
+
                 // Per-workspace size limit overrides
                 maxInputTokens = parseIntOrDefault(typed != null ? null : meta.get("guardrail.max-input-tokens"), maxInputTokens);
                 maxMessagesPerRequest = parseIntOrDefault(typed != null ? null : meta.get("guardrail.max-messages-per-request"), maxMessagesPerRequest);
@@ -577,7 +587,7 @@ public class GuardrailScanService implements GuardrailEnforcer {
 
         return new WorkspaceGuardrailConfig(enabled, defaultAction, scanResponses,
                 riskScoreThreshold, categoryActions, maxInputTokens, maxMessagesPerRequest,
-                maxMessageLength, defaultMaxResponseTokens, classifierAction);
+                maxMessageLength, defaultMaxResponseTokens, classifierAction, retrievedContextCheck);
     }
 
     private static int parseIntOrDefault(Object value, int defaultValue) {
@@ -674,6 +684,8 @@ public class GuardrailScanService implements GuardrailEnforcer {
             int maxMessageLength,
             int defaultMaxResponseTokens,
             /** {@code null} means a classifier detection takes the same action as any other. */
-            GuardrailAction classifierAction) {
+            GuardrailAction classifierAction,
+            /** Whether replies are checked for long copies of the request's retrieved context. */
+            RetrievedContextCheck retrievedContextCheck) {
     }
 }

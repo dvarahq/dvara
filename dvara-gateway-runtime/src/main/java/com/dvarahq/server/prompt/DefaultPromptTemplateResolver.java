@@ -114,6 +114,9 @@ public class DefaultPromptTemplateResolver implements PromptTemplateResolver {
             throw new GatewayException("PROMPT_VARIABLE_MISSING", e.getMessage());
         }
 
+        // The template's messages are hidden context the caller never saw; the leak check needs to know how
+        // many there are, and which words in them are the caller's own variable values.
+        int templateMessages = messages.size();
         // Append original messages after template messages
         if (request.getMessages() != null) {
             messages.addAll(request.getMessages());
@@ -131,6 +134,12 @@ public class DefaultPromptTemplateResolver implements PromptTemplateResolver {
         cleanMetadata.remove(VARIABLES_KEY);
         cleanMetadata.put("resolved_template_id", templateId);
         cleanMetadata.put("resolved_template_version", template.getVersion());
+        cleanMetadata.put("resolved_template_messages", templateMessages);
+        if (!variables.isEmpty()) {
+            // Through Map<?, ?>: a caller's JSON may hold a number where the map is typed for strings.
+            cleanMetadata.put("resolved_template_variables_text", String.join(" \n ",
+                    ((Map<?, ?>) variables).values().stream().map(String::valueOf).toList()));
+        }
 
         // toBuilder() rather than a hand-rolled copy, so every field (topP, tools, toolChoice...) carries over.
         return request.toBuilder().model(model).messages(messages).metadata(cleanMetadata).build();

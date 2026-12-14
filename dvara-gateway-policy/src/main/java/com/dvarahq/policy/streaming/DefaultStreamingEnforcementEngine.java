@@ -189,8 +189,9 @@ public class DefaultStreamingEnforcementEngine implements StreamingEnforcementEn
                 // The prose only, as the non-streamed check reads only the reply's text blocks. The
                 // whole group at once, so a quotation split across chunks is one quotation.
                 if (leak != null && group.id().kind() != ContinuationGroupId.Kind.TOOL_ARGUMENT) {
-                    found.addAll(leakDetector.scanForLeakedPrompt(
-                            leak.systemPrompt(), leak.conversationText(), text).detections());
+                    found.addAll(leakDetector.scanForLeakedContext(leak.systemPrompt(), leak.conversationText(),
+                            leak.retrievedContext(), leak.retrievedMinWords(), leak.requestText(), text)
+                            .detections());
                 }
                 for (GuardrailDetection d : found) {
                     if (d.riskScore() < posture.guardrailRiskThreshold()) {

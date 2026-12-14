@@ -35,8 +35,8 @@ public interface GuardrailEnforcer {
     ChatResponse enforceResponse(ChatResponse response, String workspaceId);
 
     /**
-     * Enforce response with the original request available for system prompt
-     * leak detection (OWASP LLM07).
+     * Enforce response with the original request available for leak detection: the system prompt and
+     * the rest of the hidden context (OWASP LLM08:2026).
      */
     default ChatResponse enforceResponse(ChatResponse response, String workspaceId, ChatRequest originalRequest) {
         return enforceResponse(response, workspaceId);
