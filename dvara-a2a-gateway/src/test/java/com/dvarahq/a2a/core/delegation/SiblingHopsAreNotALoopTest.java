@@ -167,7 +167,7 @@ class SiblingHopsAreNotALoopTest {
 
     /**
      * The ping-pong of the design page, each agent forwarding the chain it was given, in observe mode so the guard lets
-     * it through: the backstop still refuses it at hop 7, the hop it refused .
+     * it through: the backstop still refuses it at hop 7, the same hop as before.
      */
     @Test
     void aRealPlannerBudgetPlannerLoopIsStillRefusedAtHop7() {
