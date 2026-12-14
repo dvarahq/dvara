@@ -306,8 +306,7 @@ public class DefaultA2aDiscoveryService implements A2aDiscoveryService {
     private com.dvarahq.gateway.core.credential.WorkspaceCredentialResolver ownedCredentials;
 
     /**
-     * Where a STORED agent's credential is resolved, the same way the registry filter resolves it for a hop
-     *.
+     * Where a STORED agent's credential is resolved, the same way the registry filter resolves it for a hop.
      */
     public void setCredentials(com.dvarahq.core.secret.SecretProvider secretProvider,
                                com.dvarahq.gateway.core.credential.WorkspaceCredentialResolver ownedCredentials) {
