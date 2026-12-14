@@ -105,7 +105,7 @@ public class McpServiceTokenVerifier implements ServiceTokenVerifier {
                 && client.getSubject().trim().equals(subject);
     }
 
-    /** Whether the token, unverified, says it is a the control plane service token. */
+    /** Whether the token, unverified, says it is a service token from the control plane. */
     private static boolean claimsService(String token) {
         try {
             return SERVICE.equals(com.nimbusds.jwt.SignedJWT.parse(token).getJWTClaimsSet().getClaim(PRINCIPAL_CLAIM));
