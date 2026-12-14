@@ -79,6 +79,13 @@ Copyright the Model Context Protocol authors, used under the MCP project's
 licence (Apache-2.0 for specifications). It is kept unchanged and used only by
 tests.
 
+  dvara-a2a-gateway/src/test/resources/registry/ard-entry.schema-v0.91.json
+
+A copy of the ARD specification's published ARD entry schema
+(https://github.com/ards-project/ard-spec, spec/schemas/ard-entry.schema.json,
+version 0.91), Copyright the ARD specification authors, used under the Apache
+License 2.0. It is kept unchanged and used only by tests.
+
 --------------------------------------------------------------------------------
 Eclipse Public License 2.0 — each dual-licensed
 --------------------------------------------------------------------------------
