@@ -25,6 +25,9 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -68,5 +71,24 @@ class AzureOpenAiProviderImagesTest {
         server.verify();
         assertThat(resp.getData()).hasSize(1);
         assertThat(resp.getUsage().totalTokens()).isEqualTo(282);
+    }
+
+    @Test
+    void anEditGoesToAGptImageDeployment_andAzureServesNoVariations() {
+        assertThat(provider.supportsImageEdit("azure/gpt-image-1")).isTrue();
+        assertThat(provider.supportsImageEdit("azure/dall-e-3")).isFalse();
+        assertThat(provider.supportsImageVariation("azure/dall-e-2")).isFalse();
+
+        server.expect(requestTo("https://my-resource.openai.azure.com/openai/deployments/gpt-image-1/images/edits"
+                        + "?api-version=2025-04-01-preview"))
+              .andExpect(content().string(not(containsString("name=\"model\""))))
+              .andRespond(withSuccess("""
+                      {"created": 5, "data": [{"b64_json": "aGk="}]}
+                      """, MediaType.APPLICATION_JSON));
+
+        provider.editImages(ImageRequest.builder().model("azure/gpt-image-1").prompt("brighter")
+                .images(java.util.List.of(new ImageRequest.ImageFile(new byte[] {1}, "a.png", "image/png")))
+                .build());
+        server.verify();
     }
 }

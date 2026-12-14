@@ -260,6 +260,31 @@ public class MockProvider extends AbstractLlmProvider {
         return mockImages(request.getN(), request.getResponseFormat(), request.getSize(), request.getQuality());
     }
 
+    /** Any {@code mock/} model edits images and makes variations, as it draws them. */
+    @Override
+    public boolean supportsImageEdit(String model) {
+        return supportsImageGeneration(model);
+    }
+
+    @Override
+    public ImageResponse editImages(ImageRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        return mockImages(request.getN(), request.getResponseFormat(), request.getSize(), request.getQuality());
+    }
+
+    @Override
+    public boolean supportsImageVariation(String model) {
+        return supportsImageGeneration(model);
+    }
+
+    @Override
+    public ImageResponse createImageVariations(ImageRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        return mockImages(request.getN(), request.getResponseFormat(), request.getSize(), null);
+    }
+
     /** A one-pixel transparent PNG, the image every mock image call returns. */
     public static final String MOCK_IMAGE_B64 =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";

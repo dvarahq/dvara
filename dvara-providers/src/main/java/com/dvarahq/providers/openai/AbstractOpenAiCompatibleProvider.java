@@ -266,7 +266,7 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
     // Images, for the providers that serve OpenAI's Images API
     // -------------------------------------------------------------------------
 
-    /** The path of an Images API operation ({@code generations}), relative to the base URL. */
+    /** The path of an Images API operation ({@code generations}, {@code edits}, {@code variations}), relative to the base URL. */
     protected String imagesUri(String operation) {
         return "/images/" + operation;
     }
@@ -284,6 +284,19 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
     protected ImageResponse openAiImageGeneration(ImageRequest request) {
         return OpenAiImages.generate(restClient, upstreamLabel(), imagesUri("generations"),
                 imagesUriVars(request.getModel()), request, includeModelInBody() ? request.getModel() : null);
+    }
+
+    /** An image edit over OpenAI's Images API, multipart. */
+    protected ImageResponse openAiImageEdit(ImageRequest request) {
+        return OpenAiImages.multipart(restClient, upstreamLabel(), imagesUri("edits"), imagesUriVars(request.getModel()),
+                request, includeModelInBody() ? request.getModel() : null, "image edit");
+    }
+
+    /** Variations of one image over OpenAI's Images API, multipart. */
+    protected ImageResponse openAiImageVariation(ImageRequest request) {
+        return OpenAiImages.multipart(restClient, upstreamLabel(), imagesUri("variations"),
+                imagesUriVars(request.getModel()), request, includeModelInBody() ? request.getModel() : null,
+                "image variation");
     }
 
     @Override

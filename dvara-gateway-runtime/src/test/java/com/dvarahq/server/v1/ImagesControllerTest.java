@@ -19,6 +19,7 @@ import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.filter.FilterContext;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
+import com.dvarahq.core.model.ContentBlock;
 import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
@@ -34,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -54,6 +56,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -197,6 +200,128 @@ class ImagesControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(dispatcher);
+    }
+
+    /** A one-pixel PNG, as an upload. */
+    private static final byte[] PNG = Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    @Test
+    void anEditChecksThePromptAndEachImageAsAVisionMessage_andHashesTheInputs() throws Exception {
+        when(dispatcher.editImages(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image("aGVsbG8=", null, null)))
+                .usage(new ImageResponse.Usage(400, 4160, 4560, 388))
+                .build());
+
+        MvcResult result = mockMvc.perform(multipart("/v1/images/edits")
+                        .file(new MockMultipartFile("image[]", "a.png", "image/png", PNG))
+                        .file(new MockMultipartFile("image[]", "b.png", "application/octet-stream", PNG))
+                        .file(new MockMultipartFile("mask", "m.png", "image/png", PNG))
+                        .param("model", "gpt-image-1")
+                        .param("prompt", "put both in one picture")
+                        .param("n", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usage.input_tokens_details.image_tokens").value(388))
+                .andReturn();
+
+        ArgumentCaptor<ChatRequest> governed = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatExecutionService).prepare(governed.capture(), any(), any(), any());
+        List<ContentBlock> parts = governed.getValue().getMessages().getFirst().getContent();
+        assertThat(parts).hasSize(3);
+        assertThat(parts.get(0).textContent()).isEqualTo("put both in one picture");
+        assertThat(parts.get(1)).isInstanceOfSatisfying(ContentBlock.ImageBlock.class,
+                b -> assertThat(b.mediaType()).isEqualTo("image/png"));
+
+        ArgumentCaptor<ImageRequest> sent = ArgumentCaptor.forClass(ImageRequest.class);
+        verify(dispatcher).editImages(sent.capture());
+        assertThat(sent.getValue().getImages()).hasSize(2)
+                .allSatisfy(f -> assertThat(f.contentType()).isEqualTo("image/png"));
+        assertThat(sent.getValue().getMask()).isNotNull();
+        assertThat(sent.getValue().getN()).isEqualTo(1);
+
+        ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
+        verify(chatExecutionService).persistImageUsage(any(), any(), usage.capture());
+        assertThat(usage.getValue().getUnits().imageInputTokens()).isEqualTo(388);
+        assertThat(usage.getValue().getUnits().images()).isEqualTo(1);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> audit = (Map<String, Object>) result.getRequest().getAttribute(AuditResponseFilter.ATTR_IMAGES);
+        String pngHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(PNG));
+        assertThat(audit).containsEntry("operation", "edit")
+                .containsEntry("input_image_sha256", List.of(pngHash, pngHash))
+                .containsEntry("mask_sha256", pngHash);
+    }
+
+    @Test
+    void anUploadThatIsNotAnImageIsRefusedBeforeAnyCheckOrCall() throws Exception {
+        mockMvc.perform(multipart("/v1/images/edits")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", "not an image".getBytes()))
+                        .param("model", "gpt-image-1")
+                        .param("prompt", "brighter"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(dispatcher);
+        verify(chatExecutionService, never()).prepare(any(), any(), any(), any());
+    }
+
+    @Test
+    void anEditWithoutAPromptIsRefused() throws Exception {
+        mockMvc.perform(multipart("/v1/images/edits")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", PNG))
+                        .param("model", "gpt-image-1"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    void aVariationTakesOneImageAndNoPrompt() throws Exception {
+        when(dispatcher.createImageVariations(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image(null, "https://files.example/v.png", null),
+                        new ImageResponse.Image(null, "https://files.example/w.png", null)))
+                .build());
+
+        mockMvc.perform(multipart("/v1/images/variations")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", PNG))
+                        .param("n", "2")
+                        .param("size", "256x256"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+
+        ArgumentCaptor<ChatRequest> governed = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatExecutionService).prepare(governed.capture(), any(), any(), any());
+        assertThat(governed.getValue().getMessages().getFirst().getContent())
+                .singleElement().isInstanceOf(ContentBlock.ImageBlock.class);
+
+        ArgumentCaptor<ImageRequest> sent = ArgumentCaptor.forClass(ImageRequest.class);
+        verify(dispatcher).createImageVariations(sent.capture());
+        assertThat(sent.getValue().getModel()).isEqualTo(ImagesController.DEFAULT_MODEL);
+        assertThat(sent.getValue().getPrompt()).isNull();
+        assertThat(sent.getValue().getSize()).isEqualTo("256x256");
+
+        ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
+        verify(chatExecutionService).persistImageUsage(any(), any(), usage.capture());
+        assertThat(usage.getValue().getUnits().images()).isEqualTo(2);
+        assertThat(usage.getValue().getUnits().imageSize()).isEqualTo("256x256");
+    }
+
+    @Test
+    void aVariationOfTwoImagesIsRefused() throws Exception {
+        mockMvc.perform(multipart("/v1/images/variations")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", PNG))
+                        .file(new MockMultipartFile("image", "b.png", "image/png", PNG)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    void imageTypesAreKnownByTheirBytes() {
+        assertThat(ImagesController.imageType(PNG)).isEqualTo("image/png");
+        assertThat(ImagesController.imageType(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0})).isEqualTo("image/jpeg");
+        assertThat(ImagesController.imageType("RIFF\0\0\0\0WEBPVP8 ".getBytes())).isEqualTo("image/webp");
+        assertThat(ImagesController.imageType("GIF89a".getBytes())).isNull();
+        assertThat(ImagesController.imageType(new byte[0])).isNull();
     }
 
     private static String sha256(String b64) throws Exception {

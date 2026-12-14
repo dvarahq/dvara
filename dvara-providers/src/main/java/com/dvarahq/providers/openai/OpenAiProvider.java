@@ -189,6 +189,28 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
         return openAiImageGeneration(request);
     }
 
+    /** gpt-image and DALL·E 2 edit; DALL·E 3 does not. */
+    @Override
+    public boolean supportsImageEdit(String model) {
+        return model != null && (model.startsWith("gpt-image") || model.startsWith("dall-e-2"));
+    }
+
+    @Override
+    public ImageResponse editImages(ImageRequest request) {
+        return openAiImageEdit(request);
+    }
+
+    /** Only DALL·E 2 makes variations. */
+    @Override
+    public boolean supportsImageVariation(String model) {
+        return model != null && model.startsWith("dall-e-2");
+    }
+
+    @Override
+    public ImageResponse createImageVariations(ImageRequest request) {
+        return openAiImageVariation(request);
+    }
+
     // -------------------------------------------------------------------------
     // Capabilities / routing
     // -------------------------------------------------------------------------

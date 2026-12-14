@@ -62,6 +62,24 @@ public interface LlmProvider {
         throw new UnsupportedOperationException("Image generation not supported by provider: " + name());
     }
 
+    /** Whether this provider edits images with {@code model}. */
+    default boolean supportsImageEdit(String model) {
+        return false;
+    }
+
+    default ImageResponse editImages(ImageRequest request) {
+        throw new UnsupportedOperationException("Image edits not supported by provider: " + name());
+    }
+
+    /** Whether this provider makes variations of an image with {@code model}. */
+    default boolean supportsImageVariation(String model) {
+        return false;
+    }
+
+    default ImageResponse createImageVariations(ImageRequest request) {
+        throw new UnsupportedOperationException("Image variations not supported by provider: " + name());
+    }
+
     default Iterator<SseChunk> streamChat(ChatRequest request) {
         throw new UnsupportedOperationException("Streaming not supported by provider: " + name());
     }

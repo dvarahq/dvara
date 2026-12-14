@@ -474,13 +474,33 @@ public class ProviderDispatcher {
     public com.dvarahq.core.model.ImageResponse generateImages(com.dvarahq.core.model.ImageRequest request) {
         LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageGeneration(request.getModel()),
                 "image generation");
+        return observeImages(provider, request.getModel(), "image_generation", () -> provider.generateImages(request));
+    }
+
+    /** Sends an image edit to the first provider that serves its model, with no fallback, as a generation. */
+    public com.dvarahq.core.model.ImageResponse editImages(com.dvarahq.core.model.ImageRequest request) {
+        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageEdit(request.getModel()),
+                "image edit");
+        return observeImages(provider, request.getModel(), "image_edit", () -> provider.editImages(request));
+    }
+
+    /** Sends an image variation to the first provider that serves its model, with no fallback. */
+    public com.dvarahq.core.model.ImageResponse createImageVariations(com.dvarahq.core.model.ImageRequest request) {
+        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageVariation(request.getModel()),
+                "image variation");
+        return observeImages(provider, request.getModel(), "image_variation",
+                () -> provider.createImageVariations(request));
+    }
+
+    private com.dvarahq.core.model.ImageResponse observeImages(LlmProvider provider, String model, String operation,
+            java.util.function.Supplier<com.dvarahq.core.model.ImageResponse> call) {
         Observation obs = Observation.createNotStarted("gateway.provider.images", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
-                .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "image_generation", null, null);
+                .lowCardinalityKeyValue("model", model);
+        addGenAiRequestAttrs(obs, provider.name(), model, operation, null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
-            return provider.generateImages(request);
+            return call.get();
         });
     }
 

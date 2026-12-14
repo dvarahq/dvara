@@ -206,6 +206,17 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
         return openAiImageGeneration(request);
     }
 
+    /** Azure edits with gpt-image deployments. It serves no variations, so those stay refused. */
+    @Override
+    public boolean supportsImageEdit(String model) {
+        return model != null && model.startsWith(MODEL_PREFIX) && extractDeployment(model).startsWith("gpt-image");
+    }
+
+    @Override
+    public ImageResponse editImages(ImageRequest request) {
+        return openAiImageEdit(request);
+    }
+
     @Override
     protected String imagesUri(String operation) {
         return "/deployments/{deployment}/images/" + operation + "?api-version={apiVersion}";

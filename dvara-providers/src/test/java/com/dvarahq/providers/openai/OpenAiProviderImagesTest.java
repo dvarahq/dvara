@@ -27,6 +27,11 @@ import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -117,5 +122,60 @@ class OpenAiProviderImagesTest {
         assertThatThrownBy(() -> provider.generateImages(ImageRequest.builder()
                 .model("dall-e-3").prompt("something").build()))
                 .isInstanceOf(GatewayException.class);
+    }
+
+    @Test
+    void editsAreGptImageAndDallE2_variationsOnlyDallE2() {
+        assertThat(provider.supportsImageEdit("gpt-image-1")).isTrue();
+        assertThat(provider.supportsImageEdit("dall-e-2")).isTrue();
+        assertThat(provider.supportsImageEdit("dall-e-3")).isFalse();
+        assertThat(provider.supportsImageVariation("dall-e-2")).isTrue();
+        assertThat(provider.supportsImageVariation("gpt-image-1")).isFalse();
+    }
+
+    @Test
+    void anEditOfSeveralImagesIsMultipartWithImageArrayAndAMask() {
+        server.expect(requestTo("https://api.openai.com/v1/images/edits"))
+              .andExpect(method(HttpMethod.POST))
+              .andExpect(header("Content-Type", startsWith("multipart/form-data")))
+              .andExpect(content().string(containsString("name=\"image[]\"; filename=\"a.png\"")))
+              .andExpect(content().string(containsString("name=\"image[]\"; filename=\"b.png\"")))
+              .andExpect(content().string(containsString("name=\"mask\"")))
+              .andExpect(content().string(containsString("name=\"prompt\"")))
+              .andExpect(content().string(containsString("name=\"model\"")))
+              .andRespond(withSuccess("""
+                      {"created": 3, "data": [{"b64_json": "aGk="}],
+                       "usage": {"input_tokens": 400, "output_tokens": 4160, "total_tokens": 4560,
+                                 "input_tokens_details": {"text_tokens": 12, "image_tokens": 388}}}
+                      """, MediaType.APPLICATION_JSON));
+
+        ImageResponse resp = provider.editImages(ImageRequest.builder()
+                .model("gpt-image-1").prompt("put both in one picture")
+                .images(java.util.List.of(new ImageRequest.ImageFile(new byte[] {1}, "a.png", "image/png"),
+                        new ImageRequest.ImageFile(new byte[] {2}, "b.png", "image/png")))
+                .mask(new ImageRequest.ImageFile(new byte[] {3}, "m.png", "image/png"))
+                .build());
+
+        server.verify();
+        assertThat(resp.getUsage().imageInputTokens()).isEqualTo(388);
+    }
+
+    @Test
+    void aVariationSendsOneImageAndNoPrompt() {
+        server.expect(requestTo("https://api.openai.com/v1/images/variations"))
+              .andExpect(content().string(containsString("name=\"image\"; filename=\"a.png\"")))
+              .andExpect(content().string(not(containsString("name=\"prompt\""))))
+              .andExpect(content().string(containsString("256x256")))
+              .andRespond(withSuccess("""
+                      {"created": 4, "data": [{"url": "https://files.example/v.png"}]}
+                      """, MediaType.APPLICATION_JSON));
+
+        ImageResponse resp = provider.createImageVariations(ImageRequest.builder()
+                .model("dall-e-2").size("256x256")
+                .images(java.util.List.of(new ImageRequest.ImageFile(new byte[] {1}, "a.png", "image/png")))
+                .build());
+
+        server.verify();
+        assertThat(resp.getData()).singleElement().satisfies(i -> assertThat(i.url()).isNotNull());
     }
 }
