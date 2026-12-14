@@ -48,7 +48,7 @@ public class BudgetCap {
     private String workspaceId;
     private String apiKeyId;
     /**
-     * — the environment of the workspace this budget covers: the spend of that environment's API keys. Null
+     * The environment of the workspace this budget covers: the spend of that environment's API keys. Null
      * for the whole workspace.
      */
     private String environmentId;
