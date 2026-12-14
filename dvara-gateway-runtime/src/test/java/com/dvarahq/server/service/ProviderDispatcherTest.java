@@ -905,6 +905,23 @@ class ProviderDispatcherTest {
     }
 
     @Test
+    void editsAndVariations_goOnlyToAProviderThatServesThatOperation() {
+        LlmProvider generatesOnly = mock(LlmProvider.class);
+        when(generatesOnly.supportsImageGeneration("dall-e-3")).thenReturn(true);
+        var request = com.dvarahq.core.model.ImageRequest.builder().model("dall-e-3").prompt("x").build();
+        ProviderDispatcher dispatcher = dispatcher(List.of(generatesOnly));
+
+        assertThatThrownBy(() -> dispatcher.editImages(request))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"));
+        assertThatThrownBy(() -> dispatcher.createImageVariations(request))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"));
+        verify(generatesOnly, never()).editImages(any());
+        verify(generatesOnly, never()).createImageVariations(any());
+    }
+
+    @Test
     void aProviderThatDoesNotOverrideImages_refusesThem() {
         LlmProvider plain = new LlmProvider() {
             @Override public String name() { return "plain"; }
@@ -915,6 +932,14 @@ class ProviderDispatcherTest {
         assertThat(plain.supportsImageGeneration("gpt-image-1")).isFalse();
         assertThatThrownBy(() -> plain.generateImages(
                 com.dvarahq.core.model.ImageRequest.builder().model("gpt-image-1").build()))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThat(plain.supportsImageEdit("gpt-image-1")).isFalse();
+        assertThat(plain.supportsImageVariation("dall-e-2")).isFalse();
+        assertThatThrownBy(() -> plain.editImages(
+                com.dvarahq.core.model.ImageRequest.builder().model("gpt-image-1").build()))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> plain.createImageVariations(
+                com.dvarahq.core.model.ImageRequest.builder().model("dall-e-2").build()))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 

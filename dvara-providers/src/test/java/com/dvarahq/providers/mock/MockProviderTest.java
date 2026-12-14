@@ -658,4 +658,16 @@ class MockProviderTest {
                 .model("mock/image").prompt("a cat").responseFormat("url").build());
         assertThat(asUrls.getData()).singleElement().satisfies(i -> assertThat(i.url()).startsWith("https://mock.invalid/"));
     }
+
+    @Test
+    void editsAndVariations_returnTheNumberAskedFor() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        var input = java.util.List.of(new com.dvarahq.core.model.ImageRequest.ImageFile(new byte[] {1}, "a.png", "image/png"));
+        assertThat(provider.supportsImageEdit("mock/image")).isTrue();
+        assertThat(provider.supportsImageVariation("mock/image")).isTrue();
+        assertThat(provider.editImages(com.dvarahq.core.model.ImageRequest.builder()
+                .model("mock/image").prompt("brighter").n(2).images(input).build()).getData()).hasSize(2);
+        assertThat(provider.createImageVariations(com.dvarahq.core.model.ImageRequest.builder()
+                .model("mock/image").images(input).build()).getData()).hasSize(1);
+    }
 }

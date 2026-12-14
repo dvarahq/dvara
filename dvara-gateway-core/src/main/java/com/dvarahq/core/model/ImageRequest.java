@@ -18,13 +18,18 @@ package com.dvarahq.core.model;
 import lombok.Builder;
 import lombok.Data;
 
-/** A call to a provider's image API: a generation from a prompt. The fields a model does not take are null. */
+import java.util.List;
+
+/**
+ * A call to a provider's image API: a generation from a prompt, an edit of one or more images (with an optional
+ * mask), or variations of one image. The fields a kind of call or a model does not take are null.
+ */
 @Data
 @Builder(toBuilder = true)
 public class ImageRequest {
     /** The image model, such as {@code gpt-image-1} or {@code dall-e-3}. */
     private String model;
-    /** What to draw. */
+    /** What to draw or change. Null for variations, which take no prompt. */
     private String prompt;
     /** How many images to return; null leaves it to the provider. */
     private Integer n;
@@ -42,4 +47,12 @@ public class ImageRequest {
     private String background;
     /** The caller's end-user id, relayed. */
     private String user;
+    /** The images to edit, or the one image to vary. Null for a generation. */
+    private List<ImageFile> images;
+    /** Where an edit may change the image; null for none. */
+    private ImageFile mask;
+
+    /** An uploaded image: its bytes, the name it was sent with, and its media type. */
+    public record ImageFile(byte[] bytes, String filename, String contentType) {
+    }
 }

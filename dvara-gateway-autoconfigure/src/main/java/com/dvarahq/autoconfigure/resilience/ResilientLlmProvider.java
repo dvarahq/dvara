@@ -136,6 +136,16 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsImageEdit(String model) {
+        return delegate.supportsImageEdit(model);
+    }
+
+    @Override
+    public boolean supportsImageVariation(String model) {
+        return delegate.supportsImageVariation(model);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }
@@ -158,6 +168,16 @@ public class ResilientLlmProvider implements LlmProvider {
     @Override
     public com.dvarahq.core.model.ImageResponse generateImages(com.dvarahq.core.model.ImageRequest request) {
         return executeWithResilience(() -> delegate.generateImages(request), false);
+    }
+
+    @Override
+    public com.dvarahq.core.model.ImageResponse editImages(com.dvarahq.core.model.ImageRequest request) {
+        return executeWithResilience(() -> delegate.editImages(request), false);
+    }
+
+    @Override
+    public com.dvarahq.core.model.ImageResponse createImageVariations(com.dvarahq.core.model.ImageRequest request) {
+        return executeWithResilience(() -> delegate.createImageVariations(request), false);
     }
 
     @Override

@@ -37,12 +37,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -53,8 +57,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code POST /v1/images/generations}. The prompt runs through the same policy, PII and guardrail checks as a
- * chat call, via {@link ChatExecutionService#prepare}, and the governed prompt is what the model draws from.
+ * {@code POST /v1/images/generations}, {@code /v1/images/edits} and {@code /v1/images/variations}. The prompt and
+ * any images the caller sends run through the same policy, PII and guardrail checks as a chat call, via
+ * {@link ChatExecutionService#prepare}: an image goes in as an image part of the message, as in a vision chat. The
+ * governed prompt is what the model works from.
  *
  * <p>The call is metered as images: the usage row carries how many, at what size and quality, and the tokens
  * for the models that bill in them. The audit record carries the parameters and a SHA-256 of each image the
@@ -62,7 +68,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/v1")
-@Tag(name = "Images", description = "Image generation")
+@Tag(name = "Images", description = "Image generation, edits and variations")
 public class ImagesController {
 
     /** The model OpenAI uses when the request names none. */
@@ -126,6 +132,153 @@ public class ImagesController {
         }
     }
 
+    @PostMapping(value = "/images/edits", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Edit images", description = "Returns images edited from one or more images and a prompt.")
+    @ApiResponse(responseCode = "200", description = "Images returned")
+    @ApiResponse(responseCode = "400", description = "Invalid request or no provider available")
+    @ApiResponse(responseCode = "403", description = "Blocked by policy, PII or guardrail enforcement")
+    @ApiResponse(responseCode = "402", description = "Budget cap or per-call cost ceiling exceeded")
+    public ResponseEntity<ImagesResponse> edits(MultipartHttpServletRequest multipart,
+                                                HttpServletResponse httpResponse) {
+        String prompt = param(multipart, "prompt");
+        if (prompt == null) {
+            throw new GatewayException("INVALID_REQUEST", "prompt is required");
+        }
+        List<ImageRequest.ImageFile> images = new ArrayList<>(files(multipart, "image"));
+        images.addAll(files(multipart, "image[]"));
+        if (images.isEmpty()) {
+            throw new GatewayException("INVALID_REQUEST", "image is required");
+        }
+        List<ImageRequest.ImageFile> masks = files(multipart, "mask");
+        ImageRequest.ImageFile mask = masks.isEmpty() ? null : masks.getFirst();
+        ImageRequest request = baseRequest(multipart)
+                .prompt(prompt)
+                .quality(param(multipart, "quality"))
+                .outputFormat(param(multipart, "output_format"))
+                .background(param(multipart, "background"))
+                .images(images)
+                .mask(mask)
+                .build();
+        return governedCall(multipart, httpResponse, request, "edit", dispatcher::editImages);
+    }
+
+    @PostMapping(value = "/images/variations", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Vary an image", description = "Returns variations of one image.")
+    @ApiResponse(responseCode = "200", description = "Images returned")
+    @ApiResponse(responseCode = "400", description = "Invalid request or no provider available")
+    @ApiResponse(responseCode = "403", description = "Blocked by policy, PII or guardrail enforcement")
+    @ApiResponse(responseCode = "402", description = "Budget cap or per-call cost ceiling exceeded")
+    public ResponseEntity<ImagesResponse> variations(MultipartHttpServletRequest multipart,
+                                                     HttpServletResponse httpResponse) {
+        List<ImageRequest.ImageFile> images = files(multipart, "image");
+        if (images.size() != 1) {
+            throw new GatewayException("INVALID_REQUEST", "exactly one image is required");
+        }
+        ImageRequest request = baseRequest(multipart).images(images).build();
+        return governedCall(multipart, httpResponse, request, "variation", dispatcher::createImageVariations);
+    }
+
+    /**
+     * Runs an edit or a variation through the checks: the prompt, if any, as text, and each image as an image part
+     * of the same message. The governed prompt goes on; the images go on as sent, because a check that objects to
+     * an image refuses the call rather than changing the image.
+     */
+    private ResponseEntity<ImagesResponse> governedCall(HttpServletRequest httpRequest,
+                                                        HttpServletResponse httpResponse, ImageRequest request,
+                                                        String operation,
+                                                        java.util.function.Function<ImageRequest, ImageResponse> call) {
+        String traceId = (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
+        List<ContentBlock> content = new ArrayList<>();
+        if (request.getPrompt() != null) {
+            content.add(new ContentBlock.TextBlock(request.getPrompt()));
+        }
+        for (ImageRequest.ImageFile image : request.getImages()) {
+            content.add(new ContentBlock.ImageBlock(image.contentType(),
+                    Base64.getEncoder().encodeToString(image.bytes())));
+        }
+        ChatRequest governanceView = ChatRequest.builder()
+                .model(request.getModel())
+                .messages(List.of(MultimodalMessage.builder().role("user").content(content).build()))
+                .build();
+        ChatExecutionService.Prepared prep =
+                chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
+        FilterContext ctx = prep.ctx();
+        try {
+            ImageRequest internal = request.toBuilder()
+                    .model(prep.request().getModel())
+                    .prompt(request.getPrompt() == null ? null : governedPrompt(prep.request(), request.getPrompt()))
+                    .build();
+            ImageResponse resp = call.apply(internal);
+            int imageInputTokens = resp.getUsage() != null ? resp.getUsage().imageInputTokens() : 0;
+            record(httpRequest, prep.request(), operation, internal, resp, imageInputTokens);
+            return ResponseEntity.ok()
+                    .header(TraceIdFilter.HEADER, traceId)
+                    .body(external(resp));
+        } finally {
+            chatExecutionService.releasePriority(ctx);
+        }
+    }
+
+    /** The fields an edit and a variation share, with OpenAI's default model when none is named. */
+    private static ImageRequest.ImageRequestBuilder baseRequest(MultipartHttpServletRequest multipart) {
+        String model = param(multipart, "model");
+        String n = param(multipart, "n");
+        Integer count;
+        try {
+            count = n == null ? null : Integer.valueOf(n);
+        } catch (NumberFormatException e) {
+            throw new GatewayException("INVALID_REQUEST", "n must be a whole number");
+        }
+        return ImageRequest.builder()
+                .model(model == null ? DEFAULT_MODEL : model)
+                .n(count)
+                .size(param(multipart, "size"))
+                .responseFormat(param(multipart, "response_format"))
+                .user(param(multipart, "user"));
+    }
+
+    private static String param(MultipartHttpServletRequest multipart, String name) {
+        String value = multipart.getParameter(name);
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    /**
+     * The images sent under {@code name}. Each must be a PNG, JPEG or WebP image, as the Images API takes, known by
+     * its bytes rather than the type the client declared.
+     */
+    static List<ImageRequest.ImageFile> files(MultipartHttpServletRequest multipart, String name) {
+        List<ImageRequest.ImageFile> out = new ArrayList<>();
+        for (MultipartFile file : multipart.getFiles(name)) {
+            byte[] bytes;
+            try {
+                bytes = file.getBytes();
+            } catch (IOException e) {
+                throw new GatewayException("INVALID_REQUEST", "the uploaded " + name + " could not be read");
+            }
+            String type = imageType(bytes);
+            if (type == null) {
+                throw new GatewayException("INVALID_REQUEST", name + " must be a PNG, JPEG or WebP image");
+            }
+            out.add(new ImageRequest.ImageFile(bytes, file.getOriginalFilename(), type));
+        }
+        return out;
+    }
+
+    /** The media type of a PNG, JPEG or WebP image by its first bytes; null for anything else. */
+    static String imageType(byte[] b) {
+        if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+            return "image/png";
+        }
+        if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
+            return "image/jpeg";
+        }
+        if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
+            return "image/webp";
+        }
+        return null;
+    }
+
     /**
      * Meters the call and leaves its audit fields for the record of the response. {@code imageInputTokens} is the
      * part of the input tokens that encoded the caller's images, where the provider said.
@@ -165,6 +318,13 @@ public class ImagesController {
         putIfSet(fields, "response_format", sent.getResponseFormat());
         putIfSet(fields, "output_format", sent.getOutputFormat());
         putIfSet(fields, "background", sent.getBackground());
+        if (sent.getImages() != null && !sent.getImages().isEmpty()) {
+            // What the caller sent, by hash, so a disputed edit can be matched to its input without storing it.
+            fields.put("input_image_sha256", sent.getImages().stream().map(i -> sha256(i.bytes())).toList());
+            if (sent.getMask() != null) {
+                fields.put("mask_sha256", sha256(sent.getMask().bytes()));
+            }
+        }
         fields.putAll(units.asMap());
         List<String> hashes = new ArrayList<>();
         int asUrls = 0;

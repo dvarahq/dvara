@@ -21,7 +21,12 @@ import com.dvarahq.providers.support.ProviderErrors;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 import java.util.LinkedHashMap;
@@ -69,6 +74,67 @@ final class OpenAiImages {
                 })
                 .body(OaiImagesResponse.class);
         return toResponse(oai);
+    }
+
+    /**
+     * An edit or a variation: multipart, as OpenAI takes them. One image goes as {@code image}; several, which
+     * only the gpt-image models take, as {@code image[]}. A variation sends no prompt.
+     */
+    static ImageResponse multipart(RestClient restClient, String label, String uri, Object[] uriVars,
+                                   ImageRequest request, String bodyModel, String what) {
+        // A plain multi-value map of parts: the form converter writes it, with no reactive types on the class path.
+        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+        if (bodyModel != null) {
+            parts.add("model", bodyModel);
+        }
+        if (request.getPrompt() != null) {
+            parts.add("prompt", request.getPrompt());
+        }
+        List<ImageRequest.ImageFile> images = request.getImages() != null ? request.getImages() : List.of();
+        String field = images.size() > 1 ? "image[]" : "image";
+        for (ImageRequest.ImageFile image : images) {
+            filePart(parts, field, image);
+        }
+        if (request.getMask() != null) {
+            filePart(parts, "mask", request.getMask());
+        }
+        textPart(parts, "n", request.getN());
+        textPart(parts, "size", request.getSize());
+        textPart(parts, "quality", request.getQuality());
+        textPart(parts, "response_format", request.getResponseFormat());
+        textPart(parts, "output_format", request.getOutputFormat());
+        textPart(parts, "background", request.getBackground());
+        textPart(parts, "user", request.getUser());
+
+        OaiImagesResponse oai = restClient.post()
+                .uri(uri, uriVars)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(parts)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal(label, res, label + " " + what + " error");
+                })
+                .body(OaiImagesResponse.class);
+        return toResponse(oai);
+    }
+
+    private static void filePart(MultiValueMap<String, Object> parts, String name, ImageRequest.ImageFile file) {
+        String filename = file.filename() != null && !file.filename().isBlank() ? file.filename() : "image.png";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(file.contentType() != null
+                ? MediaType.parseMediaType(file.contentType()) : MediaType.APPLICATION_OCTET_STREAM);
+        parts.add(name, new HttpEntity<>(new ByteArrayResource(file.bytes()) {
+            @Override
+            public String getFilename() {
+                return filename;
+            }
+        }, headers));
+    }
+
+    private static void textPart(MultiValueMap<String, Object> parts, String name, Object value) {
+        if (value != null && !(value instanceof String s && s.isBlank())) {
+            parts.add(name, String.valueOf(value));
+        }
     }
 
     static ImageResponse toResponse(OaiImagesResponse oai) {
