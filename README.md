@@ -174,7 +174,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, Voyage AI, Jina AI and Nomic for embeddings, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI, Baidu ERNIE (Qianfan) and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, Voyage AI, Jina AI and Nomic for embeddings, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -292,7 +292,13 @@ providers:
 | Tavily (web search only, `TAVILY_API_KEY`) | — | — | — | — | — |
 | Databricks Model Serving | ✅ | ✅ | ✅ | ✅ | — |
 | Amazon SageMaker AI | ✅ | ✅ | ✅ | ✅ | — |
+| Baidu ERNIE (Qianfan) | ✅ | — | ✅ | — | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
+
+Baidu ERNIE uses Qianfan's OpenAI-compatible API with a Qianfan API Key (`QIANFAN_API_KEY`), and serves `ernie-*`
+chat models and the `embedding-*`, `bge-*` and `tao-*` embedding models. With `QIANFAN_AUTH=access-token` it uses the
+older ERNIE API instead, signed in with an access token fetched from `QIANFAN_CLIENT_ID` and `QIANFAN_CLIENT_SECRET`
+and renewed before it expires; that API takes text chat only, with no tools, images or embeddings.
 
 Embedding hosts serve `/v1/embeddings` only, and a chat call routed to one is refused. Ask for a model by its own
 name or with the type as a prefix. They embed text only. Nomic is asked to embed for `search_document`, its own

@@ -192,6 +192,16 @@ dvara:
       nomic:
         enabled: ${NOMIC_ENABLED:false}
         api-key: ${NOMIC_API_KEY:}
+      ernie:
+        enabled: ${QIANFAN_ENABLED:false}
+        # Qianfan's API Key (api-key mode, the default): https://qianfan.baidubce.com/v2
+        api-key: ${QIANFAN_API_KEY:}
+        # api-key or access-token. access-token signs in to the older ERNIE API (https://aip.baidubce.com) with an
+        # access token fetched from client-id and client-secret (also read as provider.ernie.client-secret).
+        auth: ${QIANFAN_AUTH:}
+        app-id: ${QIANFAN_APP_ID:}
+        client-id: ${QIANFAN_CLIENT_ID:}
+        client-secret: ${QIANFAN_CLIENT_SECRET:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
