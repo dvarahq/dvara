@@ -48,6 +48,7 @@ import com.dvarahq.providers.vertexai.VertexAiProvider;
 import com.dvarahq.providers.vertexai.VertexAnthropicProvider;
 import com.dvarahq.providers.vllm.VllmProvider;
 import com.dvarahq.providers.databricks.DatabricksProvider;
+import com.dvarahq.providers.sagemaker.SageMakerProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
@@ -204,6 +205,9 @@ public class ProviderFactory {
                 bedrock.setPromptCacheMarker(props.getProviders().getBedrock().isPromptCacheMarker());
                 yield bedrock;
             }
+            case "sagemaker" -> new SageMakerProvider(secret(),
+                    blank(spec.region()) ? props.getProviders().getSagemaker().getRegion() : spec.region().trim(),
+                    wiring.tlsOnly(type, base));
             case "vertex-ai" -> {
                 GatewayProperties.VertexAiConfig cfg = props.getProviders().getVertexAi();
                 String project = blank(spec.project()) ? cfg.getProject() : spec.project().trim();

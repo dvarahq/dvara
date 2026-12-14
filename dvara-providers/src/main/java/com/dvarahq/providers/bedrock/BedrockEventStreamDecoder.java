@@ -37,8 +37,10 @@ import java.util.zip.CRC32;
  * <p>Reads one frame at a time off the response stream, never the whole body, and reports a
  * corrupted, truncated or implausibly sized frame as an {@link IOException} rather than serving
  * whatever bytes were there.
+ *
+ * <p>Public because SageMaker's response streams use the same framing.
  */
-final class BedrockEventStreamDecoder {
+public final class BedrockEventStreamDecoder {
 
     /** Bedrock responses are far smaller; a length past this is corruption, not a large frame. */
     static final int MAX_FRAME_BYTES = 16 * 1024 * 1024;
@@ -46,16 +48,16 @@ final class BedrockEventStreamDecoder {
     private static final int TRAILER_BYTES = 4;
 
     /** One decoded frame: the headers that matter, and the payload as sent. */
-    record Frame(String messageType, String eventType, String exceptionType, String errorCode,
+    public record Frame(String messageType, String eventType, String exceptionType, String errorCode,
                  String errorMessage, String contentType, byte[] payload, Map<String, String> stringHeaders) {
-        boolean isEvent() { return "event".equals(messageType); }
-        boolean isException() { return "exception".equals(messageType); }
-        boolean isError() { return "error".equals(messageType); }
+        public boolean isEvent() { return "event".equals(messageType); }
+        public boolean isException() { return "exception".equals(messageType); }
+        public boolean isError() { return "error".equals(messageType); }
     }
 
     private final InputStream in;
 
-    BedrockEventStreamDecoder(InputStream in) {
+    public BedrockEventStreamDecoder(InputStream in) {
         this.in = in;
     }
 
@@ -63,7 +65,7 @@ final class BedrockEventStreamDecoder {
      * The next frame, or {@code null} at a clean end of stream — end of input exactly on a frame
      * boundary. End of input anywhere else is a truncated frame and throws.
      */
-    Frame next() throws IOException {
+    public Frame next() throws IOException {
         byte[] prelude = new byte[PRELUDE_BYTES];
         int got = readUpTo(prelude);
         if (got == 0) {

@@ -139,6 +139,8 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.tavily.api-key" -> properties.getProviders().getTavily().getApiKey();
             case "provider.databricks.api-key" -> properties.getProviders().getDatabricks().getApiKey();
             case "provider.databricks.client-secret" -> properties.getProviders().getDatabricks().getClientSecret();
+            case "provider.sagemaker.access-key" -> properties.getProviders().getSagemaker().getAccessKey();
+            case "provider.sagemaker.secret-key" -> properties.getProviders().getSagemaker().getSecretKey();
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();
             case "provider.vertex-ai.credentials" -> properties.getProviders().getVertexAi().getCredentials();

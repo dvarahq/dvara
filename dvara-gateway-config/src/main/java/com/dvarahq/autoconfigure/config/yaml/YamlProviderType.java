@@ -67,6 +67,7 @@ public enum YamlProviderType {
     DATABRICKS("databricks", Switch.API_KEY, true, true),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
+    SAGEMAKER("sagemaker", Switch.ENABLED, false, false),
     VERTEX_AI("vertex-ai", Switch.ENABLED, true, false),
     VERTEX_ANTHROPIC("vertex-anthropic", Switch.ENABLED, true, false),
     MOCK("mock", Switch.ENABLED, false, false);
@@ -181,7 +182,7 @@ public enum YamlProviderType {
                     putIfNotBlank(props, p + "project", entry.getProject());
                     putIfNotBlank(props, p + "location", entry.getRegion());
                     putIfNotBlank(props, p + "credentials-file", entry.getCredentialsFile());
-                } else if (this == BEDROCK) {
+                } else if (this == BEDROCK || this == SAGEMAKER) {
                     putIfNotBlank(props, p + "access-key", entry.getAccessKey());
                     putIfNotBlank(props, p + "secret-key", entry.getSecretKey());
                     putIfNotBlank(props, p + "region", entry.getRegion());
