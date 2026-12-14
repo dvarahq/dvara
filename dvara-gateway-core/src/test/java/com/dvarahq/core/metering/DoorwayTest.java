@@ -40,6 +40,8 @@ class DoorwayTest {
             "/v1/audio/speech, AUDIO",
             "/v1/audioX, OTHER",
             "/v1/audio/transcriptions, AUDIO",
+            "/v1/search, SEARCH",
+            "/v1/searchX, OTHER",
             "/v1/batches/batch_1/cancel, BATCHES",
             "/v1/models, OTHER",
             "/v1/messagesX, OTHER",

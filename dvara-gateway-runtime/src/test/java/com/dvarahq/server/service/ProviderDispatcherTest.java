@@ -132,6 +132,58 @@ class ProviderDispatcherTest {
     }
 
     @Test
+    void search_goesToTheFirstProviderThatSearchesWithTheModel_andAModelNobodySearchesWithIsRefused() {
+        LlmProvider chatOnly = mock(LlmProvider.class);
+        LlmProvider searcher = mock(LlmProvider.class);
+        when(chatOnly.name()).thenReturn("groq");
+        when(searcher.name()).thenReturn("tavily");
+        when(searcher.supportsSearch("tavily/search")).thenReturn(true);
+        com.dvarahq.core.model.SearchResponse found = new com.dvarahq.core.model.SearchResponse(
+                List.of(), null, List.of());
+        when(searcher.search(any())).thenReturn(found);
+        ProviderDispatcher dispatcher = dispatcher(List.of(chatOnly, searcher));
+
+        com.dvarahq.core.model.SearchRequest request = com.dvarahq.core.model.SearchRequest.builder()
+                .model("tavily/search").query("q").build();
+        assertThat(dispatcher.search(request)).isSameAs(found);
+        verify(chatOnly, never()).search(any());
+
+        assertThatThrownBy(() -> dispatcher.search(request.toBuilder().model("gpt-4o").build()))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"))
+                .hasMessageContaining("gpt-4o");
+    }
+
+    @Test
+    void aProviderWithoutSearchRefusesIt() {
+        LlmProvider plain = new LlmProvider() {
+            @Override
+            public String name() {
+                return "plain";
+            }
+
+            @Override
+            public boolean supports(com.dvarahq.core.model.ChatRequest request) {
+                return true;
+            }
+
+            @Override
+            public com.dvarahq.core.model.ChatResponse chat(com.dvarahq.core.model.ChatRequest request) {
+                return null;
+            }
+
+            @Override
+            public com.dvarahq.core.provider.ProviderCapabilities capabilities() {
+                return null;
+            }
+        };
+        assertThat(plain.supportsSearch("anything")).isFalse();
+        assertThatThrownBy(() -> plain.search(com.dvarahq.core.model.SearchRequest.builder().model("m").build()))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("plain");
+    }
+
+    @Test
     void chat_emptyProviderList_throwsGatewayException() {
         ProviderDispatcher dispatcher = dispatcher(List.of());
 

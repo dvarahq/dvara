@@ -63,6 +63,12 @@ public class AuditResponseFilter extends OncePerRequestFilter {
     /** Set by the transcription endpoint: the model, language, duration and a SHA-256 of the audio, for this record. */
     public static final String ATTR_AUDIO = "gateway.audit.audio";
 
+    /**
+     * Set by the search endpoint: a SHA-256 of the query, the domain lists, the result count and the result URLs,
+     * for this record. Never the query or the snippets.
+     */
+    public static final String ATTR_SEARCH = "gateway.audit.search";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -105,6 +111,8 @@ public class AuditResponseFilter extends OncePerRequestFilter {
             putIfPresent(payload, "speech", request.getAttribute(ATTR_SPEECH));
             // A transcription's parameters and a hash of the audio, never the audio or the transcript.
             putIfPresent(payload, "audio", request.getAttribute(ATTR_AUDIO));
+            // A search's query hash, domain lists and result URLs, never the query or the snippets.
+            putIfPresent(payload, "search", request.getAttribute(ATTR_SEARCH));
             // Whether the answer came from the response cache, and on a hit how close the cached request was,
             // so a disputed cached answer can be explained from the record.
             putIfPresent(payload, "cache_status", request.getAttribute(AccessLogFilter.ATTR_CACHE_STATUS));

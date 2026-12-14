@@ -162,6 +162,16 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsSearch(String model) {
+        return delegate.supportsSearch(model);
+    }
+
+    @Override
+    public com.dvarahq.core.model.SearchResponse search(com.dvarahq.core.model.SearchRequest request) {
+        return executeWithResilience(() -> delegate.search(request), false);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }

@@ -49,6 +49,23 @@ class ModelsControllerTest {
     ProviderDispatcher dispatcher;
 
     @Test
+    void getModels_aSearchModelSaysSo_andOtherModelsLeaveTheFlagOut() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("perplexity");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, false, false, false, false, 64_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("perplexity/search", "perplexity", 1L), new ModelInfo("perplexity/sonar", "perplexity", 1L)));
+        when(provider.supportsSearch("perplexity/search")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='perplexity/search')].capabilities.supports_search").value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='perplexity/sonar')].capabilities.supports_search").isEmpty());
+    }
+
+    @Test
     void getModels_returns200WithExpectedStructure() throws Exception {
         LlmProvider openai = openaiProvider();
         when(dispatcher.allProviders()).thenReturn(List.of(openai));

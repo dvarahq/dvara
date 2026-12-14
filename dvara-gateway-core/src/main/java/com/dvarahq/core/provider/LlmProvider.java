@@ -25,6 +25,8 @@ import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.model.RerankRequest;
 import com.dvarahq.core.model.RerankResponse;
+import com.dvarahq.core.model.SearchRequest;
+import com.dvarahq.core.model.SearchResponse;
 import com.dvarahq.core.model.SpeechRequest;
 import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
@@ -112,6 +114,16 @@ public interface LlmProvider {
 
     default TranscriptionResponse transcribe(TranscriptionRequest request) {
         throw new UnsupportedOperationException("Transcription not supported by provider: " + name());
+    }
+
+    /** Whether this provider searches the web with {@code model}. */
+    default boolean supportsSearch(String model) {
+        return false;
+    }
+
+    /** The results of a web search for {@code request}. */
+    default SearchResponse search(SearchRequest request) {
+        throw new UnsupportedOperationException("Search not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {
