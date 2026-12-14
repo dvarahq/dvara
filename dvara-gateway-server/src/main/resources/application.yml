@@ -187,6 +187,16 @@ dvara:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
         structured-outputs: ${OLLAMA_STRUCTURED_OUTPUTS:true}
+      # Models served by a Databricks workspace, asked for as databricks/<serving endpoint>. Sign in with a personal
+      # access token, or with a service principal's OAuth (DATABRICKS_AUTH=oauth, DATABRICKS_CLIENT_ID and
+      # DATABRICKS_CLIENT_SECRET).
+      databricks:
+        enabled: ${DATABRICKS_ENABLED:false}
+        api-key: ${DATABRICKS_API_KEY:}
+        base-url: ${DATABRICKS_BASE_URL:}
+        auth: ${DATABRICKS_AUTH:token}
+        client-id: ${DATABRICKS_CLIENT_ID:}
+        client-secret: ${DATABRICKS_CLIENT_SECRET:}
       bedrock:
         enabled: ${BEDROCK_ENABLED:false}
         access-key: ${AWS_ACCESS_KEY_ID:}

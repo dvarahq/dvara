@@ -73,6 +73,7 @@ public class GatewayProperties {
         private ProviderConfig tavily       = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
+        private DatabricksConfig databricks = new DatabricksConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
         /**
          * {@code dvara.llm-gateway.providers.vertex-anthropic}: Anthropic's models on Vertex AI, with the same settings
@@ -261,6 +262,26 @@ public class GatewayProperties {
          * follows a schema from 0.5; turn this off for an older one.
          */
         private boolean structuredOutputs = true;
+    }
+
+    /**
+     * {@code dvara.llm-gateway.providers.databricks}: models served by a Databricks workspace's serving endpoints,
+     * asked for as {@code databricks/<endpoint>}.
+     */
+    @Data
+    public static class DatabricksConfig {
+        /** Registers the provider with no token in configuration: for OAuth, or a token kept only in a secret store. */
+        private boolean enabled;
+        /** A personal access token, sent as {@code Authorization: Bearer}. */
+        private String apiKey;
+        /** The workspace URL, for example {@code https://adb-123.4.azuredatabricks.net}. Required. */
+        private String baseUrl;
+        /** {@code token} (the default), a personal access token, or {@code oauth}, a service principal's OAuth sign-in. */
+        private String auth;
+        /** OAuth only: the service principal's client id. */
+        private String clientId;
+        /** OAuth only: the service principal's secret, read as the secret {@code provider.databricks.client-secret}. */
+        private String clientSecret;
     }
 
     @Data

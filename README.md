@@ -174,7 +174,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -244,6 +244,19 @@ providers:
     api_key: ${AZURE_AI_API_KEY}   # or auth: entra, as above
 ```
 
+Databricks Model Serving calls a model served by your workspace's serving endpoint, asked for as
+`databricks/<endpoint>`; an embedding endpoint answers `/v1/embeddings` the same way. It signs in with a personal
+access token, or with `DATABRICKS_AUTH=oauth`, a service principal's OAuth sign-in from `DATABRICKS_CLIENT_ID` and
+`DATABRICKS_CLIENT_SECRET`, whose token is kept and renewed five minutes before it expires. Streams report no usage,
+so they are counted on the token estimate.
+
+```yaml
+providers:
+  - type: databricks
+    base_url: https://adb-1234567890123456.7.azuredatabricks.net
+    api_key: ${DATABRICKS_TOKEN}
+```
+
 | Provider | Streaming | Vision | Tool calls | Structured outputs | Batch |
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenAI, Azure OpenAI | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -263,6 +276,7 @@ providers:
 | Perplexity | ✅ | — | — | — | — |
 | ElevenLabs (speech only, `ELEVENLABS_API_KEY`) | — | — | — | — | — |
 | Tavily (web search only, `TAVILY_API_KEY`) | — | — | — | — | — |
+| Databricks Model Serving | ✅ | ✅ | ✅ | ✅ | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
 
 ### Speech to text

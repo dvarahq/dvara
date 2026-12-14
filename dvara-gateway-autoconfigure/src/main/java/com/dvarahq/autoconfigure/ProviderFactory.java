@@ -47,6 +47,7 @@ import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
 import com.dvarahq.providers.vertexai.VertexAnthropicProvider;
 import com.dvarahq.providers.vllm.VllmProvider;
+import com.dvarahq.providers.databricks.DatabricksProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.client.RestClient;
 
@@ -160,6 +161,12 @@ public class ProviderFactory {
                     throw new IllegalArgumentException("vLLM needs a base URL.");
                 }
                 yield new VllmProvider(secret(), url, keyed(type, base));
+            }
+            case "databricks" -> {
+                if (url == null) {
+                    throw new IllegalArgumentException("Databricks needs the workspace URL as its base URL.");
+                }
+                yield new DatabricksProvider(secret(), url, keyed(type, base));
             }
             case "nvidia-nim" -> new NvidiaNimProvider(secret(), or(url, ProviderAutoConfiguration.NVIDIA_NIM_BASE_URL),
                     keyed(type, base));

@@ -78,6 +78,7 @@ public class ModelPrefixRoutingStrategy implements RoutingStrategy {
         map.put("together", "TOGETHER_API_KEY");
         map.put("nim", "NVIDIA_API_KEY");
         map.put("vllm", "VLLM_API_KEY");
+        map.put("databricks/", "DATABRICKS_BASE_URL and DATABRICKS_API_KEY (or DATABRICKS_AUTH=oauth)");
         PREFIX_TO_ENV = Map.copyOf(map);
     }
 

@@ -24,6 +24,8 @@ import com.dvarahq.providers.bedrock.BedrockProvider;
 import com.dvarahq.providers.cerebras.CerebrasProvider;
 import com.dvarahq.providers.chatglm.ChatGlmProvider;
 import com.dvarahq.providers.cohere.CohereProvider;
+import com.dvarahq.providers.databricks.DatabricksOAuthTokens;
+import com.dvarahq.providers.databricks.DatabricksProvider;
 import com.dvarahq.providers.deepinfra.DeepInfraProvider;
 import com.dvarahq.providers.deepseek.DeepSeekProvider;
 import com.dvarahq.providers.fireworks.FireworksProvider;
@@ -610,6 +612,26 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : GROK_BASE_URL;
         RestClient.Builder builder = clientFor("grok", restClientBuilder, secretProvider);
         return new GrokProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(DatabricksProvider.class)
+    @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.databricks.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.databricks.enabled:false}' == 'true' "
+            + "or '${dvara.llm-gateway.providers.databricks.auth:}' == 'oauth') "
+            + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.databricks.base-url:}')")
+    public DatabricksProvider databricksProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.DatabricksConfig cfg = props.getProviders().getDatabricks();
+        if ("oauth".equalsIgnoreCase(cfg.getAuth() == null ? "" : cfg.getAuth().trim())) {
+            RestClient.Builder builder = tlsOnly("databricks", restClientBuilder);
+            // The token client is a copy taken before the base URL is set, so it carries the same TLS and proxy.
+            DatabricksOAuthTokens tokens = new DatabricksOAuthTokens(builder.clone().build(), cfg.getBaseUrl(),
+                    cfg.getClientId(),
+                    workspaceId -> secretProvider.getSecret("provider.databricks.client-secret", workspaceId).orElse(null));
+            return new DatabricksProvider(tokens, cfg.getBaseUrl(), builder);
+        }
+        return new DatabricksProvider(secretProvider, cfg.getBaseUrl(), clientFor("databricks", restClientBuilder, secretProvider));
     }
 
     @Bean
