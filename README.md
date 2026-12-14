@@ -174,7 +174,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -257,6 +257,20 @@ providers:
     api_key: ${DATABRICKS_TOKEN}
 ```
 
+Amazon SageMaker AI calls a model deployed to an endpoint whose container speaks OpenAI's chat API (vLLM, SGLang,
+the Large Model Inference container, or Text Generation Inference's messages API), asked for as
+`sagemaker/<endpoint>`. Calls are signed with AWS SigV4 for the `sagemaker` service, and a stream is read from
+`invocations-response-stream`. An embedding endpoint that takes OpenAI's embeddings body answers `/v1/embeddings`.
+Streams report no usage, so they are counted on the token estimate.
+
+```yaml
+providers:
+  - type: sagemaker
+    region: eu-west-1
+    access_key: ${AWS_ACCESS_KEY_ID}
+    secret_key: ${AWS_SECRET_ACCESS_KEY}
+```
+
 | Provider | Streaming | Vision | Tool calls | Structured outputs | Batch |
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenAI, Azure OpenAI | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -277,6 +291,7 @@ providers:
 | ElevenLabs (speech only, `ELEVENLABS_API_KEY`) | — | — | — | — | — |
 | Tavily (web search only, `TAVILY_API_KEY`) | — | — | — | — | — |
 | Databricks Model Serving | ✅ | ✅ | ✅ | ✅ | — |
+| Amazon SageMaker AI | ✅ | ✅ | ✅ | ✅ | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
 
 ### Speech to text

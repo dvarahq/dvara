@@ -50,6 +50,7 @@ import com.dvarahq.providers.mock.MockScenarioWatcher;
 import com.dvarahq.providers.ollama.OllamaProvider;
 import com.dvarahq.providers.compatible.OpenAiCompatibleInstanceProvider;
 import com.dvarahq.providers.openai.OpenAiProvider;
+import com.dvarahq.providers.sagemaker.SageMakerProvider;
 import com.dvarahq.providers.sambanova.SambaNovaProvider;
 import com.dvarahq.providers.together.TogetherProvider;
 import com.dvarahq.providers.vertexai.VertexAiProvider;
@@ -397,6 +398,16 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         provider.setImageFetcher(imageFetcher(props));
         provider.setPromptCacheMarker(cfg.isPromptCacheMarker());
         return provider;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SageMakerProvider.class)
+    @ConditionalOnProperty(name = "dvara.llm-gateway.providers.sagemaker.enabled", havingValue = "true")
+    public SageMakerProvider sageMakerProvider(GatewayProperties props, SecretProvider secretProvider,
+                                               RestClient.Builder restClientBuilder) {
+        // Signed per request with a key pair, like Bedrock, so TLS only: the quota tracker keys on one api-key.
+        return new SageMakerProvider(secretProvider, props.getProviders().getSagemaker().getRegion(),
+                tlsOnly("sagemaker", restClientBuilder));
     }
 
     /**

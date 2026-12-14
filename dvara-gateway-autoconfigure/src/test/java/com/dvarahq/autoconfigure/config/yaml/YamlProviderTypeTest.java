@@ -88,18 +88,19 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(31);
+        assertThat(registered).hasSize(32);
     }
 
-    /** Two providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
+    /** Three providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
     @Test
     void readsBaseUrl_matchesWhatEachBeanMethodPasses() throws java.io.IOException {
         Map<String, Boolean> fromSource = beanMethodsReadingBaseUrl();
         Map<String, Boolean> table = new TreeMap<>();
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.readsBaseUrl());
         assertThat(table).isEqualTo(fromSource);
-        assertThat(fromSource).containsEntry("anthropic", true).containsEntry("bedrock", false).containsEntry("mock", false);
-        assertThat(fromSource.values().stream().filter(b -> !b).count()).isEqualTo(2);
+        assertThat(fromSource).containsEntry("anthropic", true).containsEntry("bedrock", false).containsEntry("mock", false)
+                .containsEntry("sagemaker", false);
+        assertThat(fromSource.values().stream().filter(b -> !b).count()).isEqualTo(3);
     }
 
     /**

@@ -74,6 +74,7 @@ public class GatewayProperties {
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private DatabricksConfig databricks = new DatabricksConfig();
+        private SageMakerConfig sagemaker   = new SageMakerConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
         /**
          * {@code dvara.llm-gateway.providers.vertex-anthropic}: Anthropic's models on Vertex AI, with the same settings
@@ -282,6 +283,18 @@ public class GatewayProperties {
         private String clientId;
         /** OAuth only: the service principal's secret, read as the secret {@code provider.databricks.client-secret}. */
         private String clientSecret;
+    }
+
+    /**
+     * {@code dvara.llm-gateway.providers.sagemaker}: models deployed to Amazon SageMaker AI endpoints whose container
+     * speaks OpenAI's chat API, asked for as {@code sagemaker/<endpoint>}.
+     */
+    @Data
+    public static class SageMakerConfig {
+        private boolean enabled = false;
+        private String  accessKey;
+        private String  secretKey;
+        private String  region  = "us-east-1";
     }
 
     @Data
