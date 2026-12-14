@@ -8,6 +8,7 @@ apiKeyAuthFilter | com.dvarahq.server.web.ApiKeyAuthFilter
 applicationAvailability | org.springframework.boot.availability.ApplicationAvailabilityBean
 applicationTaskExecutor | org.springframework.core.task.SimpleAsyncTaskExecutor
 applicationTaskExecutorAsyncConfigurer | org.springframework.boot.autoconfigure.task.TaskExecutorConfigurations$ApplicationTaskExecutorAsyncConfigurer
+audioTranscriptionsController | com.dvarahq.server.v1.AudioTranscriptionsController
 auditResponseFilter | com.dvarahq.server.web.AuditResponseFilter
 availabilityProbesHealthEndpointGroupsPostProcessor | org.springframework.boot.health.autoconfigure.actuate.endpoint.AvailabilityProbesHealthEndpointGroupsPostProcessor
 basicErrorController | org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController

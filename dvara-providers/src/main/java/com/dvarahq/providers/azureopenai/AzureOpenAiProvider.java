@@ -291,6 +291,45 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
     }
 
     // -------------------------------------------------------------------------
+    // Speech to text: a deployment named after an OpenAI speech model, as azure/<deployment>
+    // -------------------------------------------------------------------------
+
+    /**
+     * The Audio API version: the gpt-4o transcription deployments are served from 2025-03-01-preview
+     * (https://learn.microsoft.com/en-us/azure/ai-foundry/openai/whisper-quickstart).
+     */
+    private static final String AUDIO_API_VERSION = "2025-03-01-preview";
+
+    /**
+     * An {@code azure/} model whose deployment is named after whisper or a gpt-4o transcription model. Azure names
+     * deployments freely, so this holds only when a deployment is named after its model.
+     */
+    @Override
+    public boolean supportsTranscription(String model) {
+        return model != null && model.startsWith(MODEL_PREFIX) && isOpenAiTranscriptionModel(extractDeployment(model));
+    }
+
+    @Override
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        return openAiTranscription(request);
+    }
+
+    @Override
+    protected String transcriptionsUri() {
+        return "/deployments/{deployment}/audio/transcriptions?api-version={apiVersion}";
+    }
+
+    @Override
+    protected Object[] transcriptionsUriVars(String model) {
+        return new Object[] { extractDeployment(model), AUDIO_API_VERSION };
+    }
+
+    @Override
+    protected String transcriptionModel(String model) {
+        return extractDeployment(model);
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 

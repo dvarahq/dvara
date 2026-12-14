@@ -320,4 +320,22 @@ class ModelsControllerTest {
                 new ModelInfo("claude-3-5-haiku-20241022", "anthropic")));
         return provider;
     }
+
+    @Test
+    void getModels_onlyASpeechModelSaysItSupportsTranscription() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("openai");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, true, true, true, true, 128_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("gpt-4o", "openai", 1700000000L),
+                new ModelInfo("whisper-1", "openai", 1700000000L)));
+        when(provider.supportsTranscription("whisper-1")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='whisper-1')].capabilities.supports_transcription").value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-4o')].capabilities.supports_transcription").isEmpty());
+    }
 }

@@ -162,6 +162,10 @@ dvara:
       elevenlabs:
         enabled: ${ELEVENLABS_ENABLED:false}
         api-key: ${ELEVENLABS_API_KEY:}
+      # Deepgram's speech to text, asked for as deepgram/<model> on /v1/audio/transcriptions. Transcription only.
+      deepgram:
+        enabled: ${DEEPGRAM_ENABLED:false}
+        api-key: ${DEEPGRAM_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

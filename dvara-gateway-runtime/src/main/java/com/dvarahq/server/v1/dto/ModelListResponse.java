@@ -85,5 +85,10 @@ public class ModelListResponse {
         @JsonProperty("supports_speech")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsSpeech;
+
+        /** True for a model {@code /v1/audio/transcriptions} serves; left out for every other model. */
+        @JsonProperty("supports_transcription")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsTranscription;
     }
 }

@@ -202,6 +202,16 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsTranscription(String model) {
+        return delegate.supportsTranscription(model);
+    }
+
+    @Override
+    public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
+        return executeWithResilience(() -> delegate.transcribe(request), false);
+    }
+
+    @Override
     public Iterator<SseChunk> streamChat(ChatRequest request) {
         // Retry wraps only the connection call, NOT iterator consumption
         return executeWithResilience(() -> delegate.streamChat(request), true);

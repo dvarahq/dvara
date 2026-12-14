@@ -115,7 +115,8 @@ public enum ApiKeyScope {
         if (under(path, "/v1/images")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
-        // A speech call sends the caller's text to a provider's model and is billed like a completion, so a key
+        // A speech call sends the caller's text, and a transcription the caller's audio, to a provider's model, and
+        // each is billed like a completion, so a key
         // needs the same scope; a key limited to models or embeddings may not make one.
         if (under(path, "/v1/audio")) {
             return Optional.of(COMPLETIONS_WRITE);

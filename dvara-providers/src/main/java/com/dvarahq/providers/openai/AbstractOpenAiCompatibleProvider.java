@@ -732,6 +732,38 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
      *
      * @param defaultOwner fallback {@code ownedBy} when the upstream omits it
      */
+    // -------------------------------------------------------------------------
+    // Speech to text, for the providers that serve OpenAI's Audio API
+    // -------------------------------------------------------------------------
+
+    /** The path of the transcription operation, relative to the base URL. */
+    protected String transcriptionsUri() {
+        return "/audio/transcriptions";
+    }
+
+    protected Object[] transcriptionsUriVars(String model) {
+        return new Object[0];
+    }
+
+    /** {@code model} as the upstream names it: the caller's model without this provider's routing prefix. */
+    protected String transcriptionModel(String model) {
+        return model;
+    }
+
+    /** Whether {@code model}, without any routing prefix, is one of OpenAI's speech-to-text models. */
+    protected static boolean isOpenAiTranscriptionModel(String model) {
+        return OpenAiTranscriptions.isTranscriptionModel(model);
+    }
+
+    /** A transcription over OpenAI's Audio API; a provider that serves it calls this. */
+    protected com.dvarahq.core.model.TranscriptionResponse openAiTranscription(
+            com.dvarahq.core.model.TranscriptionRequest request) {
+        String upstreamModel = transcriptionModel(request.getModel());
+        return OpenAiTranscriptions.transcribe(restClient, upstreamLabel(), transcriptionsUri(),
+                transcriptionsUriVars(request.getModel()), request, includeModelInBody() ? upstreamModel : null,
+                OpenAiTranscriptions.returnsVerboseJson(upstreamModel));
+    }
+
     protected List<com.dvarahq.core.provider.ModelInfo> listOaiCompatModels(String defaultOwner) {
         try {
             OaiCompatModelList response = restClient.get()

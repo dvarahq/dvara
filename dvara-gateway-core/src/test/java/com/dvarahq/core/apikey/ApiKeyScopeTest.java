@@ -60,6 +60,10 @@ class ApiKeyScopeTest {
         // A moderation call sends text to a provider's model, so it takes the completions scope.
         assertThat(ApiKeyScope.forPath("/v1/moderations")).contains(ApiKeyScope.COMPLETIONS_WRITE);
         assertThat(ApiKeyScope.permits(List.of("embeddings:write"), "/v1/moderations")).isFalse();
+        // A transcription sends the caller's audio to a model, as a completion does.
+        assertThat(ApiKeyScope.forPath("/v1/audio/transcriptions")).contains(ApiKeyScope.COMPLETIONS_WRITE);
+        assertThat(ApiKeyScope.permits(List.of("embeddings:write"), "/v1/audio/transcriptions")).isFalse();
+        assertThat(ApiKeyScope.forPath("/v1/audiox")).isEmpty();
         assertThat(ApiKeyScope.permits(List.of("completions:write"), "/v1/no-family-covers-this")).isTrue();
         assertThat(ApiKeyScope.permits(List.of("completions:write"), "/mcp/servers")).isTrue();
     }

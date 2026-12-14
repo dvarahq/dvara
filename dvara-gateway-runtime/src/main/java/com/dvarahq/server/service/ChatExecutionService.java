@@ -587,6 +587,50 @@ public class ChatExecutionService {
     }
 
     /**
+     * Runs text a model produced, but not as a chat answer, through the output checks a chat answer gets: PII
+     * redaction and the output guardrails. A check that refuses the text throws, as it does for chat; one that
+     * redacts returns the redacted text. Used for a transcript, which is new text the workspace now holds.
+     */
+    public String governOutputText(ChatRequest governedRequest, String text, FilterContext ctx) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        ChatResponse asAnswer = ChatResponse.builder()
+                .model(governedRequest.getModel())
+                .choices(java.util.List.of(ChatResponse.Choice.builder()
+                        .index(0)
+                        .message(com.dvarahq.core.model.MultimodalMessage.assistant(text))
+                        .finishReason("stop")
+                        .build()))
+                .build();
+        ChatResponse governed = requestPipeline.postDispatch(governedRequest, asAnswer, ctx);
+        if (governed == null || governed.getChoices() == null || governed.getChoices().isEmpty()
+                || governed.getChoices().getFirst().getMessage() == null) {
+            return text;
+        }
+        String out = governed.getChoices().getFirst().getMessage().textContent();
+        return out != null ? out : text;
+    }
+
+    /**
+     * Metering for a call billed in units rather than chat tokens, such as a transcription, on the same ledger as
+     * chat: a usage row that carries the units, with any tokens the model reported, and a cost record. The row is
+     * kept even with no tokens, because the units are what the call consumed. {@code cacheStatus=MISS}: these
+     * calls are never cached.
+     */
+    public void persistUnitUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
+                                 ChatResponse.Usage usage) {
+        ChatResponse synthetic = ChatResponse.builder()
+                .model(governedRequest.getModel())
+                .usage(usage)
+                .build();
+        Attribution who = Attribution.capture(httpRequest);
+        enrichTokenAttributes(httpRequest, synthetic);
+        persistTokenUsage(who, governedRequest, synthetic, false, "MISS");
+        calculateCost(who, governedRequest, synthetic, false);
+    }
+
+    /**
      * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s searches or
      * {@code /v1/audio/speech}'s characters: a usage row with no tokens and the units, and a cost record priced
      * from them. Nothing is written when the call
