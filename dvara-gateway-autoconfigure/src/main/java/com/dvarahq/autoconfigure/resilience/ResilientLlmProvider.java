@@ -126,6 +126,11 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsModeration(String model) {
+        return delegate.supportsModeration(model);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }
@@ -138,6 +143,11 @@ public class ResilientLlmProvider implements LlmProvider {
     @Override
     public EmbeddingResponse embed(EmbeddingRequest request) {
         return executeWithResilience(() -> delegate.embed(request), false);
+    }
+
+    @Override
+    public com.dvarahq.core.model.ModerationResponse moderate(com.dvarahq.core.model.ModerationRequest request) {
+        return executeWithResilience(() -> delegate.moderate(request), false);
     }
 
     @Override

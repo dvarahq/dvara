@@ -206,6 +206,41 @@ public class MockProvider extends AbstractLlmProvider {
         return reply.completionTokens() != null ? reply.completionTokens() : text.length() / 4;
     }
 
+    /** Any {@code mock/} model answers moderation calls, so tests and demos can drive {@code /v1/moderations}. */
+    @Override
+    public boolean supportsModeration(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /**
+     * One result per input, in OpenAI's shape. An input is flagged, under {@code harassment}, exactly when it
+     * contains {@value #MODERATION_FLAG_WORD}, so a test chooses the verdict by what it sends.
+     */
+    @Override
+    public com.dvarahq.core.model.ModerationResponse moderate(com.dvarahq.core.model.ModerationRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        List<String> inputs = request.getInput() instanceof List<?> list
+                ? list.stream().map(String::valueOf).toList()
+                : List.of(String.valueOf(request.getInput()));
+        List<Map<String, Object>> results = inputs.stream().map(text -> {
+            boolean flagged = text.contains(MODERATION_FLAG_WORD);
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("flagged", flagged);
+            result.put("categories", Map.of("harassment", flagged));
+            result.put("category_scores", Map.of("harassment", flagged ? 0.99 : 0.01));
+            return result;
+        }).toList();
+        return com.dvarahq.core.model.ModerationResponse.builder()
+                .id("modr-mock-" + UUID.randomUUID().toString().replace("-", ""))
+                .model(request.getModel())
+                .results(results)
+                .build();
+    }
+
+    /** The word that makes the mock flag an input. */
+    public static final String MODERATION_FLAG_WORD = "mock-flag";
+
     @Override
     public ProviderCapabilities capabilities() {
         // 7-arg form: supportsBatch=true — the Mock provider drives the Batch API e2e path.

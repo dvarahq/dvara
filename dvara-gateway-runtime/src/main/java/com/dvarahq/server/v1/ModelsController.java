@@ -210,10 +210,14 @@ public class ModelsController {
             OptionalInt own = ModelWindows.of(modelLimits, entry.provider().name(), entry.info().id());
             OptionalInt output = ModelWindows.output(modelLimits, entry.provider().name(), entry.info().id());
             ModelListResponse.CapabilitiesDto caps = providerCaps;
-            if (own.isPresent() || output.isPresent()) {
+            boolean moderation = entry.provider().supportsModeration(entry.info().id());
+            if (own.isPresent() || output.isPresent() || moderation) {
                 var builder = providerCaps.toBuilder();
                 own.ifPresent(builder::maxContextTokens);
                 output.ifPresent(builder::maxOutputTokens);
+                if (moderation) {
+                    builder.supportsModeration(true);
+                }
                 caps = builder.build();
             }
             models.add(ModelListResponse.ModelData.builder()

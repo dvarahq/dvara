@@ -19,6 +19,8 @@ import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
+import com.dvarahq.core.model.ModerationRequest;
+import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.model.SseChunk;
 
 import java.util.Iterator;
@@ -38,6 +40,15 @@ public interface LlmProvider {
 
     default EmbeddingResponse embed(EmbeddingRequest request) {
         throw new UnsupportedOperationException("Embedding not supported by provider: " + name());
+    }
+
+    /** Whether this provider serves {@code model} on its moderation endpoint. */
+    default boolean supportsModeration(String model) {
+        return false;
+    }
+
+    default ModerationResponse moderate(ModerationRequest request) {
+        throw new UnsupportedOperationException("Moderation not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {

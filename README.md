@@ -167,6 +167,9 @@ gateway key.
 
 OpenAI, Azure OpenAI, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
 Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, plus a mock provider for tests and demos.
+`POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
+the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
+model carries `supports_moderation: true`.
 [Details per provider](https://dvarahq.com/docs/open-source/apis#supported-providers) ·
 [provider docs](https://dvarahq.com/docs/providers).
 
