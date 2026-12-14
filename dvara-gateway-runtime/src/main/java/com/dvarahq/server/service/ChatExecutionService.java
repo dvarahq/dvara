@@ -587,8 +587,9 @@ public class ChatExecutionService {
     }
 
     /**
-     * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s searches: a usage
-     * row with no tokens and the units, and a cost record priced from them. Nothing is written when the call
+     * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s searches or
+     * {@code /v1/audio/speech}'s characters: a usage row with no tokens and the units, and a cost record priced
+     * from them. Nothing is written when the call
      * consumed no units.
      */
     public void persistUnitUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,

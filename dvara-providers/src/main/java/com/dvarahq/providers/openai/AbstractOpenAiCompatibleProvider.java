@@ -26,6 +26,8 @@ import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.OpenAiResponsesBody;
 import com.dvarahq.core.model.ResponseFormat;
+import com.dvarahq.core.model.SpeechRequest;
+import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.providers.support.OpenAiCompatibleStreamDecoder;
 import com.dvarahq.providers.support.StreamTransport;
 import com.dvarahq.core.model.SseChunk;
@@ -297,6 +299,30 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
         return OpenAiImages.multipart(restClient, upstreamLabel(), imagesUri("variations"),
                 imagesUriVars(request.getModel()), request, includeModelInBody() ? request.getModel() : null,
                 "image variation");
+    }
+
+    // -------------------------------------------------------------------------
+    // Speech, for the providers that serve OpenAI's speech API
+    // -------------------------------------------------------------------------
+
+    /** The path of the speech API, relative to the base URL. */
+    protected String speechUri() {
+        return "/audio/speech";
+    }
+
+    protected Object[] speechUriVars(String model) {
+        return new Object[0];
+    }
+
+    /** Whether {@code model}, without any routing prefix, is one of OpenAI's speech models. */
+    protected static boolean isOpenAiSpeechModel(String model) {
+        return OpenAiSpeech.isSpeechModel(model);
+    }
+
+    /** Speech over OpenAI's speech API; a provider that serves it calls this. */
+    protected SpeechResponse openAiSpeech(SpeechRequest request) {
+        return OpenAiSpeech.speak(restClient, upstreamLabel(), speechUri(), speechUriVars(request.getModel()),
+                request, includeModelInBody() ? request.getModel() : null);
     }
 
     @Override

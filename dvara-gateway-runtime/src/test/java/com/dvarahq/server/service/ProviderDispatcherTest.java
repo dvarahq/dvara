@@ -109,6 +109,29 @@ class ProviderDispatcherTest {
     }
 
     @Test
+    void speech_goesToTheFirstProviderThatSpeaksTheModel_andAModelNobodySpeaksIsRefused() {
+        LlmProvider chatOnly = mock(LlmProvider.class);
+        LlmProvider speaker = mock(LlmProvider.class);
+        when(chatOnly.name()).thenReturn("groq");
+        when(speaker.name()).thenReturn("openai");
+        when(speaker.supportsSpeech("tts-1")).thenReturn(true);
+        com.dvarahq.core.model.SpeechResponse audio = new com.dvarahq.core.model.SpeechResponse(
+                "audio/mpeg", new java.io.ByteArrayInputStream(new byte[] {1, 2}), null);
+        when(speaker.speech(any())).thenReturn(audio);
+        ProviderDispatcher dispatcher = dispatcher(List.of(chatOnly, speaker));
+
+        com.dvarahq.core.model.SpeechRequest request = com.dvarahq.core.model.SpeechRequest.builder()
+                .model("tts-1").input("hi").voice("alloy").build();
+        assertThat(dispatcher.speech(request)).isSameAs(audio);
+        verify(chatOnly, never()).speech(any());
+
+        assertThatThrownBy(() -> dispatcher.speech(request.toBuilder().model("gpt-4o").build()))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("NO_PROVIDER"))
+                .hasMessageContaining("gpt-4o");
+    }
+
+    @Test
     void chat_emptyProviderList_throwsGatewayException() {
         ProviderDispatcher dispatcher = dispatcher(List.of());
 

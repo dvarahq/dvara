@@ -25,6 +25,8 @@ import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.model.RerankRequest;
 import com.dvarahq.core.model.RerankResponse;
+import com.dvarahq.core.model.SpeechRequest;
+import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
 
 import java.util.Iterator;
@@ -89,6 +91,16 @@ public interface LlmProvider {
 
     default RerankResponse rerank(RerankRequest request) {
         throw new UnsupportedOperationException("Rerank not supported by provider: " + name());
+    }
+
+    /** Whether this provider speaks text with {@code model}. */
+    default boolean supportsSpeech(String model) {
+        return false;
+    }
+
+    /** Speech for {@code request}, as a stream the caller reads and then closes. */
+    default SpeechResponse speech(SpeechRequest request) {
+        throw new UnsupportedOperationException("Speech not supported by provider: " + name());
     }
 
     default Iterator<SseChunk> streamChat(ChatRequest request) {

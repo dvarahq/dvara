@@ -687,4 +687,17 @@ class MockProviderTest {
         assertThat(provider.createImageVariations(com.dvarahq.core.model.ImageRequest.builder()
                 .model("mock/image").images(input).build()).getData()).hasSize(1);
     }
+
+    @Test
+    void aMockModelSpeaks_withTheVoiceInTheAudio() throws Exception {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsSpeech("mock/tts")).isTrue();
+        assertThat(provider.supportsSpeech("tts-1")).isFalse();
+        try (var audio = provider.speech(com.dvarahq.core.model.SpeechRequest.builder()
+                .model("mock/tts").input("hi").voice("alloy").responseFormat("wav").build())) {
+            assertThat(audio.contentType()).isEqualTo("audio/wav");
+            assertThat(new String(audio.audio().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                    .isEqualTo(MockProvider.MOCK_AUDIO + "alloy");
+        }
+    }
 }

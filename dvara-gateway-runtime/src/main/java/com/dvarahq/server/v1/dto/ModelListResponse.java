@@ -80,5 +80,10 @@ public class ModelListResponse {
         @JsonProperty("supports_rerank")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsRerank;
+
+        /** True for a model {@code /v1/audio/speech} serves; left out for every other model. */
+        @JsonProperty("supports_speech")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsSpeech;
     }
 }

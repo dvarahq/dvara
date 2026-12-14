@@ -157,6 +157,8 @@ gateway key.
 - **Anthropic Messages, OpenAI Responses and Gemini `generateContent` APIs**, so Claude Code, Codex CLI and Gemini CLI can point at the gateway.
 - **Cursor** (preview), **Batch** and an in-memory **response cache**.
 - **Images**: `POST /v1/images/generations`, `/v1/images/edits` and `/v1/images/variations` on OpenAI and Azure OpenAI (gpt-image and DALL·E; variations are DALL·E 2 on OpenAI only), after the same policy, PII and guardrail checks as a chat call; an uploaded image is checked as an image part, as in a vision chat. Each call is metered as images, by size and quality, and its audit record carries a SHA-256 of each image sent and returned, never the image. In `/v1/models`, an image model carries `supports_image_generation: true`.
+- **Speech**: `POST /v1/audio/speech` on OpenAI, Azure OpenAI and ElevenLabs. The text goes through the same policy,
+  PII and guardrail checks as chat, the audio streams back as it is made, and the call is metered in characters.
 
 **Operations**
 - **One file**, `gateway.yaml`, with `${VAR}` from the environment, so no secret is written to disk.
@@ -167,7 +169,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Anthropic, Google Gemini, Gemini on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity and Ollama, ElevenLabs for speech, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -227,6 +229,7 @@ providers:
 | Cerebras | ✅ | — | ✅ | ✅ | — |
 | SambaNova | ✅ | — | ✅ | — | — |
 | Perplexity | ✅ | — | — | — | — |
+| ElevenLabs (speech only, `ELEVENLABS_API_KEY`) | — | — | — | — | — |
 | A named OpenAI-compatible host (compatible but uncertified) | ✅ | — | ✅ | — | — |
 
 A host with an OpenAI-compatible chat API and no adapter of its own runs as a named instance. A named instance is

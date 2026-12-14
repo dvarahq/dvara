@@ -151,6 +151,17 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsSpeech(String model) {
+        return delegate.supportsSpeech(model);
+    }
+
+    @Override
+    public com.dvarahq.core.model.SpeechResponse speech(com.dvarahq.core.model.SpeechRequest request) {
+        // Retry covers opening the call; the audio stream itself is read once, by the caller, and never retried.
+        return executeWithResilience(() -> delegate.speech(request), false);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }

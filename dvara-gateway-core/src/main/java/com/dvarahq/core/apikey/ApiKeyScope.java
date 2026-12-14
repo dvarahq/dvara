@@ -41,8 +41,9 @@ public enum ApiKeyScope {
      * {@code /v1/chat/completions}, {@code /v1/completions}, {@code /v1/responses},
      * {@code /v1/messages}, {@code /v1/gemini} (Gemini's {@code generateContent}), {@code /v1/budget} —
      * the pre-flight estimate for one of them — {@code /v1/tokens}, the pre-flight token count,
-     * {@code /v1/moderations}, a call to a provider's moderation model, and
-     * {@code /v1/images}, a call to a provider's image model.
+     * {@code /v1/moderations}, a call to a provider's moderation model,
+     * {@code /v1/images}, a call to a provider's image model, and
+     * {@code /v1/audio}, a call to a provider's speech model.
      */
     COMPLETIONS_WRITE("completions:write"),
     /**
@@ -112,6 +113,11 @@ public enum ApiKeyScope {
         // An image call sends the caller's prompt to a provider's model, as a completion does, and is billed like
         // one, so a key needs the same scope; a key limited to models or embeddings may not make one.
         if (under(path, "/v1/images")) {
+            return Optional.of(COMPLETIONS_WRITE);
+        }
+        // A speech call sends the caller's text to a provider's model and is billed like a completion, so a key
+        // needs the same scope; a key limited to models or embeddings may not make one.
+        if (under(path, "/v1/audio")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
         if (under(path, "/v1/embeddings")) {

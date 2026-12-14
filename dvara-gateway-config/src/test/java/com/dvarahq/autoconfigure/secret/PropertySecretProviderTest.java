@@ -112,6 +112,7 @@ class PropertySecretProviderTest {
         keyed.put("chatglm", p.getChatglm());
         keyed.put("grok", p.getGrok());
         keyed.put("perplexity", p.getPerplexity());
+        keyed.put("elevenlabs", p.getElevenlabs());
         keyed.put("sambanova", p.getSambanova());
         keyed.put("cerebras", p.getCerebras());
         keyed.put("deepinfra", p.getDeepinfra());

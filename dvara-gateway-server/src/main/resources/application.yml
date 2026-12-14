@@ -159,6 +159,9 @@ dvara:
       perplexity:
         enabled: ${PERPLEXITY_ENABLED:false}
         api-key: ${PERPLEXITY_API_KEY:}
+      elevenlabs:
+        enabled: ${ELEVENLABS_ENABLED:false}
+        api-key: ${ELEVENLABS_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

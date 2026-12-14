@@ -24,6 +24,8 @@ import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.ModerationRequest;
 import com.dvarahq.core.model.ModerationResponse;
+import com.dvarahq.core.model.SpeechRequest;
+import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.support.CredentialInterceptor;
@@ -209,6 +211,20 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
     @Override
     public ImageResponse createImageVariations(ImageRequest request) {
         return openAiImageVariation(request);
+    }
+
+    // -------------------------------------------------------------------------
+    // Speech: tts-1, tts-1-hd and the gpt-*-tts models
+    // -------------------------------------------------------------------------
+
+    @Override
+    public boolean supportsSpeech(String model) {
+        return isOpenAiSpeechModel(model);
+    }
+
+    @Override
+    public SpeechResponse speech(SpeechRequest request) {
+        return openAiSpeech(request);
     }
 
     // -------------------------------------------------------------------------
