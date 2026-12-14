@@ -68,7 +68,7 @@ jobs:
 
       - name: Build the image
         run: >-
-          docker buildx build --load -t dvara-gateway-oss:ci
+          docker buildx build --load -t dvara-ai-gateway:ci
           -f dvara-gateway-server/Dockerfile dvara-gateway-server/target/image
 
       # A wrong option must stop the boot: a check that a good one boots proves nothing. Then the good
@@ -77,13 +77,13 @@ jobs:
       - name: JVM options reach the JVM
         run: |
           set -euo pipefail
-          if docker run --rm -e JDK_JAVA_OPTIONS=-XX:+DvaraNoSuchOption dvara-gateway-oss:ci > bogus.log 2>&1; then
+          if docker run --rm -e JDK_JAVA_OPTIONS=-XX:+DvaraNoSuchOption dvara-ai-gateway:ci > bogus.log 2>&1; then
             echo "::error::the image booted with an unknown JVM option, so options set there are not read"; exit 1
           fi
           grep -q "Unrecognized VM option 'DvaraNoSuchOption'" bogus.log \
             || { echo "::error::the boot failed, but not on the unknown option:"; cat bogus.log; exit 1; }
           docker run -d --name jvm-flags -e JDK_JAVA_OPTIONS="-XX:+PrintFlagsFinal -XX:MaxRAMPercentage=61" \
-            dvara-gateway-oss:ci >/dev/null
+            dvara-ai-gateway:ci >/dev/null
           for _ in $(seq 1 30); do
             grep -q ' MaxRAMPercentage ' <<< "$(docker logs jvm-flags 2>&1)" && break
             sleep 1
@@ -103,7 +103,7 @@ jobs:
       - name: The image starts and uses its AOT cache
         run: |
           set -euo pipefail
-          docker run -d --name gateway -p 8080:8080 dvara-gateway-oss:ci >/dev/null
+          docker run -d --name gateway -p 8080:8080 dvara-ai-gateway:ci >/dev/null
           for _ in $(seq 1 60); do
             curl -sf -o /dev/null http://127.0.0.1:8080/actuator/health/liveness && break
             sleep 1

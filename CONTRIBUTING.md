@@ -80,7 +80,7 @@ For maintainers.
 A pushed version tag builds, tests, publishes the Maven artifacts, attaches the runnable jar to a
 GitHub Release and publishes the image. Where the Maven artifacts go:
 
-- **GitHub Packages, every release.** `https://maven.pkg.github.com/dvarahq/dvara`. The release
+- **GitHub Packages, every release.** `https://maven.pkg.github.com/dvarahq/dvara-ai-gateway`. The release
   workflow publishes them with its own `GITHUB_TOKEN`, so this needs no secret. Reading them needs
   a token, even though the repository is public: GitHub asks for one for every Maven read. The
   README says how a user sets it up.

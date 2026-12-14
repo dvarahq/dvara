@@ -1,6 +1,6 @@
 # Where a release's Maven artifacts go:
 #
-#   - Every release goes to GitHub Packages (https://maven.pkg.github.com/dvarahq/dvara).
+#   - Every release goes to GitHub Packages (https://maven.pkg.github.com/dvarahq/dvara-ai-gateway).
 #   - It goes to Maven Central as well only when the repository variable PUBLISH_TO_CENTRAL is
 #     `true`. Central allows the organization 7 releases a month, shared by every project, and weekly
 #     releases go over that, so about one release a month goes there. Set the variable before that
@@ -41,7 +41,9 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/dvarahq/dvara-gateway-oss
+  IMAGE: ghcr.io/dvarahq/dvara-ai-gateway
+  # The image's earlier name. The 1.36 releases are published under it too, with the same tags; after them it stops.
+  IMAGE_OLD: ghcr.io/dvarahq/dvara-gateway-oss
 
 jobs:
   release:
@@ -331,7 +333,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE }}
+          images: |
+            ${{ env.IMAGE }}
+            ${{ startsWith(steps.version.outputs.version, '1.36.') && env.IMAGE_OLD || '' }}
           tags: |
             type=raw,value=${{ steps.version.outputs.version }}
             type=raw,value=${{ steps.version.outputs.stream }},enable=${{ steps.version.outputs.prerelease == 'false' && steps.version.outputs.newest == 'true' }}
@@ -375,6 +379,7 @@ jobs:
           {
             echo "## $VERSION"
             echo "- GitHub Release and image: \`$IMAGE:$VERSION\`"
+            case "$VERSION" in 1.36.*) echo "- Also published under the earlier name: \`$IMAGE_OLD:$VERSION\`";; esac
             if [ "$GITHUB_PACKAGES" = "true" ]; then echo "- GitHub Packages: https://github.com/$GITHUB_REPOSITORY/packages"; else echo "- GitHub Packages: not published by this run"; fi
             if [ "$CENTRAL" = "true" ]; then echo "- Maven Central: https://central.sonatype.com/namespace/com.dvarahq"; else echo "- Maven Central: not published by this run"; fi
           } >> "$GITHUB_STEP_SUMMARY"

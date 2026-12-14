@@ -15,7 +15,7 @@
     <packaging>pom</packaging>
     <name>dvara-platform</name>
     <description>DVARA AI Governance Platform - the open-source LLM Gateway</description>
-    <url>https://github.com/dvarahq/dvara</url>
+    <url>https://github.com/dvarahq/dvara-ai-gateway</url>
 
     <organization>
         <name>DVARA Labs, Inc.</name>
@@ -40,9 +40,9 @@
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/dvarahq/dvara.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com/dvarahq/dvara.git</developerConnection>
-        <url>https://github.com/dvarahq/dvara</url>
+        <connection>scm:git:https://github.com/dvarahq/dvara-ai-gateway.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/dvarahq/dvara-ai-gateway.git</developerConnection>
+        <url>https://github.com/dvarahq/dvara-ai-gateway</url>
         <tag>HEAD</tag>
     </scm>
 
@@ -104,7 +104,7 @@
         <repository>
             <id>github</id>
             <name>GitHub Packages — dvarahq/dvara</name>
-            <url>https://maven.pkg.github.com/dvarahq/dvara</url>
+            <url>https://maven.pkg.github.com/dvarahq/dvara-ai-gateway</url>
         </repository>
     </distributionManagement>
 
