@@ -73,6 +73,7 @@ public class GatewayProperties {
         private ProviderConfig tavily       = new ProviderConfig();
         private ProviderConfig voyage       = new ProviderConfig();
         private ProviderConfig jina         = new ProviderConfig();
+        private ProviderConfig nomic        = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private DatabricksConfig databricks = new DatabricksConfig();
