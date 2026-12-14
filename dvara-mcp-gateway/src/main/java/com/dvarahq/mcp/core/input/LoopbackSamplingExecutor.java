@@ -34,8 +34,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Makes a sampling model call by calling this gateway's own {@code POST /v1/chat/completions} with the caller's API key
- *. Going through HTTP, not round the side of it, is the point: the call passes the same servlet filters and
+ * Makes a sampling model call by calling this gateway's own {@code POST /v1/chat/completions} with the caller's API key.
+ * Going through HTTP, not round the side of it, is the point: the call passes the same servlet filters and
  * pipeline as any {@code /v1} call (the key's scopes, IP rules, rate limit, model allow-list, policy, PII, guardrails,
  * budget, cost record and the {@code GATEWAY_RESPONSE} audit event), and nothing here can forget one.
  *
