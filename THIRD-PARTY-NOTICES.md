@@ -14,9 +14,9 @@ Each dependency is listed under the licence this distribution takes it under. Wh
 more than one licence, the first one that can ship in an Apache-2.0 product is taken, and its other
 licences are shown in brackets.
 
-134 third-party dependencies.
+139 third-party dependencies.
 
-## Apache License 2.0 (117)
+## Apache License 2.0 (121)
 
 Licence text: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -29,6 +29,10 @@ Licence text: https://www.apache.org/licenses/LICENSE-2.0
 - `com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.21.7`
 - `com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.7`
 - `com.github.ben-manes.caffeine:caffeine:3.2.4`
+- `com.google.code.findbugs:jsr305:3.0.2`
+- `com.google.code.gson:gson:2.13.2`
+- `com.google.crypto.tink:tink:1.24.0`
+- `com.google.errorprone:error_prone_annotations:2.41.0`
 - `com.google.errorprone:error_prone_annotations:2.49.0`
 - `com.networknt:json-schema-validator:3.0.0`
 - `com.nimbusds:nimbus-jose-jwt:10.11`
@@ -161,10 +165,11 @@ Licence text: https://www.eclipse.org/legal/epl-2.0/
 - `jakarta.annotation:jakarta.annotation-api:3.0.0` (also offered under: GPL2 w/ CPE)
 - `jakarta.servlet:jakarta.servlet-api:6.1.0` (also offered under: GPL2 w/ CPE)
 
-## Eclipse Distribution License 1.0 (BSD 3-Clause) (2)
+## Eclipse Distribution License 1.0 (BSD 3-Clause) (3)
 
 Licence text: https://www.eclipse.org/org/documents/edl-v10.php
 
+- `com.google.protobuf:protobuf-java:4.34.2`
 - `jakarta.activation:jakarta.activation-api:2.1.4`
 - `jakarta.xml.bind:jakarta.xml.bind-api:4.0.5`
 
