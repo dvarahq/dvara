@@ -24,8 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The end of the text each A2A task has streamed, kept so that a resumed stream is scanned as a continuation of it
- *.
+ * The end of the text each A2A task has streamed, kept so that a resumed stream is scanned as a continuation of it.
  *
  * <p>A caller whose stream drops resumes the task with {@code tasks/resubscribe}, and the peer carries on where it
  * stopped. Each connection has its own guard, so a value split at the break was seen as two halves and matched by
