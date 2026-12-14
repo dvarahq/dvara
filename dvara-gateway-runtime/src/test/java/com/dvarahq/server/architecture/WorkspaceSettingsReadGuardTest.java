@@ -47,6 +47,7 @@ class WorkspaceSettingsReadGuardTest {
     private static final Map<String, String> OPERATOR_KEY_READERS = Map.of(
             "WorkspaceStatusFilter.java", "reads the suspension reason",
             "McpWorkspaceContextFilter.java", "reads the suspension reason, as the MCP plane records it",
+            "A2aAuthFilter.java", "reads the suspension reason, as the A2A plane records it",
             "MetadataWorkspaceRateLimitResolver.java", "reads rate limits",
             "YamlConfigStore.java", "is the store: it checks the keys it was given");
 
