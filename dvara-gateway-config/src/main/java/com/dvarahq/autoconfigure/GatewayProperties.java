@@ -126,6 +126,14 @@ public class GatewayProperties {
         /** Azure OpenAI only: the {@code api-version} sent with a Responses API call; none when blank. */
         private String responsesApiVersion;
         /**
+         * Azure OpenAI only: how the gateway signs in, {@code api-key} (the default) or {@code entra}, Microsoft Entra
+         * ID, which sends a short-lived Bearer token and stores no key. With {@code entra} set, the provider is
+         * registered without an api-key.
+         */
+        private String auth;
+        /** Azure OpenAI only: the Entra ID sign-in, used when {@link #auth} is {@code entra}. */
+        private EntraConfig entra = new EntraConfig();
+        /**
          * Anthropic only: the {@code anthropic-version} the provider calls Anthropic with when it sends its own
          * translation of a request, {@code 2026-10-21} (the default) or {@code 2023-06-01}. A Messages API caller's
          * own body is always sent with the caller's own version.
@@ -138,6 +146,24 @@ public class GatewayProperties {
          * API body is never changed.
          */
         private boolean promptCacheMarker;
+    }
+
+    /**
+     * The Entra ID sign-in for Azure OpenAI. Blank values fall back to the standard Azure environment variables:
+     * {@code AZURE_CLIENT_ID}, {@code AZURE_TENANT_ID}, {@code AZURE_FEDERATED_TOKEN_FILE} and
+     * {@code AZURE_AUTHORITY_HOST}.
+     */
+    @Data
+    public static class EntraConfig {
+        /**
+         * {@code managed-identity} (the default), {@code workload-identity} or {@code client-secret}. A client secret
+         * is read from the secret store under {@code provider.azure-openai.client-secret}.
+         */
+        private String mode;
+        /** The identity's client id; for a managed identity, set only to pick a user-assigned one. */
+        private String clientId;
+        /** The Entra ID tenant, for workload-identity and client-secret. */
+        private String tenantId;
     }
 
     /**

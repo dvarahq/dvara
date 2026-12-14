@@ -98,6 +98,15 @@ dvara:
         enabled: ${AZURE_OPENAI_ENABLED:false}
         api-key: ${AZURE_OPENAI_API_KEY:}
         base-url: ${AZURE_OPENAI_BASE_URL:}
+        # api-key (the default), or entra: sign in with Microsoft Entra ID, a short-lived Bearer token and no stored key.
+        auth: ${AZURE_OPENAI_AUTH:api-key}
+        entra:
+          # managed-identity (the default), workload-identity or client-secret. Blank client and tenant ids fall back
+          # to AZURE_CLIENT_ID and AZURE_TENANT_ID; a client secret is read from the secret store under
+          # provider.azure-openai.client-secret.
+          mode: ${AZURE_OPENAI_ENTRA_MODE:managed-identity}
+          client-id: ${AZURE_OPENAI_ENTRA_CLIENT_ID:}
+          tenant-id: ${AZURE_OPENAI_ENTRA_TENANT_ID:}
       mistral:
         enabled: ${MISTRAL_ENABLED:false}
         api-key: ${MISTRAL_API_KEY:}

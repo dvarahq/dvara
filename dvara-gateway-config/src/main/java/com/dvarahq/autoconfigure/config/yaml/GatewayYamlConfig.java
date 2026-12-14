@@ -108,6 +108,13 @@ public class GatewayYamlConfig {
         @JsonProperty("credentials_file")
         private String credentialsFile;
 
+        // Azure OpenAI-specific
+        /** {@code api-key} (the default) or {@code entra}: sign in with Microsoft Entra ID and store no key. */
+        private String auth;
+
+        /** The Entra ID sign-in, read when {@code auth} is {@code entra}. */
+        private EntraEntry entra;
+
         /**
          * The models a named instance serves. An entry that lists models is a named instance: its {@code name} is the
          * provider's name everywhere, and several instances of one type may stand side by side. An entry without
@@ -124,6 +131,20 @@ public class GatewayYamlConfig {
         /** Request fields a named instance's host refuses, removed from every request it sends. */
         @JsonProperty("drop_fields")
         private List<String> dropFields;
+    }
+
+    /** Azure OpenAI's Entra ID sign-in: how, and as which identity. Blank ids fall back to the AZURE_* variables. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EntraEntry {
+        /** {@code managed-identity} (the default), {@code workload-identity} or {@code client-secret}. */
+        private String mode;
+
+        @JsonProperty("client_id")
+        private String clientId;
+
+        @JsonProperty("tenant_id")
+        private String tenantId;
     }
 
     @Data

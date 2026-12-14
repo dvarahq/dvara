@@ -156,9 +156,14 @@ public class GatewayConfigEnvironmentPostProcessor implements EnvironmentPostPro
         for (YamlProviderType type : YamlProviderType.values()) {
             if (!type.baseUrlRequiredToRegister()) continue;
             String key = environment.getProperty(type.propertyPrefix() + ".api-key", "");
+            String auth = environment.getProperty(type.propertyPrefix() + ".auth", "");
             String baseUrl = environment.getProperty(type.propertyPrefix() + ".base-url", "");
             if (!key.isBlank() && baseUrl.isBlank()) {
                 warnings.add("provider " + type.type() + " has an api-key but no base-url from any source, so it will"
+                        + " not register; set base_url in the file, or " + type.propertyPrefix()
+                        + ".base-url through the property or environment variable it binds from");
+            } else if ("entra".equalsIgnoreCase(auth.trim()) && baseUrl.isBlank()) {
+                warnings.add("provider " + type.type() + " signs in with Entra ID but has no base-url from any source, so it will"
                         + " not register; set base_url in the file, or " + type.propertyPrefix()
                         + ".base-url through the property or environment variable it binds from");
             }

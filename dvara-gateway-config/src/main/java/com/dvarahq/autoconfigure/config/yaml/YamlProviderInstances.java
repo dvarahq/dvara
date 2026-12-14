@@ -144,7 +144,8 @@ public final class YamlProviderInstances {
                 }
             }
             if (!isBlank(entry.getAccessKey()) || !isBlank(entry.getSecretKey()) || !isBlank(entry.getProject())
-                    || !isBlank(entry.getCredentialsFile()) || !isBlank(entry.getRegion())) {
+                    || !isBlank(entry.getCredentialsFile()) || !isBlank(entry.getRegion())
+                    || !isBlank(entry.getAuth()) || entry.getEntra() != null) {
                 problems.add(prefix + ": a named instance reads name, type, base_url, api_key, models and "
                         + "drop_fields only");
             }
