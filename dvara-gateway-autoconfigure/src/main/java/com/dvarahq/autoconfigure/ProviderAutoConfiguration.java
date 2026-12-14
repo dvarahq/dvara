@@ -424,12 +424,26 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     @Bean
     @ConditionalOnMissingBean(AzureOpenAiProvider.class)
     @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.azure-openai.api-key:}') "
-            + "or '${dvara.llm-gateway.providers.azure-openai.enabled:false}' == 'true') "
+            + "or '${dvara.llm-gateway.providers.azure-openai.enabled:false}' == 'true' "
+            + "or '${dvara.llm-gateway.providers.azure-openai.auth:}' == 'entra') "
             + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.azure-openai.base-url:}')")
     public AzureOpenAiProvider azureOpenAiProvider(GatewayProperties props, SecretProvider secretProvider,
                                                     RestClient.Builder restClientBuilder) {
         GatewayProperties.ProviderConfig cfg = props.getProviders().getAzureOpenai();
         RestClient.Builder builder = clientFor("azure-openai", restClientBuilder, secretProvider);
+        if ("entra".equalsIgnoreCase(cfg.getAuth() == null ? "" : cfg.getAuth().trim())) {
+            GatewayProperties.EntraConfig entra = cfg.getEntra();
+            com.dvarahq.providers.azureopenai.EntraIdTokens.Settings settings =
+                    com.dvarahq.providers.azureopenai.EntraIdTokens.Settings.of(
+                            com.dvarahq.providers.azureopenai.EntraIdTokens.Mode.parse(entra.getMode()),
+                            entra.getClientId(), entra.getTenantId(), System::getenv);
+            // The token client is a copy taken before the base URL is set, so it carries the same TLS and proxy.
+            com.dvarahq.providers.azureopenai.EntraIdTokens tokens = new com.dvarahq.providers.azureopenai.EntraIdTokens(
+                    builder.clone().build(), settings,
+                    () -> secretProvider.getSecret("provider.azure-openai.client-secret").orElse(null));
+            return new AzureOpenAiProvider(tokens, cfg.getBaseUrl(), builder)
+                    .responsesApiVersion(cfg.getResponsesApiVersion());
+        }
         return new AzureOpenAiProvider(secretProvider, cfg.getBaseUrl(), builder)
                 .responsesApiVersion(cfg.getResponsesApiVersion());
     }

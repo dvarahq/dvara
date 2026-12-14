@@ -161,6 +161,37 @@ class YamlProviderTypeTest {
     }
 
     @Test
+    void azureOpenAiCarriesItsEntraIdSignIn_andNoOtherTypeTakesIt() {
+        GatewayYamlConfig.ProviderEntry azure = new GatewayYamlConfig.ProviderEntry();
+        azure.setType("azure-openai");
+        azure.setBaseUrl("https://my-resource.openai.azure.com/openai");
+        azure.setAuth("Entra");
+        GatewayYamlConfig.EntraEntry entra = new GatewayYamlConfig.EntraEntry();
+        entra.setMode("workload-identity");
+        entra.setClientId("22222222-2222-2222-2222-222222222222");
+        entra.setTenantId("11111111-1111-1111-1111-111111111111");
+        azure.setEntra(entra);
+        Map<String, Object> props = new HashMap<>();
+
+        assertThat(YamlProviderType.AZURE_OPENAI.problems(azure)).isEmpty();
+        YamlProviderType.AZURE_OPENAI.mapTo(azure, props);
+
+        String p = "dvara.llm-gateway.providers.azure-openai.";
+        assertThat(props).containsEntry(p + "auth", "entra")
+                .containsEntry(p + "entra.mode", "workload-identity")
+                .containsEntry(p + "entra.client-id", "22222222-2222-2222-2222-222222222222")
+                .containsEntry(p + "entra.tenant-id", "11111111-1111-1111-1111-111111111111")
+                .doesNotContainKey(p + "api-key");
+
+        azure.setAuth("password");
+        assertThat(YamlProviderType.AZURE_OPENAI.problems(azure)).containsExactly("auth: api-key or entra");
+
+        GatewayYamlConfig.ProviderEntry openai = new GatewayYamlConfig.ProviderEntry();
+        openai.setAuth("entra");
+        assertThat(YamlProviderType.OPENAI.problems(openai)).containsExactly("auth: read only by azure-openai");
+    }
+
+    @Test
     void enabledProvidersMapTheirOwnFields() {
         GatewayYamlConfig.ProviderEntry b = new GatewayYamlConfig.ProviderEntry();
         b.setType("bedrock");

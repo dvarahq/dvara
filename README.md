@@ -183,6 +183,24 @@ providers:
     credentials_file: /etc/dvara/vertex-key.json   # leave out to use application default credentials
 ```
 
+Azure OpenAI signs in with an `api-key` by default. With `auth: entra` it signs in with Microsoft Entra ID instead,
+sending a short-lived Bearer token and storing no key. Three ways to get the token: `managed-identity` (the identity
+Azure attaches to the VM, container or app; a `client_id` picks a user-assigned one), `workload-identity` (on
+Kubernetes, from `AZURE_FEDERATED_TOKEN_FILE`), or `client-secret` (a service principal, its secret read from the
+secret store as `provider.azure-openai.client-secret`). Blank ids fall back to `AZURE_CLIENT_ID` and
+`AZURE_TENANT_ID`. The token is kept and renewed five minutes before it expires.
+
+```yaml
+providers:
+  - type: azure-openai
+    base_url: https://my-resource.openai.azure.com/openai
+    auth: entra
+    entra:
+      mode: managed-identity      # or workload-identity, client-secret
+      client_id: ""               # a user-assigned identity, or the application for the other two modes
+      tenant_id: ""               # workload-identity and client-secret
+```
+
 | Provider | Streaming | Vision | Tool calls | Structured outputs | Batch |
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenAI, Azure OpenAI | ✅ | ✅ | ✅ | ✅ | ✅ |

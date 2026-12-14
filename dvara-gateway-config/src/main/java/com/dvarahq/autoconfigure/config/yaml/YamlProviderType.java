@@ -134,6 +134,13 @@ public enum YamlProviderType {
         if (this == VERTEX_AI && isBlank(entry.getProject())) {
             return List.of("project: required for vertex-ai, the Google Cloud project to call");
         }
+        if (this != AZURE_OPENAI && (!isBlank(entry.getAuth()) || entry.getEntra() != null)) {
+            return List.of("auth: read only by azure-openai");
+        }
+        if (this == AZURE_OPENAI && !isBlank(entry.getAuth())
+                && !entry.getAuth().trim().equalsIgnoreCase("api-key") && !entry.getAuth().trim().equalsIgnoreCase("entra")) {
+            return List.of("auth: api-key or entra");
+        }
         return List.of();
     }
 
@@ -144,6 +151,15 @@ public enum YamlProviderType {
             case API_KEY -> {
                 putIfNotBlank(props, p + "api-key", entry.getApiKey());
                 if (readsBaseUrl) putIfNotBlank(props, p + "base-url", entry.getBaseUrl());
+                if (this == AZURE_OPENAI) {
+                    putIfNotBlank(props, p + "auth", entry.getAuth() == null ? null : entry.getAuth().trim().toLowerCase(java.util.Locale.ROOT));
+                    GatewayYamlConfig.EntraEntry entra = entry.getEntra();
+                    if (entra != null) {
+                        putIfNotBlank(props, p + "entra.mode", entra.getMode());
+                        putIfNotBlank(props, p + "entra.client-id", entra.getClientId());
+                        putIfNotBlank(props, p + "entra.tenant-id", entra.getTenantId());
+                    }
+                }
             }
             case ENABLED -> {
                 props.put(p + "enabled", "true");

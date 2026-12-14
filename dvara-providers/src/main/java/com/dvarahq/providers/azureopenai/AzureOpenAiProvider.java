@@ -39,7 +39,8 @@ import java.util.function.Function;
  *       The {@code model} field is the deployment name and lives in the URL,
  *       not in the body.</li>
  *   <li>Auth uses a custom {@code api-key} header instead of
- *       {@code Authorization: Bearer}.</li>
+ *       {@code Authorization: Bearer}, unless the provider signs in with Microsoft Entra ID
+ *       ({@link EntraIdTokens}), which sends a Bearer token and no key.</li>
  * </ul>
  *
  * <p>Both differences are encoded as overrides on
@@ -67,6 +68,17 @@ public class AzureOpenAiProvider extends AbstractOpenAiCompatibleProvider {
 
     public AzureOpenAiProvider(SecretProvider secretProvider, String baseUrl) {
         this(secretProvider, baseUrl, RestClient.builder());
+    }
+
+    /**
+     * Azure OpenAI signed in with Microsoft Entra ID instead of an {@code api-key}: each request carries
+     * {@code Authorization: Bearer} with a token from {@code tokens}.
+     */
+    public AzureOpenAiProvider(EntraIdTokens tokens, String baseUrl, RestClient.Builder builder) {
+        super("azure-openai", builder
+                .baseUrl(baseUrl)
+                .requestInterceptor(new EntraIdInterceptor(tokens))
+                .build());
     }
 
     /** Package-private constructor for unit tests. Accepts a pre-configured {@link RestClient}. */
