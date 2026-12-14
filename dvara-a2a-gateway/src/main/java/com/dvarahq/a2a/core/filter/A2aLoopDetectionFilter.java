@@ -38,8 +38,8 @@ import java.util.Map;
  * A2A filter (order 525) that detects runaway delegation chains. On detection it kills
  * the session (so subsequent hops are blocked) and rejects the hop with
  * {@code A2A_LOOP_DETECTED} (429). A session over the hop rate is refused with
- * {@code A2A_SESSION_RATE_LIMITED} (429) and not killed. Mirrors {@code McpLoopDetectionFilter}; the tamper-evident
- * {@code A2A_LOOP_DETECTED} audit event was .
+ * {@code A2A_SESSION_RATE_LIMITED} (429) and not killed. Mirrors {@code McpLoopDetectionFilter}, and records the
+ * tamper-evident {@code A2A_LOOP_DETECTED} audit event.
  */
 public class A2aLoopDetectionFilter implements A2aFilter {
 
