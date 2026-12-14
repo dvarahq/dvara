@@ -16,8 +16,8 @@
 package com.dvarahq.gateway.core.a2a;
 
 /**
- * Where A2A session kills are kept so that every gateway pod, and a pod that restarts, refuses a killed session
- *. The session tracker holds its sessions in memory on each pod; a kill held only there was ignored by the
+ * Where A2A session kills are kept so that every gateway pod, and a pod that restarts, refuses a killed session.
+ * The session tracker holds its sessions in memory on each pod; a kill held only there was ignored by the
  * other pods and forgotten on restart.
  *
  * <p>A kill belongs to one workspace: session ids are the client's choice, so the same id in another workspace is
