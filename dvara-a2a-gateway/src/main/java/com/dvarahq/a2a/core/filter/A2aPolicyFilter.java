@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * on the target agent? DENY rejects with {@code A2A_POLICY_DENIED} (403); WARN allows and stamps
  * {@code policyDecision=WARN}; an evaluation failure is <b>fail-closed</b> ({@code A2A_POLICY_ERROR},
  * 403) so a hop never slips through when policy can't be evaluated. Mirrors {@code McpPolicyFilter}.
- * The tamper-evident policy audit event was .
+ * It records the tamper-evident policy audit event.
  */
 public class A2aPolicyFilter implements A2aFilter {
 
