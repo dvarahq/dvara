@@ -1,0 +1,3 @@
+com.dvarahq.a2a.core.A2aGatewayAutoConfiguration
+com.dvarahq.a2a.server.A2aPlaneAutoConfiguration
+com.dvarahq.a2a.core.file.GatewayYamlA2aAutoConfiguration
