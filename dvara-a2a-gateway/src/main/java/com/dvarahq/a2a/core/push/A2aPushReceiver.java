@@ -45,8 +45,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Receives a push notification a peer posts to a gateway callback, and governs it before the workspace sees it
- *. This is the result path of a task that delivers by push; before, it went from the peer straight to the
+ * Receives a push notification a peer posts to a gateway callback, and governs it before the workspace sees it.
+ * This is the result path of a task that delivers by push; before, it went from the peer straight to the
  * workspace's webhook, unscanned and unrecorded.
  *
  * <p><b>Who sent it.</b> The callback must be one this gateway sealed, for this agent, and not expired. The peer
