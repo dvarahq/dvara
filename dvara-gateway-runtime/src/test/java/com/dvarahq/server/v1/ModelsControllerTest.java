@@ -167,6 +167,25 @@ class ModelsControllerTest {
     }
 
     @Test
+    void getModels_onlyAModerationModelSaysItSupportsModeration() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("openai");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, true, true, true, true, 128_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("gpt-4o", "openai", 1700000000L),
+                new ModelInfo("omni-moderation-latest", "openai", 1700000000L)));
+        when(provider.supportsModeration("omni-moderation-latest")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='omni-moderation-latest')].capabilities.supports_moderation")
+                        .value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-4o')].capabilities.supports_moderation").isEmpty());
+    }
+
+    @Test
     void getModels_createdTimestampIsPreserved() throws Exception {
         LlmProvider provider = mock(LlmProvider.class);
         when(provider.name()).thenReturn("test");

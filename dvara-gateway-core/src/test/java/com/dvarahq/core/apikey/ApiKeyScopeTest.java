@@ -54,6 +54,9 @@ class ApiKeyScopeTest {
         // The pre-flight token count takes the scope of the call it counts.
         assertThat(ApiKeyScope.forPath("/v1/tokens/count")).contains(ApiKeyScope.COMPLETIONS_WRITE);
         assertThat(ApiKeyScope.forPath("/v1/tokensx")).isEmpty();
+        // A moderation call sends text to a provider's model, so it takes the completions scope.
+        assertThat(ApiKeyScope.forPath("/v1/moderations")).contains(ApiKeyScope.COMPLETIONS_WRITE);
+        assertThat(ApiKeyScope.permits(List.of("embeddings:write"), "/v1/moderations")).isFalse();
         assertThat(ApiKeyScope.permits(List.of("completions:write"), "/v1/no-family-covers-this")).isTrue();
         assertThat(ApiKeyScope.permits(List.of("completions:write"), "/mcp/servers")).isTrue();
     }

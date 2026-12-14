@@ -467,6 +467,68 @@ class OpenAiProviderTest {
     }
 
     // -------------------------------------------------------------------------
+    // moderate()
+    // -------------------------------------------------------------------------
+
+    @Test
+    void supportsModeration_onlyTheModerationModels() {
+        assertThat(provider.supportsModeration("omni-moderation-latest")).isTrue();
+        assertThat(provider.supportsModeration("text-moderation-stable")).isTrue();
+        assertThat(provider.supportsModeration("gpt-4o")).isFalse();
+        assertThat(provider.supportsModeration(null)).isFalse();
+    }
+
+    @Test
+    void moderate_relaysTheInputAndKeepsEveryCategory() {
+        server.expect(requestTo(containsString("/moderations")))
+              .andExpect(method(HttpMethod.POST))
+              .andExpect(jsonPath("$.model")
+                      .value("omni-moderation-latest"))
+              .andExpect(jsonPath("$.input[1]")
+                      .value("second"))
+              .andRespond(withSuccess("""
+                      {
+                        "id": "modr-1",
+                        "model": "omni-moderation-2024-09-26",
+                        "results": [
+                          {"flagged": false, "categories": {"violence": false, "a-new-category": false},
+                           "category_scores": {"violence": 0.01, "a-new-category": 0.0}},
+                          {"flagged": true, "categories": {"violence": true, "a-new-category": false},
+                           "category_scores": {"violence": 0.97, "a-new-category": 0.0}}
+                        ]
+                      }
+                      """, MediaType.APPLICATION_JSON));
+
+        com.dvarahq.core.model.ModerationResponse response = provider.moderate(
+                com.dvarahq.core.model.ModerationRequest.builder()
+                        .model("omni-moderation-latest")
+                        .input(List.of("first", "second"))
+                        .build());
+
+        assertThat(response.getId()).isEqualTo("modr-1");
+        assertThat(response.getModel()).isEqualTo("omni-moderation-2024-09-26");
+        assertThat(response.getResults()).hasSize(2);
+        assertThat(response.getResults().get(1)).containsEntry("flagged", true);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> categories =
+                (java.util.Map<String, Object>) response.getResults().get(0).get("categories");
+        assertThat(categories).containsKey("a-new-category");
+        server.verify();
+    }
+
+    @Test
+    void moderate_providerError_throwsGatewayException() {
+        server.expect(requestTo(containsString("/moderations")))
+              .andExpect(method(HttpMethod.POST))
+              .andRespond(withServerError());
+
+        assertThatThrownBy(() -> provider.moderate(com.dvarahq.core.model.ModerationRequest.builder()
+                        .model("omni-moderation-latest").input("hello").build()))
+                .isInstanceOf(GatewayException.class);
+        server.verify();
+    }
+
+    // -------------------------------------------------------------------------
     // capabilities()
     // -------------------------------------------------------------------------
 

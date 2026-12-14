@@ -66,5 +66,9 @@ public class ModelListResponse {
         @JsonProperty("max_output_tokens")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Integer maxOutputTokens;
+        /** True for a model {@code /v1/moderations} serves; left out for every other model. */
+        @JsonProperty("supports_moderation")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsModeration;
     }
 }

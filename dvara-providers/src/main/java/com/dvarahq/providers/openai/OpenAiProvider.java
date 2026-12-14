@@ -20,6 +20,8 @@ import com.dvarahq.providers.support.ProviderErrors;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
+import com.dvarahq.core.model.ModerationRequest;
+import com.dvarahq.core.model.ModerationResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.support.CredentialInterceptor;
@@ -139,6 +141,39 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
     }
 
     // -------------------------------------------------------------------------
+    // Moderations
+    // -------------------------------------------------------------------------
+
+    /** OpenAI's moderation models: the omni-moderation family and the older text-moderation one. */
+    @Override
+    public boolean supportsModeration(String model) {
+        return model != null && (model.startsWith("omni-moderation") || model.startsWith("text-moderation"));
+    }
+
+    @Override
+    public ModerationResponse moderate(ModerationRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", request.getModel());
+        body.put("input", request.getInput());
+
+        OaiModerationResponse oai = restClient.post()
+                .uri("/moderations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal("OpenAI", res, "OpenAI moderation error");
+                })
+                .body(OaiModerationResponse.class);
+
+        return ModerationResponse.builder()
+                .id(oai.getId())
+                .model(oai.getModel())
+                .results(oai.getResults() != null ? oai.getResults() : List.of())
+                .build();
+    }
+
+    // -------------------------------------------------------------------------
     // Capabilities / routing
     // -------------------------------------------------------------------------
 
@@ -179,6 +214,14 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
     // -------------------------------------------------------------------------
     // OpenAI-specific DTOs (embeddings + model catalogue)
     // -------------------------------------------------------------------------
+
+    /** Each result stays a map, so categories OpenAI adds later pass through unchanged. */
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    private static class OaiModerationResponse {
+        private String id;
+        private String model;
+        private List<Map<String, Object>> results;
+    }
 
     @Data @JsonIgnoreProperties(ignoreUnknown = true)
     private static class OaiEmbeddingResponse {

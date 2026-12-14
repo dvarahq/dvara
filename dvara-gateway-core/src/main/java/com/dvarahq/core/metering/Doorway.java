@@ -34,6 +34,7 @@ public enum Doorway {
     GEMINI("/v1/gemini/"),
     CURSOR("/v1/cursor/"),
     EMBEDDINGS("/v1/embeddings"),
+    MODERATIONS("/v1/moderations"),
     BATCHES("/v1/batches"),
     /** A path on the model API that is none of the above. */
     OTHER(null);

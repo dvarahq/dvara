@@ -445,6 +445,28 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Sends a moderation call to the first provider that serves its model. There is no fallback: a moderation
+     * verdict comes from one provider's classifier, and another provider's verdict for the same input is a
+     * different answer, not a retry of the same one.
+     */
+    public com.dvarahq.core.model.ModerationResponse moderate(com.dvarahq.core.model.ModerationRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsModeration(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for moderation model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.openai.api-key to enable OpenAI moderations."));
+        Observation obs = Observation.createNotStarted("gateway.provider.moderate", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "moderations", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.moderate(request);
+        });
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

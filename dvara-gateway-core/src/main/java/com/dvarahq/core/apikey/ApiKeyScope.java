@@ -40,7 +40,8 @@ public enum ApiKeyScope {
     /**
      * {@code /v1/chat/completions}, {@code /v1/completions}, {@code /v1/responses},
      * {@code /v1/messages}, {@code /v1/gemini} (Gemini's {@code generateContent}), {@code /v1/budget} —
-     * the pre-flight estimate for one of them — and {@code /v1/tokens}, the pre-flight token count.
+     * the pre-flight estimate for one of them — {@code /v1/tokens}, the pre-flight token count, and
+     * {@code /v1/moderations}, a call to a provider's moderation model.
      */
     COMPLETIONS_WRITE("completions:write"),
     /** {@code /v1/embeddings}. Not covered by completions, so an embeddings-only key can be issued. */
@@ -97,6 +98,11 @@ public enum ApiKeyScope {
         // /v1/tokens counts a request the caller intends to make, and its text can go to that request's provider to
         // be counted, so it takes the scope of the call it counts.
         if (under(path, "/v1/tokens")) {
+            return Optional.of(COMPLETIONS_WRITE);
+        }
+        // A moderation call sends the caller's text to a provider's model, as a completion does, so a key needs
+        // the same scope; a key limited to models or embeddings may not send text there.
+        if (under(path, "/v1/moderations")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
         if (under(path, "/v1/embeddings")) {

@@ -615,4 +615,29 @@ class MockProviderTest {
         assertThatThrownBy(() -> provider.getFileContent(oldest)).isInstanceOf(GatewayException.class);
         assertThat(provider.getFileContent(newest)).isNotEmpty();
     }
+
+    @Test
+    void moderate_flagsOnlyTheInputThatCarriesTheFlagWord() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsModeration("mock/moderation")).isTrue();
+        assertThat(provider.supportsModeration("omni-moderation-latest")).isFalse();
+
+        var response = provider.moderate(com.dvarahq.core.model.ModerationRequest.builder()
+                .model("mock/moderation")
+                .input(List.of("a kind word", "please " + MockProvider.MODERATION_FLAG_WORD))
+                .build());
+
+        assertThat(response.getModel()).isEqualTo("mock/moderation");
+        assertThat(response.getResults()).hasSize(2);
+        assertThat(response.getResults().get(0)).containsEntry("flagged", false);
+        assertThat(response.getResults().get(1)).containsEntry("flagged", true);
+    }
+
+    @Test
+    void moderate_aSingleStringGetsOneResult() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        var response = provider.moderate(com.dvarahq.core.model.ModerationRequest.builder()
+                .model("mock/moderation").input("hello").build());
+        assertThat(response.getResults()).singleElement().satisfies(r -> assertThat(r).containsEntry("flagged", false));
+    }
 }
