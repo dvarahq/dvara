@@ -108,6 +108,24 @@ class ModelsControllerTest {
     }
 
     @Test
+    void getModels_onlyARerankModelSaysItSupportsRerank() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("cohere");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, true, true, true, true, 128_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("command-r", "cohere", 1700000000L),
+                new ModelInfo("rerank-v3.5", "cohere", 1700000000L)));
+        when(provider.supportsRerank("rerank-v3.5")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='rerank-v3.5')].capabilities.supports_rerank").value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='command-r')].capabilities.supports_rerank").isEmpty());
+    }
+
+    @Test
     void getModels_xTraceIdHeaderIsPresent() throws Exception {
         LlmProvider openai = openaiProvider();
         when(dispatcher.allProviders()).thenReturn(List.of(openai));

@@ -75,5 +75,10 @@ public class ModelListResponse {
         @JsonProperty("supports_image_generation")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsImageGeneration;
+
+        /** True for a model {@code /v1/rerank} serves; left out for every other model. */
+        @JsonProperty("supports_rerank")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsRerank;
     }
 }

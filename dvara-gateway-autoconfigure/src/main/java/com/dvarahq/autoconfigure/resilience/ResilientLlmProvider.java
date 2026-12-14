@@ -146,6 +146,11 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsRerank(String model) {
+        return delegate.supportsRerank(model);
+    }
+
+    @Override
     public ProviderCapabilities capabilities() {
         return delegate.capabilities();
     }
@@ -178,6 +183,11 @@ public class ResilientLlmProvider implements LlmProvider {
     @Override
     public com.dvarahq.core.model.ImageResponse createImageVariations(com.dvarahq.core.model.ImageRequest request) {
         return executeWithResilience(() -> delegate.createImageVariations(request), false);
+    }
+
+    @Override
+    public com.dvarahq.core.model.RerankResponse rerank(com.dvarahq.core.model.RerankRequest request) {
+        return executeWithResilience(() -> delegate.rerank(request), false);
     }
 
     @Override

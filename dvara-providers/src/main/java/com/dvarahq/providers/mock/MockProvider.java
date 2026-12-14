@@ -406,6 +406,44 @@ public class MockProvider extends AbstractLlmProvider {
         return List.of("mock/");
     }
 
+    /** Any {@code mock/} model answers rerank calls, so tests and demos can drive {@code /v1/rerank}. */
+    @Override
+    public boolean supportsRerank(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /**
+     * Ranks each document by the share of the query's words it contains, highest first and the caller's order on
+     * a tie, so a test chooses the ranking by what it sends. One search per call.
+     */
+    @Override
+    public com.dvarahq.core.model.RerankResponse rerank(com.dvarahq.core.model.RerankRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        List<String> words = request.getQuery() == null ? List.of()
+                : java.util.Arrays.stream(request.getQuery().toLowerCase(java.util.Locale.ROOT).split("\\W+"))
+                        .filter(w -> !w.isBlank()).distinct().toList();
+        List<String> documents = request.getDocuments() == null ? List.of() : request.getDocuments();
+        List<com.dvarahq.core.model.RerankResponse.Result> results = new java.util.ArrayList<>();
+        for (int i = 0; i < documents.size(); i++) {
+            String doc = documents.get(i) == null ? "" : documents.get(i).toLowerCase(java.util.Locale.ROOT);
+            long hits = words.stream().filter(doc::contains).count();
+            results.add(new com.dvarahq.core.model.RerankResponse.Result(i,
+                    words.isEmpty() ? 0.0 : (double) hits / words.size()));
+        }
+        results.sort(java.util.Comparator.comparingDouble(com.dvarahq.core.model.RerankResponse.Result::relevanceScore)
+                .reversed().thenComparingInt(com.dvarahq.core.model.RerankResponse.Result::index));
+        if (request.getTopN() != null && request.getTopN() < results.size()) {
+            results = results.subList(0, request.getTopN());
+        }
+        return com.dvarahq.core.model.RerankResponse.builder()
+                .id("rerank-mock-" + UUID.randomUUID().toString().replace("-", ""))
+                .model(request.getModel())
+                .results(List.copyOf(results))
+                .searches(1)
+                .build();
+    }
+
     @Override
     public java.util.List<com.dvarahq.core.provider.ModelInfo> listModels() {
         return List.of(new com.dvarahq.core.provider.ModelInfo("mock/test-model", "mock", 0L));

@@ -212,7 +212,8 @@ public class ModelsController {
             ModelListResponse.CapabilitiesDto caps = providerCaps;
             boolean moderation = entry.provider().supportsModeration(entry.info().id());
             boolean images = entry.provider().supportsImageGeneration(entry.info().id());
-            if (own.isPresent() || output.isPresent() || moderation || images) {
+            boolean rerank = entry.provider().supportsRerank(entry.info().id());
+            if (own.isPresent() || output.isPresent() || moderation || images || rerank) {
                 var builder = providerCaps.toBuilder();
                 own.ifPresent(builder::maxContextTokens);
                 output.ifPresent(builder::maxOutputTokens);
@@ -221,6 +222,9 @@ public class ModelsController {
                 }
                 if (images) {
                     builder.supportsImageGeneration(true);
+                }
+                if (rerank) {
+                    builder.supportsRerank(true);
                 }
                 caps = builder.build();
             }
