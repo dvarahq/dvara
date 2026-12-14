@@ -33,6 +33,8 @@ import com.dvarahq.providers.gemini.GeminiProvider;
 import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
 import com.dvarahq.providers.mistral.MistralProvider;
+import com.dvarahq.providers.ernie.ErnieAccessTokens;
+import com.dvarahq.providers.ernie.ErnieProvider;
 import com.dvarahq.providers.moonshot.MoonshotProvider;
 import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.openrouter.OpenRouterProvider;
@@ -830,6 +832,26 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : NOMIC_BASE_URL;
         RestClient.Builder builder = clientFor("nomic", restClientBuilder, secretProvider);
         return new NomicProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ErnieProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.ernie.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.ernie.enabled:false}' == 'true' "
+            + "or '${dvara.llm-gateway.providers.ernie.auth:}' == 'access-token'")
+    public ErnieProvider ernieProvider(GatewayProperties props, SecretProvider secretProvider,
+                                       RestClient.Builder restClientBuilder) {
+        GatewayProperties.ErnieConfig cfg = props.getProviders().getErnie();
+        RestClient.Builder builder = clientFor("ernie", restClientBuilder, secretProvider);
+        if (ErnieProvider.Auth.parse(cfg.getAuth()) == ErnieProvider.Auth.ACCESS_TOKEN) {
+            String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : ErnieProvider.V1_BASE_URL;
+            // The token client is a copy taken before the base URL is set, so it carries the same TLS and proxy.
+            ErnieAccessTokens tokens = new ErnieAccessTokens(builder.clone().baseUrl(baseUrl).build(), cfg.getClientId(),
+                    () -> secretProvider.getSecret("provider.ernie.client-secret").orElse(null));
+            return new ErnieProvider(tokens, baseUrl, builder);
+        }
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : ErnieProvider.V2_BASE_URL;
+        return new ErnieProvider(secretProvider, baseUrl, cfg.getAppId(), builder);
     }
 
     @Bean

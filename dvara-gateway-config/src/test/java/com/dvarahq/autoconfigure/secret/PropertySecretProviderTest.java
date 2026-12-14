@@ -146,6 +146,17 @@ class PropertySecretProviderTest {
     }
 
     @Test
+    void ernieResolvesItsApiKeyAndClientSecret() {
+        GatewayProperties.ErnieConfig ernie = properties.getProviders().getErnie();
+        ernie.setApiKey("qianfan-key");
+        ernie.setClientSecret("ernie-secret");
+        PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
+
+        assertThat(provider.getSecret("provider.ernie.api-key")).hasValue("qianfan-key");
+        assertThat(provider.getSecret("provider.ernie.client-secret")).hasValue("ernie-secret");
+    }
+
+    @Test
     void getSecret_missingKey_returnsEmpty() {
         PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
 

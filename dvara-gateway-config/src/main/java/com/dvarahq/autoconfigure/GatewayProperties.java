@@ -74,6 +74,7 @@ public class GatewayProperties {
         private ProviderConfig voyage       = new ProviderConfig();
         private ProviderConfig jina         = new ProviderConfig();
         private ProviderConfig nomic        = new ProviderConfig();
+        private ErnieConfig    ernie        = new ErnieConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private DatabricksConfig databricks = new DatabricksConfig();
@@ -298,6 +299,27 @@ public class GatewayProperties {
         private String  accessKey;
         private String  secretKey;
         private String  region  = "us-east-1";
+    }
+
+    @Data
+    public static class ErnieConfig {
+        /** Registers the provider with no api-key in configuration, so its key can live only in a secret store. */
+        private boolean enabled;
+        /** Qianfan's API Key, sent as {@code Authorization: Bearer}; read in the {@code api-key} mode. */
+        private String apiKey;
+        /** Blank: {@code https://qianfan.baidubce.com/v2}, or {@code https://aip.baidubce.com} in the access-token mode. */
+        private String baseUrl;
+        /**
+         * {@code api-key} (the default): Qianfan's OpenAI-compatible API. {@code access-token}: the older ERNIE API,
+         * signed in with an access token fetched from {@link #clientId} and {@link #clientSecret}.
+         */
+        private String auth;
+        /** Optional: the Qianfan application id, sent as the {@code appid} header in the api-key mode. */
+        private String appId;
+        /** The application's API key (client id), for the access-token mode. */
+        private String clientId;
+        /** The application's secret key, for the access-token mode; read as {@code provider.ernie.client-secret}. */
+        private String clientSecret;
     }
 
     @Data
