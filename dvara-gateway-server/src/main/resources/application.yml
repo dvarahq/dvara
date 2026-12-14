@@ -166,6 +166,9 @@ dvara:
       deepgram:
         enabled: ${DEEPGRAM_ENABLED:false}
         api-key: ${DEEPGRAM_API_KEY:}
+      tavily:
+        enabled: ${TAVILY_ENABLED:false}
+        api-key: ${TAVILY_API_KEY:}
       ollama:
         enabled: ${OLLAMA_ENABLED:false}
         base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

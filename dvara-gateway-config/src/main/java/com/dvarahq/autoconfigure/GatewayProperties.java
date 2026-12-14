@@ -34,6 +34,7 @@ public class GatewayProperties {
     private ImageFetchConfig imageFetch = new ImageFetchConfig();
     private ResponseLimitsConfig responseLimits = new ResponseLimitsConfig();
     private UpstreamHttpConfig upstreamHttp = new UpstreamHttpConfig();
+    private SearchConfig search = new SearchConfig();
     /** Per-model context windows that override the window a provider declares for all its models. */
     private List<ModelLimit> modelLimits = new ArrayList<>();
     // Encryption (dvara.encryption.*) and region (dvara.region.*) live in their own
@@ -67,6 +68,8 @@ public class GatewayProperties {
         private ProviderConfig perplexity   = new ProviderConfig();
         private ProviderConfig elevenlabs   = new ProviderConfig();
         private ProviderConfig deepgram     = new ProviderConfig();
+        /** Web search only: serves {@code /v1/search}. */
+        private ProviderConfig tavily       = new ProviderConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();
         private VertexAiConfig vertexAi     = new VertexAiConfig();
@@ -219,6 +222,19 @@ public class GatewayProperties {
          * first byte, and a streamed answer is not cut off once it has started.
          */
         private java.time.Duration readTimeout;
+    }
+
+    /**
+     * {@code dvara.llm-gateway.search}: the domains every {@code /v1/search} call is held to, whatever the caller
+     * asks. A domain covers its subdomains. A call's own {@code exclude_domains} adds to the list here; its
+     * {@code include_domains} can only narrow the list here, never widen it.
+     */
+    @Data
+    public static class SearchConfig {
+        /** Only results from these domains, or any domain when empty. */
+        private List<String> includeDomains = new ArrayList<>();
+        /** Never results from these domains. */
+        private List<String> excludeDomains = new ArrayList<>();
     }
 
     @Data

@@ -37,6 +37,7 @@ import com.dvarahq.providers.perplexity.PerplexityProvider;
 import com.dvarahq.providers.elevenlabs.ElevenLabsProvider;
 import com.dvarahq.providers.deepgram.DeepgramProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
+import com.dvarahq.providers.tavily.TavilyProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
 import com.dvarahq.providers.mock.MatcherEvaluator;
 import com.dvarahq.providers.mock.MockMatcherTelemetry;
@@ -97,6 +98,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String PERPLEXITY_BASE_URL = "https://api.perplexity.ai";
     static final String ELEVENLABS_BASE_URL = "https://api.elevenlabs.io/v1";
     static final String DEEPGRAM_BASE_URL = "https://api.deepgram.com";
+    static final String TAVILY_BASE_URL = "https://api.tavily.com";
     static final String SAMBANOVA_BASE_URL = "https://api.sambanova.ai/v1";
     static final String CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1";
     static final String DEEPINFRA_BASE_URL = "https://api.deepinfra.com/v1/openai";
@@ -686,6 +688,18 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : DEEPGRAM_BASE_URL;
         RestClient.Builder builder = clientFor("deepgram", restClientBuilder, secretProvider);
         return new DeepgramProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(TavilyProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.tavily.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.tavily.enabled:false}' == 'true'")
+    public TavilyProvider tavilyProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getTavily();
+        String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : TAVILY_BASE_URL;
+        RestClient.Builder builder = clientFor("tavily", restClientBuilder, secretProvider);
+        return new TavilyProvider(secretProvider, baseUrl, builder);
     }
 
     @Bean

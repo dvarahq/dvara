@@ -716,4 +716,22 @@ class MockProviderTest {
         assertThat(heard.getLanguage()).isEqualTo("fr");
         assertThat(heard.getDurationSeconds()).isNull();
     }
+
+    @Test
+    void aMockModelSearches_quotingTheQuery_andHonoursTheCountAndTheAnswerSwitch() {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        assertThat(provider.supportsSearch("mock/search")).isTrue();
+        assertThat(provider.supportsSearch("tavily/search")).isFalse();
+
+        var all = provider.search(com.dvarahq.core.model.SearchRequest.builder()
+                .model("mock/search").query("cats").build());
+        assertThat(all.results()).hasSize(3).allSatisfy(r -> assertThat(r.snippet()).endsWith("cats"));
+        assertThat(all.answer()).isNull();
+
+        var two = provider.search(com.dvarahq.core.model.SearchRequest.builder()
+                .model("mock/search").query("cats").maxResults(2).includeAnswer(true).build());
+        assertThat(two.results()).hasSize(2);
+        assertThat(two.answer()).isEqualTo("Mock answer for: cats");
+        assertThat(two.citations()).containsExactly("https://example.com/one", "https://docs.example.org/two");
+    }
 }

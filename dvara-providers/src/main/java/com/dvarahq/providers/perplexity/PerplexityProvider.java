@@ -18,13 +18,20 @@ package com.dvarahq.providers.perplexity;
 import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ResponseFormat;
+import com.dvarahq.core.model.SearchRequest;
+import com.dvarahq.core.model.SearchResponse;
 import com.dvarahq.core.provider.ModelInfo;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.openai.AbstractOpenAiCompatibleProvider;
 import com.dvarahq.providers.support.CredentialInterceptor;
+import com.dvarahq.providers.support.ProviderErrors;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -65,10 +72,72 @@ public class PerplexityProvider extends AbstractOpenAiCompatibleProvider {
             throw new GatewayException("UNSUPPORTED_RESPONSE_FORMAT",
                     "Perplexity provider does not support json_schema response format. Supported formats: [text]");
         }
+        if (SEARCH_MODEL.equals(request.getModel())) {
+            throw new GatewayException("UNSUPPORTED_CAPABILITY", SEARCH_MODEL + " is Perplexity's Search API, "
+                    + "which answers /v1/search, not a chat call. Name a chat model such as perplexity/sonar.");
+        }
         Map<String, Object> body = super.buildChatBody(request);
         body.put("model", stripPrefix(request.getModel()));
         return body;
     }
+
+    /** The model name that selects Perplexity's Search API rather than a chat model. */
+    static final String SEARCH_MODEL = "perplexity/search";
+
+    /** The most domains Perplexity takes in one filter, and the most results it returns. */
+    static final int MAX_FILTER_DOMAINS = 20;
+    static final int MAX_RESULTS = 20;
+
+    @Override
+    public boolean supportsSearch(String model) {
+        return SEARCH_MODEL.equals(model);
+    }
+
+    /**
+     * Perplexity's Search API, {@code POST /search}. Its domain filter is either a list to keep or a list to drop
+     * (each name with a leading {@code -}), never both, and at most {@value #MAX_FILTER_DOMAINS} names: the list to
+     * keep is sent when there is one, else the list to drop, and a list too long is not sent. The gateway checks
+     * every result against both lists anyway. Perplexity writes no answer here, so none is returned.
+     */
+    @Override
+    public SearchResponse search(SearchRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", request.getQuery());
+        if (request.getMaxResults() != null) {
+            body.put("max_results", Math.max(1, Math.min(request.getMaxResults(), MAX_RESULTS)));
+        }
+        List<String> include = request.getIncludeDomains() == null ? List.of() : request.getIncludeDomains();
+        List<String> exclude = request.getExcludeDomains() == null ? List.of() : request.getExcludeDomains();
+        List<String> filter = !include.isEmpty() ? include
+                : exclude.stream().map(d -> "-" + d).toList();
+        if (!filter.isEmpty() && filter.size() <= MAX_FILTER_DOMAINS) {
+            body.put("search_domain_filter", filter);
+        }
+        PplxSearchResponse res = restClient.post()
+                .uri("/search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, r) -> {
+                    throw ProviderErrors.refusal(
+                            upstreamLabel(), r, upstreamLabel() + " search error");
+                })
+                .body(PplxSearchResponse.class);
+        List<SearchResponse.Result> results = new ArrayList<>();
+        if (res != null && res.results() != null) {
+            for (PplxResult r : res.results()) {
+                results.add(new SearchResponse.Result(
+                        r.title(), r.url(), r.snippet(), null, r.date()));
+            }
+        }
+        return new SearchResponse(results, null, List.of());
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PplxSearchResponse(List<PplxResult> results) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PplxResult(String title, String url, String snippet, String date) {}
 
     /** Strip the "perplexity/" prefix that the routing key uses. */
     private static String stripPrefix(String model) {
@@ -96,8 +165,11 @@ public class PerplexityProvider extends AbstractOpenAiCompatibleProvider {
     /** The host's model list, each id carrying the routing prefix so a listed model routes back here. */
     @Override
     public List<ModelInfo> listModels() {
-        return listOaiCompatModels("perplexity").stream()
+        // The Search API is no model Perplexity lists, so it is named here: the one model /v1/search takes.
+        List<ModelInfo> models = new ArrayList<>(listOaiCompatModels("perplexity").stream()
                 .map(m -> new ModelInfo("perplexity/" + m.id(), m.ownedBy(), m.created()))
-                .toList();
+                .toList());
+        models.add(new ModelInfo(SEARCH_MODEL, "perplexity"));
+        return models;
     }
 }

@@ -147,7 +147,8 @@ class PerplexityProviderTest {
                         {"object":"list","data":[{"id":"some-model","object":"model","created":1,"owned_by":"x"}]}
                         """, MediaType.APPLICATION_JSON));
 
-        assertThat(provider.listModels()).extracting(m -> m.id()).containsExactly("perplexity/some-model");
+        assertThat(provider.listModels()).extracting(m -> m.id())
+                .containsExactly("perplexity/some-model", PerplexityProvider.SEARCH_MODEL);
     }
 
     private static ChatRequest.ChatRequestBuilder request(String model) {

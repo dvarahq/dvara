@@ -22,6 +22,8 @@ import com.dvarahq.core.model.ImageRequest;
 import com.dvarahq.core.model.ImageResponse;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.ResponseFormat;
+import com.dvarahq.core.model.SearchRequest;
+import com.dvarahq.core.model.SearchResponse;
 import com.dvarahq.core.model.SpeechRequest;
 import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.model.SseChunk;
@@ -645,5 +647,37 @@ public class MockProvider extends AbstractLlmProvider {
                     .done(true)
                     .build();
         }
+    }
+
+    /** Any {@code mock/} model searches, so tests and demos can drive {@code /v1/search}. */
+    @Override
+    public boolean supportsSearch(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /**
+     * Three results whatever the query, one each on {@code example.com}, {@code docs.example.org} and
+     * {@code news.example.net}, each snippet quoting the query, so a test can see the query and the domain lists act.
+     * The result count is honoured; the domain lists are left for the gateway to apply. An answer is written when one
+     * is asked for, citing every result.
+     */
+    @Override
+    public SearchResponse search(SearchRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        List<SearchResponse.Result> all = List.of(
+                new SearchResponse.Result("Mock result 1", "https://example.com/one",
+                        "First mock result for: " + request.getQuery(), 0.9, null),
+                new SearchResponse.Result("Mock result 2", "https://docs.example.org/two",
+                        "Second mock result for: " + request.getQuery(), 0.8, null),
+                new SearchResponse.Result("Mock result 3", "https://news.example.net/three",
+                        "Third mock result for: " + request.getQuery(), 0.7, "2026-01-01"));
+        List<SearchResponse.Result> results = request.getMaxResults() == null ? all
+                : all.subList(0, Math.max(0, Math.min(request.getMaxResults(), all.size())));
+        if (!request.isIncludeAnswer()) {
+            return new SearchResponse(results, null, List.of());
+        }
+        return new SearchResponse(results, "Mock answer for: " + request.getQuery(),
+                results.stream().map(SearchResponse.Result::url).toList());
     }
 }

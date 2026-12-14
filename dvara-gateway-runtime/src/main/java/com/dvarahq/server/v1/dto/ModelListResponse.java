@@ -90,5 +90,10 @@ public class ModelListResponse {
         @JsonProperty("supports_transcription")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsTranscription;
+
+        /** True for a model {@code /v1/search} serves; left out for every other model. */
+        @JsonProperty("supports_search")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsSearch;
     }
 }

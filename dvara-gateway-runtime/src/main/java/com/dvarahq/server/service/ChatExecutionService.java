@@ -631,10 +631,9 @@ public class ChatExecutionService {
     }
 
     /**
-     * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s searches or
-     * {@code /v1/audio/speech}'s characters: a usage row with no tokens and the units, and a cost record priced
-     * from them. Nothing is written when the call
-     * consumed no units.
+     * Metering for a call billed in units rather than tokens, such as {@code /v1/rerank}'s and {@code /v1/search}'s
+     * searches or {@code /v1/audio/speech}'s characters: a usage row with no tokens and the units, and a cost record
+     * priced from them. Nothing is written when the call consumed no units.
      */
     public void persistUnitUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
                                  com.dvarahq.core.metering.UsageUnits units) {
@@ -653,6 +652,20 @@ public class ChatExecutionService {
         Attribution who = Attribution.capture(httpRequest);
         persistTokenUsage(who, governedRequest, synthetic, false, "MISS");
         calculateCost(who, governedRequest, synthetic, false);
+    }
+
+    /**
+     * Runs text a provider returned that is no chat answer, such as search results, through the same output checks
+     * as a chat answer (guardrails, PII and the rest of the post-dispatch pipeline), and restores any PII token the
+     * request carried. Each choice of {@code output} is one piece of text the caller will see; a check may change
+     * it, or refuse the call by throwing.
+     */
+    public ChatResponse governOutput(ChatRequest governedRequest, ChatResponse output, FilterContext ctx,
+                                     HttpServletRequest httpRequest) {
+        String workspaceId = (String) httpRequest.getAttribute("workspaceId");
+        ctx.setSelectedRouteId((String) httpRequest.getAttribute("gateway.route.id"));
+        ChatResponse governed = requestPipeline.postDispatch(governedRequest, output, ctx);
+        return piiEnforcer.detokenizeResponse(governed, governedRequest, workspaceId);
     }
 
     private void persistTokenUsage(Attribution who, ChatRequest callerRequest,

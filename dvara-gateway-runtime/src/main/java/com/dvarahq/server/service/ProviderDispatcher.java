@@ -577,6 +577,28 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Runs a web search on the first provider that serves its model. There is no fallback: another provider's search
+     * returns other results at another price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.SearchResponse search(com.dvarahq.core.model.SearchRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.supportsSearch(request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for search model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.tavily.api-key or "
+                        + "dvara.llm-gateway.providers.perplexity.api-key to enable web search."));
+        Observation obs = Observation.createNotStarted("gateway.provider.search", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "search", null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.search(request);
+        });
+    }
+
     /** Whether every guard lets an embeddings request fall back to {@code provider}. */
     private boolean embeddingAllowed(EmbeddingRequest request, String provider) {
         for (com.dvarahq.core.resilience.FallbackTargetGuard guard : fallbackGuards) {

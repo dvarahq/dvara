@@ -215,7 +215,8 @@ public class ModelsController {
             boolean rerank = entry.provider().supportsRerank(entry.info().id());
             boolean speech = entry.provider().supportsSpeech(entry.info().id());
             boolean transcribes = entry.provider().supportsTranscription(entry.info().id());
-            if (own.isPresent() || output.isPresent() || moderation || images || rerank || speech || transcribes) {
+            boolean search = entry.provider().supportsSearch(entry.info().id());
+            if (own.isPresent() || output.isPresent() || moderation || images || rerank || speech || transcribes || search) {
                 var builder = providerCaps.toBuilder();
                 own.ifPresent(builder::maxContextTokens);
                 output.ifPresent(builder::maxOutputTokens);
@@ -233,6 +234,9 @@ public class ModelsController {
                 }
                 if (transcribes) {
                     builder.supportsTranscription(true);
+                }
+                if (search) {
+                    builder.supportsSearch(true);
                 }
                 caps = builder.build();
             }
