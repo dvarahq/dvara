@@ -475,6 +475,7 @@ traceIdFilter | com.dvarahq.server.web.TraceIdFilter
 tracingObservationHandlerGroup | org.springframework.boot.micrometer.tracing.autoconfigure.TracingAndMeterObservationHandlerGroup
 uncollectedCanaryMetrics | com.dvarahq.autoconfigure.config.yaml.repo.UncollectedRoutingMetrics$Canary
 uptimeMetrics | io.micrometer.core.instrument.binder.system.UptimeMetrics
+videosController | com.dvarahq.server.v1.VideosController
 viewControllerHandlerMapping | org.springframework.web.servlet.HandlerMapping
 viewNameTranslator | org.springframework.web.servlet.view.DefaultRequestToViewNameTranslator
 viewResolver | org.springframework.web.servlet.view.ContentNegotiatingViewResolver
