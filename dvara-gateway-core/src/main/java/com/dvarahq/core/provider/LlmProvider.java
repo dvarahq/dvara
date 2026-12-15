@@ -39,6 +39,39 @@ import com.dvarahq.core.model.VideoRequest;
 import java.util.Iterator;
 import java.util.List;
 
+/**
+ * A provider adapter: one per provider, with its own client and its own mapping to and from the provider's API.
+ *
+ * <h2>Calls besides chat</h2>
+ * Embeddings, moderation, images, rerank, speech, transcription, search and video ({@link ProviderOperation}) all
+ * follow one contract.
+ * <ul>
+ *   <li><b>Declaration.</b> Each has a {@code supports...(String model)} method, false by default, and an
+ *       operation method that by default throws {@link UnsupportedOperationException}. An adapter overrides both or
+ *       neither. The declaration is per model, because a provider serves only some of its models for each call; the
+ *       dispatcher sends the call to the first provider that says yes, and {@code /v1/models} shows the answer.
+ *       {@link ProviderCapabilities} describes chat only.</li>
+ *   <li><b>Types.</b> The request and response types are in {@code com.dvarahq.core.model}. A field a model does
+ *       not take is null, and the adapter sends only the fields that are set.</li>
+ *   <li><b>Errors.</b> An error from the provider becomes a {@code GatewayException} carrying the provider's HTTP
+ *       status. A field the provider cannot honour is refused with {@code UNSUPPORTED_CAPABILITY}, and a value it
+ *       does not take with {@code INVALID_REQUEST}; neither is dropped without a word. A job the provider no longer
+ *       holds is {@code VIDEO_NOT_FOUND}.</li>
+ *   <li><b>No fallback.</b> Only embeddings fall back to another provider. For the others, another provider's
+ *       answer is a different answer at a different price, not a retry of the same call.</li>
+ *   <li><b>Usage.</b> The adapter puts on the response what the provider reported: tokens, images and their size
+ *       and quality, seconds of audio, search units, seconds and resolution of video. It never builds a usage record
+ *       itself. The endpoint turns these into {@code UsageUnits}, and measures what the provider did not report,
+ *       such as the characters a speech call spoke.</li>
+ *   <li><b>Streamed audio.</b> {@link #speech} returns the audio still open, as {@link SpeechResponse}; the caller
+ *       reads it as it arrives and closes it. Only opening the call may be retried.</li>
+ *   <li><b>Jobs.</b> A call that runs on the provider for minutes is a job: {@link #createVideo} starts it and
+ *       answers with the provider's job id, {@link #getVideo} reads its status, {@link #downloadVideo} writes its
+ *       content and {@link #deleteVideo} removes it. The gateway remembers which provider holds a job, never the
+ *       content. Starting a job and reading its content are never retried. A new kind of job follows the same four
+ *       calls.</li>
+ * </ul>
+ */
 public interface LlmProvider {
 
     String name();

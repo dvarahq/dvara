@@ -76,6 +76,16 @@ public class ModelListResponse {
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsImageGeneration;
 
+        /** True for a model {@code /v1/images/edits} serves; left out for every other model. */
+        @JsonProperty("supports_image_edit")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsImageEdit;
+
+        /** True for a model {@code /v1/images/variations} serves; left out for every other model. */
+        @JsonProperty("supports_image_variation")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsImageVariation;
+
         /** True for a model {@code /v1/rerank} serves; left out for every other model. */
         @JsonProperty("supports_rerank")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)

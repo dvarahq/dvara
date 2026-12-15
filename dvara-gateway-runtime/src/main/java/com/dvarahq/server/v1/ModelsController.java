@@ -20,6 +20,7 @@ import com.dvarahq.core.provider.ModelContextLimits;
 import com.dvarahq.core.provider.ModelInfo;
 import com.dvarahq.core.provider.ModelListFilter;
 import com.dvarahq.core.provider.ProviderCapabilities;
+import com.dvarahq.core.provider.ProviderOperation;
 import com.dvarahq.server.filter.ModelWindows;
 import com.dvarahq.server.service.ProviderDispatcher;
 import com.dvarahq.server.v1.dto.AnthropicModelListResponse;
@@ -210,38 +211,19 @@ public class ModelsController {
             OptionalInt own = ModelWindows.of(modelLimits, entry.provider().name(), entry.info().id());
             OptionalInt output = ModelWindows.output(modelLimits, entry.provider().name(), entry.info().id());
             ModelListResponse.CapabilitiesDto caps = providerCaps;
-            boolean moderation = entry.provider().supportsModeration(entry.info().id());
-            boolean images = entry.provider().supportsImageGeneration(entry.info().id());
-            boolean rerank = entry.provider().supportsRerank(entry.info().id());
-            boolean speech = entry.provider().supportsSpeech(entry.info().id());
-            boolean transcribes = entry.provider().supportsTranscription(entry.info().id());
-            boolean search = entry.provider().supportsSearch(entry.info().id());
-            boolean videos = entry.provider().supportsVideoGeneration(entry.info().id());
-            if (own.isPresent() || output.isPresent() || moderation || images || rerank || speech || transcribes || search || videos) {
-                var builder = providerCaps.toBuilder();
-                own.ifPresent(builder::maxContextTokens);
-                output.ifPresent(builder::maxOutputTokens);
-                if (moderation) {
-                    builder.supportsModeration(true);
+            var builder = providerCaps.toBuilder();
+            boolean changed = own.isPresent() || output.isPresent();
+            own.ifPresent(builder::maxContextTokens);
+            output.ifPresent(builder::maxOutputTokens);
+            for (ProviderOperation operation : ProviderOperation.values()) {
+                // /v1/models has never flagged embedding models; every other call is flagged where it is served.
+                if (operation != ProviderOperation.EMBEDDINGS
+                        && operation.servedBy(entry.provider(), entry.info().id())) {
+                    markServed(builder, operation);
+                    changed = true;
                 }
-                if (images) {
-                    builder.supportsImageGeneration(true);
-                }
-                if (rerank) {
-                    builder.supportsRerank(true);
-                }
-                if (speech) {
-                    builder.supportsSpeech(true);
-                }
-                if (transcribes) {
-                    builder.supportsTranscription(true);
-                }
-                if (search) {
-                    builder.supportsSearch(true);
-                }
-                if (videos) {
-                    builder.supportsVideoGeneration(true);
-                }
+            }
+            if (changed) {
                 caps = builder.build();
             }
             models.add(ModelListResponse.ModelData.builder()
@@ -283,6 +265,23 @@ public class ModelsController {
         return info.id() != null
                 && info.id().toLowerCase(Locale.ROOT).startsWith("claude")
                 && "anthropic".equalsIgnoreCase(info.ownedBy());
+    }
+
+    /** Sets the flag that says a model serves {@code operation}. */
+    private static void markServed(ModelListResponse.CapabilitiesDto.CapabilitiesDtoBuilder builder,
+                                   ProviderOperation operation) {
+        switch (operation) {
+            case MODERATION -> builder.supportsModeration(true);
+            case IMAGE_GENERATION -> builder.supportsImageGeneration(true);
+            case IMAGE_EDIT -> builder.supportsImageEdit(true);
+            case IMAGE_VARIATION -> builder.supportsImageVariation(true);
+            case RERANK -> builder.supportsRerank(true);
+            case SPEECH -> builder.supportsSpeech(true);
+            case TRANSCRIPTION -> builder.supportsTranscription(true);
+            case SEARCH -> builder.supportsSearch(true);
+            case VIDEO_GENERATION -> builder.supportsVideoGeneration(true);
+            case EMBEDDINGS -> { }
+        }
     }
 
     static ModelListResponse.CapabilitiesDto toCapabilitiesDto(ProviderCapabilities caps) {
