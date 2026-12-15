@@ -291,6 +291,31 @@ class ModelsControllerTest {
     }
 
     @Test
+    void getModels_imageEditAndVariationAreFlaggedOnTheModelsThatServeThem() throws Exception {
+        LlmProvider provider = mock(LlmProvider.class);
+        when(provider.name()).thenReturn("openai");
+        when(provider.capabilities()).thenReturn(
+                new ProviderCapabilities(true, true, true, true, true, 128_000));
+        when(provider.listModels()).thenReturn(List.of(
+                new ModelInfo("gpt-4o", "openai", 1700000000L),
+                new ModelInfo("gpt-image-1", "openai", 1700000000L),
+                new ModelInfo("dall-e-2", "openai", 1700000000L)));
+        when(provider.supportsImageEdit("gpt-image-1")).thenReturn(true);
+        when(provider.supportsImageEdit("dall-e-2")).thenReturn(true);
+        when(provider.supportsImageVariation("dall-e-2")).thenReturn(true);
+        when(dispatcher.allProviders()).thenReturn(List.of(provider));
+
+        mockMvc.perform(get("/v1/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-image-1')].capabilities.supports_image_edit").value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-image-1')].capabilities.supports_image_variation")
+                        .isEmpty())
+                .andExpect(jsonPath("$.data[?(@.id=='dall-e-2')].capabilities.supports_image_variation")
+                        .value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='gpt-4o')].capabilities.supports_image_edit").isEmpty());
+    }
+
+    @Test
     void getModels_allProvidersFail_returnsEmptyList() throws Exception {
         LlmProvider failing = mock(LlmProvider.class);
         when(failing.name()).thenReturn("broken");

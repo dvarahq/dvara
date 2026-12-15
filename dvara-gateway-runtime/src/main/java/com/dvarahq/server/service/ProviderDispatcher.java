@@ -23,6 +23,7 @@ import com.dvarahq.core.model.EmbeddingResponse;
 import com.dvarahq.core.model.ResponseFormat;
 import com.dvarahq.core.model.SseChunk;
 import com.dvarahq.core.provider.LlmProvider;
+import com.dvarahq.core.provider.ProviderOperation;
 import com.dvarahq.core.provider.RoutingStrategy;
 import com.dvarahq.core.resilience.FallbackResolver;
 import com.dvarahq.core.resilience.ProviderHealthRegistry;
@@ -406,7 +407,7 @@ public class ProviderDispatcher {
 
     public EmbeddingResponse embed(EmbeddingRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsEmbedding(request.getModel()))
+                .filter(p -> ProviderOperation.EMBEDDINGS.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for embedding model: " + request.getModel()
@@ -414,7 +415,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.embed", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "embeddings", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.EMBEDDINGS.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());   // the embed path never stamped its provider
             try {
@@ -423,7 +425,7 @@ public class ProviderDispatcher {
                 if (isFallbackEligible(e)) {
                     // For embeddings, find other embedding-capable providers
                     List<LlmProvider> fallbacks = registry.current().stream()
-                            .filter(p -> p.supportsEmbedding(request.getModel()))
+                            .filter(p -> ProviderOperation.EMBEDDINGS.servedBy(p, request.getModel()))
                             .filter(p -> !p.name().equals(provider.name()))
                             .filter(p -> healthRegistry.isAvailable(p.name()))
                             .filter(p -> embeddingAllowed(request, p.name()))
@@ -455,7 +457,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.ModerationResponse moderate(com.dvarahq.core.model.ModerationRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsModeration(request.getModel()))
+                .filter(p -> ProviderOperation.MODERATION.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for moderation model: " + request.getModel()
@@ -463,7 +465,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.moderate", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "moderations", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.MODERATION.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return provider.moderate(request);
@@ -476,7 +479,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.VideoJob createVideo(com.dvarahq.core.model.VideoRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsVideoGeneration(request.getModel()))
+                .filter(p -> ProviderOperation.VIDEO_GENERATION.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for video model: " + request.getModel()
@@ -484,7 +487,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.videos", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "video_generation", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.VIDEO_GENERATION.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             setServedModelAttribute(request.getModel());
@@ -497,41 +501,41 @@ public class ProviderDispatcher {
      * provider's model draws a different picture at a different price, which is not a retry of the same call.
      */
     public com.dvarahq.core.model.ImageResponse generateImages(com.dvarahq.core.model.ImageRequest request) {
-        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageGeneration(request.getModel()),
-                "image generation");
-        return observeImages(provider, request.getModel(), "image_generation", () -> provider.generateImages(request));
+        LlmProvider provider = imageProvider(request.getModel(), ProviderOperation.IMAGE_GENERATION, "image generation");
+        return observeImages(provider, request.getModel(), ProviderOperation.IMAGE_GENERATION,
+                () -> provider.generateImages(request));
     }
 
     /** Sends an image edit to the first provider that serves its model, with no fallback, as a generation. */
     public com.dvarahq.core.model.ImageResponse editImages(com.dvarahq.core.model.ImageRequest request) {
-        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageEdit(request.getModel()),
-                "image edit");
-        return observeImages(provider, request.getModel(), "image_edit", () -> provider.editImages(request));
+        LlmProvider provider = imageProvider(request.getModel(), ProviderOperation.IMAGE_EDIT, "image edit");
+        return observeImages(provider, request.getModel(), ProviderOperation.IMAGE_EDIT,
+                () -> provider.editImages(request));
     }
 
     /** Sends an image variation to the first provider that serves its model, with no fallback. */
     public com.dvarahq.core.model.ImageResponse createImageVariations(com.dvarahq.core.model.ImageRequest request) {
-        LlmProvider provider = imageProvider(request.getModel(), p -> p.supportsImageVariation(request.getModel()),
-                "image variation");
-        return observeImages(provider, request.getModel(), "image_variation",
+        LlmProvider provider = imageProvider(request.getModel(), ProviderOperation.IMAGE_VARIATION, "image variation");
+        return observeImages(provider, request.getModel(), ProviderOperation.IMAGE_VARIATION,
                 () -> provider.createImageVariations(request));
     }
 
-    private com.dvarahq.core.model.ImageResponse observeImages(LlmProvider provider, String model, String operation,
+    private com.dvarahq.core.model.ImageResponse observeImages(LlmProvider provider, String model,
+            ProviderOperation operation,
             java.util.function.Supplier<com.dvarahq.core.model.ImageResponse> call) {
         Observation obs = Observation.createNotStarted("gateway.provider.images", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", model);
-        addGenAiRequestAttrs(obs, provider.name(), model, operation, null, null);
+        addGenAiRequestAttrs(obs, provider.name(), model, operation.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return call.get();
         });
     }
 
-    private LlmProvider imageProvider(String model, java.util.function.Predicate<LlmProvider> serves, String what) {
+    private LlmProvider imageProvider(String model, ProviderOperation operation, String what) {
         return registry.current().stream()
-                .filter(serves)
+                .filter(p -> operation.servedBy(p, model))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for " + what + " model: " + model
@@ -545,7 +549,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.RerankResponse rerank(com.dvarahq.core.model.RerankRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsRerank(request.getModel()))
+                .filter(p -> ProviderOperation.RERANK.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for rerank model: " + request.getModel()
@@ -553,7 +557,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.rerank", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "rerank", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.RERANK.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return provider.rerank(request);
@@ -566,7 +571,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.SpeechResponse speech(com.dvarahq.core.model.SpeechRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsSpeech(request.getModel()))
+                .filter(p -> ProviderOperation.SPEECH.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for speech model: " + request.getModel()
@@ -574,7 +579,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.speech", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "text_to_speech", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.SPEECH.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return provider.speech(request);
@@ -587,7 +593,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsTranscription(request.getModel()))
+                .filter(p -> ProviderOperation.TRANSCRIPTION.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for transcription model: " + request.getModel()
@@ -595,7 +601,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.transcribe", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "transcription", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.TRANSCRIPTION.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return provider.transcribe(request);
@@ -608,7 +615,7 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.SearchResponse search(com.dvarahq.core.model.SearchRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> p.supportsSearch(request.getModel()))
+                .filter(p -> ProviderOperation.SEARCH.servedBy(p, request.getModel()))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for search model: " + request.getModel()
@@ -617,7 +624,8 @@ public class ProviderDispatcher {
         Observation obs = Observation.createNotStarted("gateway.provider.search", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
-        addGenAiRequestAttrs(obs, provider.name(), request.getModel(), "search", null, null);
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.SEARCH.operationName(), null, null);
         return obs.observe(() -> {
             setProviderAttribute(provider.name());
             return provider.search(request);
