@@ -158,7 +158,7 @@ class AudioTranscriptionsControllerTest {
         mockMvc.perform(multipart("/v1/audio/transcriptions").file(file(WAV, "a.wav")).param("model", "whisper-1"))
                 .andExpect(status().is4xxClientError());
 
-        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any());
+        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any(ChatResponse.Usage.class));
         verify(chatExecutionService).releasePriority(any());
     }
 
