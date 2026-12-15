@@ -157,6 +157,25 @@ class PropertySecretProviderTest {
     }
 
     @Test
+    void azureEntraClientSecrets_resolveFromTheirOwnSettings() {
+        properties.getProviders().getAzureOpenai().getEntra().setClientSecret("openai-app-secret");
+        properties.getProviders().getAzureAi().getEntra().setClientSecret("foundry-app-secret");
+        PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
+
+        assertThat(provider.getSecret("provider.azure-openai.client-secret")).hasValue("openai-app-secret");
+        assertThat(provider.getSecret("provider.azure-ai.client-secret")).hasValue("foundry-app-secret");
+        assertThat(provider.hasSecret("provider.azure-openai.client-secret")).isTrue();
+    }
+
+    @Test
+    void azureEntraClientSecret_unsetIsEmpty() {
+        PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
+
+        assertThat(provider.getSecret("provider.azure-openai.client-secret")).isEmpty();
+        assertThat(provider.getSecret("provider.azure-ai.client-secret")).isEmpty();
+    }
+
+    @Test
     void getSecret_missingKey_returnsEmpty() {
         PropertySecretProvider provider = new PropertySecretProvider(properties, new com.dvarahq.autoconfigure.GatewayEncryptionProperties());
 

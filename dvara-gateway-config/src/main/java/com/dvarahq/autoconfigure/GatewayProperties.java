@@ -178,13 +178,18 @@ public class GatewayProperties {
         /**
          * {@code managed-identity} (the default), {@code workload-identity} or {@code client-secret}. A client secret
          * is read from the secret store under {@code provider.<type>.client-secret}: {@code azure-openai} or
-         * {@code azure-ai}.
+         * {@code azure-ai}, which by default answers with {@link #clientSecret}.
          */
         private String mode;
         /** The identity's client id; for a managed identity, set only to pick a user-assigned one. */
         private String clientId;
         /** The Entra ID tenant, for workload-identity and client-secret. */
         private String tenantId;
+        /**
+         * The app registration's client secret, for client-secret mode: plain or {@code ENC(...)}, like a provider
+         * key, and never logged.
+         */
+        private String clientSecret;
     }
 
     /**

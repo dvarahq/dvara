@@ -174,6 +174,7 @@ public enum YamlProviderType {
                         putIfNotBlank(props, p + "entra.mode", entra.getMode());
                         putIfNotBlank(props, p + "entra.client-id", entra.getClientId());
                         putIfNotBlank(props, p + "entra.tenant-id", entra.getTenantId());
+                        putIfNotBlank(props, p + "entra.client-secret", entra.getClientSecret());
                     }
                 }
             }
