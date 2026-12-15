@@ -200,7 +200,7 @@ public class AudioTranscriptionsController {
             rateLimiter.reconcileTokens(settlement.limiterKey(), settlement.reserved(), usage.getTotalTokens(),
                     settlement.reservationId());
         }
-        chatExecutionService.persistUnitUsage(httpRequest, governed, usage);
+        chatExecutionService.persistTranscriptionUsage(httpRequest, governed, usage);
         httpRequest.setAttribute(AuditResponseFilter.ATTR_AUDIO, auditFields(sent, heard, seconds, source, format));
     }
 

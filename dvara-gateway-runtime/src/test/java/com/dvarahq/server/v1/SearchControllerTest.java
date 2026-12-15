@@ -199,7 +199,7 @@ class SearchControllerTest {
                         .content("{\"model\":\"tavily/search\",\"query\":\"q\"}"))
                 .andExpect(status().isForbidden());
 
-        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any(UsageUnits.class));
+        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any());
         verify(chatExecutionService).releasePriority(any());
     }
 
@@ -234,7 +234,7 @@ class SearchControllerTest {
                         .content("{\"model\":\"gpt-4o\",\"query\":\"q\"}"))
                 .andExpect(status().isBadRequest());
 
-        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any(UsageUnits.class));
+        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any());
     }
 
     @Test

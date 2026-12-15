@@ -618,8 +618,8 @@ public class ChatExecutionService {
      * kept even with no tokens, because the units are what the call consumed. {@code cacheStatus=MISS}: these
      * calls are never cached.
      */
-    public void persistUnitUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
-                                 ChatResponse.Usage usage) {
+    public void persistTranscriptionUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
+                                          ChatResponse.Usage usage) {
         ChatResponse synthetic = ChatResponse.builder()
                 .model(governedRequest.getModel())
                 .usage(usage)
