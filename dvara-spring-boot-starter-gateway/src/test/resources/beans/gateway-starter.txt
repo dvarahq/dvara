@@ -425,6 +425,7 @@ spanContext | org.springframework.boot.micrometer.tracing.autoconfigure.promethe
 spanExporters | org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.SpanExporters
 spanProcessors | org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.SpanProcessors
 spanTraceIdFilter | com.dvarahq.server.web.SpanTraceIdFilter
+speechController | com.dvarahq.server.v1.SpeechController
 spelValueExpressionResolver | org.springframework.boot.micrometer.observation.autoconfigure.SpelValueExpressionResolver
 spring.http.clients-org.springframework.boot.http.client.autoconfigure.HttpClientsProperties | org.springframework.boot.http.client.autoconfigure.HttpClientsProperties
 spring.http.clients.imperative-org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientsProperties | org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientsProperties
