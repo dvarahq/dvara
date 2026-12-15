@@ -115,7 +115,7 @@ class AudioTranscriptionsControllerTest {
         assertThat(sent.getValue().getLanguage()).isEqualTo("en");
 
         ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
-        verify(chatExecutionService).persistUnitUsage(any(), any(), usage.capture());
+        verify(chatExecutionService).persistTranscriptionUsage(any(), any(), usage.capture());
         assertThat(usage.getValue().getUnits().audioSeconds()).isEqualByComparingTo("8.47");
         assertThat(usage.getValue().getTotalTokens()).isZero();
         verify(rateLimiter, never()).reconcileTokens(any(), anyInt(), anyInt(), anyLong());
@@ -158,7 +158,7 @@ class AudioTranscriptionsControllerTest {
         mockMvc.perform(multipart("/v1/audio/transcriptions").file(file(WAV, "a.wav")).param("model", "whisper-1"))
                 .andExpect(status().is4xxClientError());
 
-        verify(chatExecutionService, never()).persistUnitUsage(any(), any(), any(ChatResponse.Usage.class));
+        verify(chatExecutionService, never()).persistTranscriptionUsage(any(), any(), any());
         verify(chatExecutionService).releasePriority(any());
     }
 
@@ -171,7 +171,7 @@ class AudioTranscriptionsControllerTest {
                 .andExpect(status().isOk()).andReturn();
 
         ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
-        verify(chatExecutionService).persistUnitUsage(any(), any(), usage.capture());
+        verify(chatExecutionService).persistTranscriptionUsage(any(), any(), usage.capture());
         assertThat(usage.getValue().getUnits().audioSeconds()).isEqualByComparingTo("2.000");
         @SuppressWarnings("unchecked")
         Map<String, Object> audit = (Map<String, Object>) result.getRequest().getAttribute(AuditResponseFilter.ATTR_AUDIO);
@@ -188,7 +188,7 @@ class AudioTranscriptionsControllerTest {
                 .andExpect(status().isOk()).andReturn();
 
         ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
-        verify(chatExecutionService).persistUnitUsage(any(), any(), usage.capture());
+        verify(chatExecutionService).persistTranscriptionUsage(any(), any(), usage.capture());
         assertThat(usage.getValue().getUnits()).isNull();
         @SuppressWarnings("unchecked")
         Map<String, Object> audit = (Map<String, Object>) result.getRequest().getAttribute(AuditResponseFilter.ATTR_AUDIO);
@@ -205,7 +205,7 @@ class AudioTranscriptionsControllerTest {
                 .andExpect(status().isOk());
 
         ArgumentCaptor<ChatResponse.Usage> usage = ArgumentCaptor.forClass(ChatResponse.Usage.class);
-        verify(chatExecutionService).persistUnitUsage(any(), any(), usage.capture());
+        verify(chatExecutionService).persistTranscriptionUsage(any(), any(), usage.capture());
         assertThat(usage.getValue().getTotalTokens()).isEqualTo(59);
         verify(rateLimiter).reconcileTokens(any(), anyInt(), eq(59), anyLong());
     }
