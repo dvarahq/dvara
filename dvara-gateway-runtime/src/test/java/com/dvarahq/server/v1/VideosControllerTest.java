@@ -269,7 +269,7 @@ class VideosControllerTest {
     }
 
     @Test
-    void aJobThatNamesNoLengthPlansNothing() throws Exception {
+    void aJobThatNamesNoLengthPlansTheProvidersDefaultLength() throws Exception {
         recordWhatWasPlanned();
 
         mockMvc.perform(post("/v1/videos")
@@ -278,6 +278,14 @@ class VideosControllerTest {
                         .content("{\"model\":\"sora-2\",\"prompt\":\"a red bicycle\"}"))
                 .andExpect(status().isOk());
 
-        assertThat(plannedAtPrepare.get()).isNull();
+        assertThat(planned().videoSeconds()).isEqualByComparingTo("4");
+    }
+
+    @Test
+    void aLengthThatIsNotAPositiveNumberPlansNothing() {
+        assertThat(VideosController.planned(VideoRequest.builder().model("sora-2").seconds("0").build()).isEmpty())
+                .isTrue();
+        assertThat(VideosController.planned(VideoRequest.builder().model("sora-2").seconds("soon").build()).isEmpty())
+                .isTrue();
     }
 }
