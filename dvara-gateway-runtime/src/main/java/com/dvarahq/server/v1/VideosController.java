@@ -266,7 +266,7 @@ public class VideosController {
                 .model(request.getModel())
                 .messages(List.of(MultimodalMessage.builder().role("user").content(content).build()))
                 .build();
-        // The seconds of video asked for, at the size asked; a request that names no length plans none.
+        // The seconds of video asked for, at the size asked; a request that names no length plans the default length.
         ChatExecutionService.planUnits(httpRequest, planned(request));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
@@ -404,11 +404,20 @@ public class VideosController {
     }
 
     /**
-     * The video a job asks for, before it is started: its seconds at its size. A length that is not a positive number
-     * plans none; the provider's answer is metered when the job completes.
+     * The length a provider makes when a request names none. This endpoint follows OpenAI's Videos API, whose
+     * default is 4 seconds, and every provider it serves keeps that default.
+     */
+    static final BigDecimal DEFAULT_SECONDS = new BigDecimal("4");
+
+    /**
+     * The video a job asks for, before it is started: its seconds at its size. A request that names no length plans
+     * {@link #DEFAULT_SECONDS}, the length the provider will make. A length that is not a positive number plans none,
+     * since the provider refuses it. The provider's answer is metered when the job completes.
      */
     static UsageUnits planned(VideoRequest request) {
-        BigDecimal asked = seconds(request.getSeconds());
+        BigDecimal asked = request.getSeconds() == null || request.getSeconds().isBlank()
+                ? DEFAULT_SECONDS
+                : seconds(request.getSeconds());
         if (asked == null || asked.signum() <= 0) {
             return UsageUnits.NONE;
         }
