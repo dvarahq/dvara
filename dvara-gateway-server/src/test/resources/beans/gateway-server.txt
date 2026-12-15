@@ -123,6 +123,7 @@ httpMessageConvertersRestClientCustomizer | org.springframework.boot.restclient.
 httpRequestHandlerAdapter | org.springframework.web.servlet.mvc.HttpRequestHandlerAdapter
 httpServiceClientProperties | org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties
 ignoreGroovyMetaClass | java.lang.Object
+imagesController | com.dvarahq.server.v1.ImagesController
 inMemoryBatchJobRepository | com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository
 inMemoryTokenUsageRepository | com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository
 inProcessRateLimiter | com.dvarahq.ratelimit.InProcessRateLimiter
