@@ -95,6 +95,8 @@ public class ChatCompletionController {
     private final ChatExecutionService executionService;
     /** Asked between chunks whether a running stream may go on; usually none are registered. */
     private final com.dvarahq.server.service.StreamStops streamStops;
+    /** How many streams a workspace may have open, and how long one write to the client may take. */
+    private final com.dvarahq.server.service.StreamSlots streamSlots;
 
     public ChatCompletionController(ProviderDispatcher dispatcher,
                                     RequestPipeline requestPipeline,
@@ -112,11 +114,13 @@ public class ChatCompletionController {
                                     TokenEstimator tokenEstimator,
                                     org.springframework.beans.factory.ObjectProvider<CallOutcomeListener> outcomeListeners,
                                     org.springframework.beans.factory.ObjectProvider<com.dvarahq.core.filter.StreamStopCheck> streamStopChecks,
+                                    org.springframework.beans.factory.ObjectProvider<com.dvarahq.server.service.StreamSlots> streamSlots,
                                     @org.springframework.beans.factory.annotation.Value(
                                             "${dvara.llm-gateway.resilience.timeout.streaming-timeout-ms:120000}")
                                     long streamingTimeoutMs) {
         this.streamingTimeoutMs = streamingTimeoutMs;
         this.streamStops = com.dvarahq.server.service.StreamStops.of(streamStopChecks);
+        this.streamSlots = com.dvarahq.server.service.StreamSlots.of(streamSlots);
         this.executionService = new ChatExecutionService(dispatcher, requestPipeline, responseCache,
                 tokenUsageRepository, usageListeners, costCalculationService, costEstimator,
                 piiEnforcer, rateLimiter,
@@ -154,7 +158,13 @@ public class ChatCompletionController {
                  HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         String traceId = (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
         if (stream) {
-            return handleStreaming(internal, includeUsage, traceId, httpRequest, httpResponse);
+            // Taken first, so a workspace at its limit is refused before anything else is done for the stream.
+            com.dvarahq.server.service.StreamSlots.Slot slot = streamSlots.open(httpRequest);
+            try {
+                return handleStreaming(slot, internal, includeUsage, traceId, httpRequest, httpResponse);
+            } finally {
+                slot.closeIfNotStarted();
+            }
         }
 
         // Governance preamble (template → budget → policy → PII → guardrail → priority → downgrade → context window)
@@ -180,7 +190,8 @@ public class ChatCompletionController {
         }
     }
 
-    private SseEmitter handleStreaming(ChatRequest internal, boolean includeUsage, String traceId,
+    private SseEmitter handleStreaming(com.dvarahq.server.service.StreamSlots.Slot slot,
+                                       ChatRequest internal, boolean includeUsage, String traceId,
                                        HttpServletRequest httpRequest,
                                        HttpServletResponse httpResponse) {
         ChatExecutionService.Prepared prep =
@@ -195,7 +206,7 @@ public class ChatCompletionController {
 
         // Set once the stream is open, so the container's timeout can release a read parked on it.
         java.util.concurrent.atomic.AtomicReference<Iterator<SseChunk>> upstream = new java.util.concurrent.atomic.AtomicReference<>();
-        SseEmitter emitter = new SseEmitter(streamingTimeoutMs);
+        SseEmitter emitter = slot.emitter(streamingTimeoutMs, upstream::get);
         AtomicBoolean completed = new AtomicBoolean(false);
 
         emitter.onCompletion(() -> completed.set(true));
@@ -231,7 +242,7 @@ public class ChatCompletionController {
         ChatExecutionService.Attribution attribution = ChatExecutionService.Attribution.capture(httpRequest);
         com.dvarahq.server.service.StreamStops.Probe stopProbe = streamStops.probe(httpRequest, streamRequest.getModel());
 
-        Thread.startVirtualThread(ChatExecutionService.withRequestContext(() -> {
+        Thread.startVirtualThread(slot.run(ChatExecutionService.withRequestContext(() -> {
             long streamStart = System.nanoTime();
             Iterator<SseChunk> chunks = null;
             Exception failure = null;
@@ -426,7 +437,7 @@ public class ChatCompletionController {
                     }
                 }
             }
-        }));
+        })));
 
         return emitter;
     }

@@ -86,6 +86,7 @@ class GovernedSeamBeanCountTest {
         m.put(OutputSchemaValidator.class, List.of("outputSchemaValidator"));
         m.put(ContextWindowGovernor.class, List.of("contextWindowGovernor"));
         m.put(WorkspaceRateLimitResolver.class, List.of("workspaceRateLimitResolver"));
+        m.put(com.dvarahq.core.ratelimit.ConcurrentStreamLimiter.class, List.of("inProcessConcurrentStreamLimiter"));
         m.put(TokenEstimator.class, List.of("tokenEstimator"));
         m.put(PromptTemplateResolver.class, List.of("defaultPromptTemplateResolver"));
         m.put(SecurityContext.class, List.of("anonymousSecurityContext"));

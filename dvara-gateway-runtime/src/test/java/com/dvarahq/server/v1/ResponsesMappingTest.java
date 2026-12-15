@@ -56,7 +56,8 @@ class ResponsesMappingTest {
             TestProviders.of(mock(CostEstimator.class)), mock(PiiEnforcer.class), mock(RateLimiter.class),
             mock(StreamingResponseEnforcer.class), mock(AuditWriter.class), TestProviders.of(mock(PriorityAdmissionController.class)),
             mock(GatewayMetrics.class), mock(TokenEstimator.class), TestProviders.of(CallOutcomeListener.NOOP),
-            TestProviders.<com.dvarahq.core.filter.StreamStopCheck>of(null), 120_000L);
+            TestProviders.<com.dvarahq.core.filter.StreamStopCheck>of(null),
+            TestProviders.<com.dvarahq.server.service.StreamSlots>of(null), 120_000L);
 
     // -------- request -> ChatRequest --------
 

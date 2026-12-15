@@ -289,6 +289,10 @@ public class GlobalExceptionHandler {
         } else if ("PRIORITY_THROTTLED".equals(code)) {
             status = HttpStatus.TOO_MANY_REQUESTS;
             type = "priority_throttle_error";
+        } else if ("STREAM_LIMIT_EXCEEDED".equals(code)) {
+            // The workspace already has its most streams open. 429: one more is admitted once one ends.
+            status = HttpStatus.TOO_MANY_REQUESTS;
+            type = "rate_limit_error";
         } else if ("PROVIDER_REJECTED_REQUEST".equals(code)) {
             // The provider rejected the request itself: a 400 the caller can fix, not a 502 it
             // should retry. The message is the gateway's own, followed by the provider's own reason.
