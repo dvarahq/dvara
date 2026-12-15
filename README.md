@@ -228,7 +228,12 @@ providers:
       mode: managed-identity      # or workload-identity, client-secret
       client_id: ""               # a user-assigned identity, or the application for the other two modes
       tenant_id: ""               # workload-identity and client-secret
+      client_secret: ""           # client-secret only: plain or ENC(...)
 ```
+
+In client-secret mode the secret comes from `entra.client_secret` in gateway.yaml or the
+`AZURE_OPENAI_ENTRA_CLIENT_SECRET` environment variable (`AZURE_AI_ENTRA_CLIENT_SECRET` for Azure AI Foundry), or from
+a vault under `provider.azure-openai.client-secret`. It is never logged.
 
 Azure AI Foundry serves the models deployed in a Foundry resource (Mistral, Llama, DeepSeek, Phi, Cohere and others)
 from one endpoint, `https://<resource>.services.ai.azure.com/models`. Ask for a model as `azure-ai/<deployment>`, the

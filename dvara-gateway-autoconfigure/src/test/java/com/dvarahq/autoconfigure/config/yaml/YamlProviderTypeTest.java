@@ -183,7 +183,14 @@ class YamlProviderTypeTest {
                 .containsEntry(p + "entra.mode", "workload-identity")
                 .containsEntry(p + "entra.client-id", "22222222-2222-2222-2222-222222222222")
                 .containsEntry(p + "entra.tenant-id", "11111111-1111-1111-1111-111111111111")
+                .doesNotContainKey(p + "entra.client-secret")
                 .doesNotContainKey(p + "api-key");
+
+        entra.setMode("client-secret");
+        entra.setClientSecret("ENC(abc)");
+        Map<String, Object> withSecret = new HashMap<>();
+        YamlProviderType.AZURE_OPENAI.mapTo(azure, withSecret);
+        assertThat(withSecret).containsEntry(p + "entra.client-secret", "ENC(abc)");
 
         azure.setAuth("password");
         assertThat(YamlProviderType.AZURE_OPENAI.problems(azure)).containsExactly("auth: api-key or entra");

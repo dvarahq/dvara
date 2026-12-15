@@ -145,6 +145,10 @@ public class GatewayYamlConfig {
 
         @JsonProperty("tenant_id")
         private String tenantId;
+
+        /** The client secret, for {@code client-secret}: plain or {@code ENC(...)}. */
+        @JsonProperty("client_secret")
+        private String clientSecret;
     }
 
     @Data
