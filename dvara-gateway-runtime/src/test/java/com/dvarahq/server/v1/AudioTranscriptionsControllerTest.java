@@ -281,4 +281,47 @@ class AudioTranscriptionsControllerTest {
     private static String sha256(byte[] bytes) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
+
+    /** What the endpoint planned, as the request filters would find it when the checks run. */
+    private final java.util.concurrent.atomic.AtomicReference<Object> plannedAtPrepare =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    private void recordWhatWasPlanned() {
+        when(chatExecutionService.prepare(any(), any(), any(), any())).thenAnswer(inv -> {
+            plannedAtPrepare.set(((jakarta.servlet.http.HttpServletRequest) inv.getArgument(1))
+                    .getAttribute(com.dvarahq.core.metering.UsageUnits.PLANNED_ATTRIBUTE));
+            return new ChatExecutionService.Prepared(inv.getArgument(0), FilterContext.builder().build());
+        });
+    }
+
+    private com.dvarahq.core.metering.UsageUnits planned() {
+        assertThat(plannedAtPrepare.get()).isInstanceOf(com.dvarahq.core.metering.UsageUnits.class);
+        return (com.dvarahq.core.metering.UsageUnits) plannedAtPrepare.get();
+    }
+
+    @Test
+    void aTranscriptionPlansTheSecondsInTheFilesHeader_beforeTheChecksRun() throws Exception {
+        recordWhatWasPlanned();
+        when(chatExecutionService.governOutputText(any(), any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        when(dispatcher.transcribe(any())).thenReturn(TranscriptionResponse.builder().text("hi").build());
+
+        mockMvc.perform(multipart("/v1/audio/transcriptions").file(file(WAV, "call.wav")).param("model", "whisper-1"))
+                .andExpect(status().isOk());
+
+        assertThat(planned().audioSeconds()).isEqualByComparingTo("2.000");
+    }
+
+    @Test
+    void aFileWhoseLengthIsNotKnownPlansNothing() throws Exception {
+        recordWhatWasPlanned();
+        when(chatExecutionService.governOutputText(any(), any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        when(dispatcher.transcribe(any())).thenReturn(TranscriptionResponse.builder().text("hi").build());
+
+        mockMvc.perform(multipart("/v1/audio/transcriptions")
+                        .file(new MockMultipartFile("file", "a.ogg", "audio/ogg", "OggS-not-measured".getBytes()))
+                        .param("model", "whisper-1"))
+                .andExpect(status().isOk());
+
+        assertThat(plannedAtPrepare.get()).isNull();
+    }
 }

@@ -47,6 +47,14 @@ public record UsageUnits(int imageInputTokens,
                          BigDecimal videoSeconds, String videoResolution,
                          int searches) {
 
+    /**
+     * The attribute that holds the units a call plans to consume, set before the request filters run: on the servlet
+     * request by the endpoint, and copied onto the {@code FilterContext} under the same name. An image, speech,
+     * transcription or video call has no {@code max_tokens}, so a filter that checks what a call may cost before it is
+     * sent reads these units instead. A chat call sets nothing.
+     */
+    public static final String PLANNED_ATTRIBUTE = "finops.planned-units";
+
     /** A call that consumed nothing but tokens. */
     public static final UsageUnits NONE = new UsageUnits(0, 0, null, null, null, 0, null, null, null, 0);
 

@@ -266,6 +266,8 @@ public class VideosController {
                 .model(request.getModel())
                 .messages(List.of(MultimodalMessage.builder().role("user").content(content).build()))
                 .build();
+        // The seconds of video asked for, at the size asked; a request that names no length plans none.
+        ChatExecutionService.planUnits(httpRequest, planned(request));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
         FilterContext ctx = prep.ctx();
@@ -399,6 +401,18 @@ public class VideosController {
 
     private static String traceId(HttpServletRequest httpRequest) {
         return (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
+    }
+
+    /**
+     * The video a job asks for, before it is started: its seconds at its size. A length that is not a positive number
+     * plans none; the provider's answer is metered when the job completes.
+     */
+    static UsageUnits planned(VideoRequest request) {
+        BigDecimal asked = seconds(request.getSeconds());
+        if (asked == null || asked.signum() <= 0) {
+            return UsageUnits.NONE;
+        }
+        return new UsageUnits(0, 0, null, null, null, 0, null, asked, request.getSize(), 0);
     }
 
     private static BigDecimal seconds(String value) {

@@ -327,4 +327,77 @@ class ImagesControllerTest {
     private static String sha256(String b64) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Base64.getDecoder().decode(b64)));
     }
+
+    /** What the endpoint planned, as the request filters would find it when the checks run. */
+    private final java.util.concurrent.atomic.AtomicReference<Object> plannedAtPrepare =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    private void recordWhatWasPlanned() {
+        when(chatExecutionService.prepare(any(), any(), any(), any())).thenAnswer(inv -> {
+            plannedAtPrepare.set(((jakarta.servlet.http.HttpServletRequest) inv.getArgument(1))
+                    .getAttribute(com.dvarahq.core.metering.UsageUnits.PLANNED_ATTRIBUTE));
+            return new ChatExecutionService.Prepared(inv.getArgument(0), FilterContext.builder().build());
+        });
+    }
+
+    private com.dvarahq.core.metering.UsageUnits planned() {
+        assertThat(plannedAtPrepare.get()).isInstanceOf(com.dvarahq.core.metering.UsageUnits.class);
+        return (com.dvarahq.core.metering.UsageUnits) plannedAtPrepare.get();
+    }
+
+    @Test
+    void aGenerationPlansTheImagesItAsksFor_beforeTheChecksRun() throws Exception {
+        recordWhatWasPlanned();
+        when(dispatcher.generateImages(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image("aGVsbG8=", null, null))).build());
+
+        mockMvc.perform(post("/v1/images/generations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"gpt-image-1\",\"prompt\":\"a red bicycle\",\"n\":3,"
+                                + "\"size\":\"1024x1536\",\"quality\":\"high\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(planned().images()).isEqualTo(3);
+        assertThat(planned().imageSize()).isEqualTo("1024x1536");
+        assertThat(planned().imageQuality()).isEqualTo("high");
+    }
+
+    @Test
+    void aGenerationThatNamesNoNumberPlansOneImage() throws Exception {
+        recordWhatWasPlanned();
+        when(dispatcher.generateImages(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image("aGVsbG8=", null, null))).build());
+
+        mockMvc.perform(post("/v1/images/generations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"dall-e-3\",\"prompt\":\"a red bicycle\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(planned().images()).isEqualTo(1);
+        assertThat(planned().imageSize()).isNull();
+    }
+
+    @Test
+    void anEditAndAVariationPlanTheirImagesToo() throws Exception {
+        recordWhatWasPlanned();
+        when(dispatcher.editImages(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image("aGVsbG8=", null, null))).build());
+        when(dispatcher.createImageVariations(any())).thenReturn(ImageResponse.builder()
+                .data(List.of(new ImageResponse.Image("aGVsbG8=", null, null))).build());
+
+        mockMvc.perform(multipart("/v1/images/edits")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", PNG))
+                        .param("model", "gpt-image-1").param("prompt", "add a hat")
+                        .param("n", "2").param("size", "1024x1024").param("quality", "medium"))
+                .andExpect(status().isOk());
+        assertThat(planned().images()).isEqualTo(2);
+        assertThat(planned().imageQuality()).isEqualTo("medium");
+
+        mockMvc.perform(multipart("/v1/images/variations")
+                        .file(new MockMultipartFile("image", "a.png", "image/png", PNG))
+                        .param("model", "dall-e-2").param("size", "512x512"))
+                .andExpect(status().isOk());
+        assertThat(planned().images()).isEqualTo(1);
+        assertThat(planned().imageSize()).isEqualTo("512x512");
+    }
 }
