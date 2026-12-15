@@ -114,6 +114,8 @@ public class ResponsesController {
     private final ChatExecutionService executionService;
     /** Asked between chunks whether a running stream may go on; usually none are registered. */
     private final com.dvarahq.server.service.StreamStops streamStops;
+    /** How many streams a workspace may have open, and how long one write to the client may take. */
+    private final com.dvarahq.server.service.StreamSlots streamSlots;
 
     public ResponsesController(ProviderDispatcher dispatcher,
                                RequestPipeline requestPipeline,
@@ -131,11 +133,13 @@ public class ResponsesController {
                                TokenEstimator tokenEstimator,
                               org.springframework.beans.factory.ObjectProvider<CallOutcomeListener> outcomeListeners,
                                     org.springframework.beans.factory.ObjectProvider<com.dvarahq.core.filter.StreamStopCheck> streamStopChecks,
+                                    org.springframework.beans.factory.ObjectProvider<com.dvarahq.server.service.StreamSlots> streamSlots,
                                     @org.springframework.beans.factory.annotation.Value(
                                             "${dvara.llm-gateway.resilience.timeout.streaming-timeout-ms:120000}")
                                     long streamingTimeoutMs) {
         this.streamingTimeoutMs = streamingTimeoutMs;
         this.streamStops = com.dvarahq.server.service.StreamStops.of(streamStopChecks);
+        this.streamSlots = com.dvarahq.server.service.StreamSlots.of(streamSlots);
         this.executionService = new ChatExecutionService(dispatcher, requestPipeline, responseCache,
                 tokenUsageRepository, usageListeners, costCalculationService, costEstimator,
                 piiEnforcer, rateLimiter,
@@ -169,7 +173,13 @@ public class ResponsesController {
         ResponsesTools.Names names = readTools(request).names();
 
         if (stream) {
-            return handleStreaming(internal, names, traceId, httpRequest, httpResponse);
+            // Taken first, so a workspace at its limit is refused before anything else is done for the stream.
+            com.dvarahq.server.service.StreamSlots.Slot slot = streamSlots.open(httpRequest);
+            try {
+                return handleStreaming(slot, internal, names, traceId, httpRequest, httpResponse);
+            } finally {
+                slot.closeIfNotStarted();
+            }
         }
 
         ChatExecutionService.Prepared prep =
@@ -218,7 +228,8 @@ public class ResponsesController {
     // Streaming — the full Responses typed-event taxonomy
     // -------------------------------------------------------------------------
 
-    private SseEmitter handleStreaming(ChatRequest internal, ResponsesTools.Names names, String traceId,
+    private SseEmitter handleStreaming(com.dvarahq.server.service.StreamSlots.Slot slot,
+                                       ChatRequest internal, ResponsesTools.Names names, String traceId,
                                        HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         ChatExecutionService.Prepared prep =
                 executionService.prepare(internal, httpRequest, httpResponse, traceId);
@@ -230,7 +241,7 @@ public class ResponsesController {
 
         // Set once the stream is open, so the container's timeout can release a read parked on it.
         java.util.concurrent.atomic.AtomicReference<Iterator<SseChunk>> upstream = new java.util.concurrent.atomic.AtomicReference<>();
-        SseEmitter emitter = new SseEmitter(streamingTimeoutMs);
+        SseEmitter emitter = slot.emitter(streamingTimeoutMs, upstream::get);
         AtomicBoolean completed = new AtomicBoolean(false);
         emitter.onCompletion(() -> completed.set(true));
         emitter.onTimeout(() -> {
@@ -320,7 +331,7 @@ public class ResponsesController {
         };
         ChatExecutionService.Attribution openedBy = attribution.withUpstreamFrom(httpRequest);
 
-        Thread.startVirtualThread(ChatExecutionService.withRequestContext(() -> {
+        Thread.startVirtualThread(slot.run(ChatExecutionService.withRequestContext(() -> {
             long streamStart = openStart;
             Iterator<SseChunk> chunks = openedStream;
             Exception failure = null;
@@ -523,7 +534,7 @@ public class ResponsesController {
                     }
                 }
             }
-        }));
+        })));
 
         return emitter;
     }

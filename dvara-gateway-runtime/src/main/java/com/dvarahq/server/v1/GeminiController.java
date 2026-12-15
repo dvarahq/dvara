@@ -115,6 +115,8 @@ public class GeminiController {
     private final ChatExecutionService executionService;
     /** Asked between chunks whether a running stream may go on; usually none are registered. */
     private final StreamStops streamStops;
+    /** How many streams a workspace may have open, and how long one write to the client may take. */
+    private final com.dvarahq.server.service.StreamSlots streamSlots;
 
     public GeminiController(ProviderDispatcher dispatcher,
                             RequestPipeline requestPipeline,
@@ -132,10 +134,12 @@ public class GeminiController {
                             TokenEstimator tokenEstimator,
                             ObjectProvider<CallOutcomeListener> outcomeListeners,
                             ObjectProvider<StreamStopCheck> streamStopChecks,
+                            org.springframework.beans.factory.ObjectProvider<com.dvarahq.server.service.StreamSlots> streamSlots,
                             @Value("${dvara.llm-gateway.resilience.timeout.streaming-timeout-ms:120000}")
                             long streamingTimeoutMs) {
         this.streamingTimeoutMs = streamingTimeoutMs;
         this.streamStops = StreamStops.of(streamStopChecks);
+        this.streamSlots = com.dvarahq.server.service.StreamSlots.of(streamSlots);
         this.executionService = new ChatExecutionService(dispatcher, requestPipeline, responseCache,
                 tokenUsageRepository, usageListeners, costCalculationService, costEstimator,
                 piiEnforcer, rateLimiter,
@@ -192,7 +196,13 @@ public class GeminiController {
 
         ChatRequest internal = GeminiGenerateContent.toInternal(model, body, stream);
         if (stream) {
-            return handleStreaming(internal, traceId, httpRequest, httpResponse);
+            // Taken first, so a workspace at its limit is refused before anything else is done for the stream.
+            com.dvarahq.server.service.StreamSlots.Slot slot = streamSlots.open(httpRequest);
+            try {
+                return handleStreaming(slot, internal, traceId, httpRequest, httpResponse);
+            } finally {
+                slot.closeIfNotStarted();
+            }
         }
 
         ChatExecutionService.Prepared prep = executionService.prepare(internal, httpRequest, httpResponse, traceId);
@@ -272,7 +282,7 @@ public class GeminiController {
     // Streaming
     // -------------------------------------------------------------------------
 
-    private SseEmitter handleStreaming(ChatRequest internal, String traceId,
+    private SseEmitter handleStreaming(com.dvarahq.server.service.StreamSlots.Slot slot, ChatRequest internal, String traceId,
                                        HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         ChatExecutionService.Prepared prep = executionService.prepare(internal, httpRequest, httpResponse, traceId);
         ChatRequest streamRequest = prep.request();
@@ -281,7 +291,7 @@ public class GeminiController {
         ContextResponseHeaders.apply(httpResponse, ctx, ctx.getPolicyDecision());
 
         AtomicReference<Iterator<SseChunk>> upstream = new AtomicReference<>();
-        SseEmitter emitter = new SseEmitter(streamingTimeoutMs);
+        SseEmitter emitter = slot.emitter(streamingTimeoutMs, upstream::get);
         AtomicBoolean completed = new AtomicBoolean(false);
         emitter.onCompletion(() -> completed.set(true));
         emitter.onTimeout(() -> {
@@ -321,7 +331,7 @@ public class GeminiController {
         upstream.set(opened);
         ChatExecutionService.Attribution openedBy = attribution.withUpstreamFrom(httpRequest);
 
-        Thread.startVirtualThread(ChatExecutionService.withRequestContext(() -> {
+        Thread.startVirtualThread(slot.run(ChatExecutionService.withRequestContext(() -> {
             long streamStart = openStart;
             Iterator<SseChunk> chunks = opened;
             Exception failure = null;
@@ -427,7 +437,7 @@ public class GeminiController {
                     }
                 }
             }
-        }));
+        })));
         return emitter;
     }
 

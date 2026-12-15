@@ -127,6 +127,7 @@ ignoreGroovyMetaClass | java.lang.Object
 imagesController | com.dvarahq.server.v1.ImagesController
 inMemoryBatchJobRepository | com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository
 inMemoryTokenUsageRepository | com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository
+inProcessConcurrentStreamLimiter | com.dvarahq.ratelimit.InProcessConcurrentStreamLimiter
 inProcessRateLimiter | com.dvarahq.ratelimit.InProcessRateLimiter
 infoEndpoint | org.springframework.boot.actuate.info.InfoEndpoint
 initExtraSchemas | java.lang.Object
@@ -454,6 +455,7 @@ sslPropertiesSslBundleRegistrar | org.springframework.boot.autoconfigure.ssl.Ssl
 standardJsonFactoryBuilderCustomizer | org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration$JacksonJsonCustomizerConfiguration$StandardJsonFactoryBuilderCustomizer
 standardJsonMapperBuilderCustomizer | org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration$JacksonJsonCustomizerConfiguration$StandardJsonMapperBuilderCustomizer
 startupTimeMetrics | org.springframework.boot.micrometer.metrics.startup.StartupTimeMetricsListener
+streamSlots | com.dvarahq.server.service.StreamSlots
 streamingClientErrors | com.dvarahq.server.web.StreamingClientErrors
 streamingEnforcementEngine | com.dvarahq.policy.streaming.DefaultStreamingEnforcementEngine
 streamingPostureProvider | com.dvarahq.policy.streaming.DefaultStreamingPostureProvider

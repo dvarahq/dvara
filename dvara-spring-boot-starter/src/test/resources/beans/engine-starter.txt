@@ -45,6 +45,7 @@ httpMessageConvertersRestClientCustomizer | org.springframework.boot.restclient.
 httpServiceClientProperties | org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties
 inMemoryBatchJobRepository | com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository
 inMemoryTokenUsageRepository | com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository
+inProcessConcurrentStreamLimiter | com.dvarahq.ratelimit.InProcessConcurrentStreamLimiter
 inProcessRateLimiter | com.dvarahq.ratelimit.InProcessRateLimiter
 injectionPatternRegistry | com.dvarahq.policy.guardrail.InjectionPatternRegistry
 lifecycleProcessor | org.springframework.context.support.DefaultLifecycleProcessor

@@ -54,4 +54,11 @@ public class InProcessRateLimiterAutoConfiguration {
                 tokenBurst <= 0 ? tokenLimit : tokenBurst,
                 meterRegistry.getIfAvailable(), io.github.bucket4j.TimeMeter.SYSTEM_MILLISECONDS);
     }
+
+    /** Counts open streams per workspace in this process; stands down when another limiter is registered. */
+    @Bean
+    @ConditionalOnMissingBean(com.dvarahq.core.ratelimit.ConcurrentStreamLimiter.class)
+    public com.dvarahq.core.ratelimit.ConcurrentStreamLimiter inProcessConcurrentStreamLimiter() {
+        return new InProcessConcurrentStreamLimiter();
+    }
 }
