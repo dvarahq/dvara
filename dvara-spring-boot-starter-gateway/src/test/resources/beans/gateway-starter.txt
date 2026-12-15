@@ -180,6 +180,7 @@ mockProvider | com.dvarahq.providers.mock.MockProvider
 mockScenarioWatcher | com.dvarahq.providers.mock.MockScenarioWatcher
 modelConverterRegistrar | org.springdoc.core.converters.ModelConverterRegistrar
 modelsController | com.dvarahq.server.v1.ModelsController
+moderationController | com.dvarahq.server.v1.ModerationController
 multipartConfigElement | jakarta.servlet.MultipartConfigElement
 multipartResolver | org.springframework.web.multipart.support.StandardServletMultipartResolver
 multipleOpenApiResource | org.springdoc.webmvc.api.MultipleOpenApiWebMvcResource
