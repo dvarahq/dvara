@@ -411,6 +411,7 @@ routerFunctionMapping | org.springframework.web.servlet.function.support.RouterF
 routerFunctionProvider | org.springdoc.webmvc.core.providers.RouterFunctionWebMvcProvider
 routingEngine | com.dvarahq.core.routing.RoutingEngine
 schemaPropertyDeprecatingConverter | org.springdoc.core.converters.SchemaPropertyDeprecatingConverter
+searchController | com.dvarahq.server.v1.SearchController
 securityParser | org.springdoc.core.service.SecurityService
 server-org.springframework.boot.web.server.autoconfigure.ServerProperties | org.springframework.boot.web.server.autoconfigure.ServerProperties
 server.tomcat-org.springframework.boot.tomcat.autoconfigure.TomcatServerProperties | org.springframework.boot.tomcat.autoconfigure.TomcatServerProperties
