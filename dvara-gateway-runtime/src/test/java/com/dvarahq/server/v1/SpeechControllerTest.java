@@ -235,4 +235,36 @@ class SpeechControllerTest {
             throw new IllegalStateException(e);
         }
     }
+
+    /** What the endpoint planned, as the request filters would find it when the checks run. */
+    private final java.util.concurrent.atomic.AtomicReference<Object> plannedAtPrepare =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    private void recordWhatWasPlanned() {
+        when(chatExecutionService.prepare(any(), any(), any(), any())).thenAnswer(inv -> {
+            plannedAtPrepare.set(((jakarta.servlet.http.HttpServletRequest) inv.getArgument(1))
+                    .getAttribute(com.dvarahq.core.metering.UsageUnits.PLANNED_ATTRIBUTE));
+            return new ChatExecutionService.Prepared(inv.getArgument(0), FilterContext.builder().build());
+        });
+    }
+
+    private com.dvarahq.core.metering.UsageUnits planned() {
+        assertThat(plannedAtPrepare.get()).isInstanceOf(com.dvarahq.core.metering.UsageUnits.class);
+        return (com.dvarahq.core.metering.UsageUnits) plannedAtPrepare.get();
+    }
+
+    @Test
+    void speechPlansTheCharactersItSends_beforeTheChecksRun() throws Exception {
+        recordWhatWasPlanned();
+        when(dispatcher.speech(any())).thenReturn(
+                new SpeechResponse("audio/mpeg", new ByteArrayInputStream(new byte[] {1, 2}), () -> { }));
+
+        mockMvc.perform(post("/v1/audio/speech")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"tts-1\",\"input\":\"Hello there\",\"voice\":\"alloy\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(planned().characters()).isEqualTo("Hello there".length());
+        assertThat(planned().images()).isZero();
+    }
 }

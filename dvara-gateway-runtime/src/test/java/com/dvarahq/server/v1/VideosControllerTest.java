@@ -240,4 +240,44 @@ class VideosControllerTest {
                 .andExpect(status().isBadRequest());
         verify(dispatcher, never()).createVideo(any());
     }
+
+    /** What the endpoint planned, as the request filters would find it when the checks run. */
+    private final java.util.concurrent.atomic.AtomicReference<Object> plannedAtPrepare =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    private void recordWhatWasPlanned() {
+        when(chatExecutionService.prepare(any(), any(), any(), any())).thenAnswer(inv -> {
+            plannedAtPrepare.set(((jakarta.servlet.http.HttpServletRequest) inv.getArgument(1))
+                    .getAttribute(com.dvarahq.core.metering.UsageUnits.PLANNED_ATTRIBUTE));
+            return new ChatExecutionService.Prepared(inv.getArgument(0), FilterContext.builder().build());
+        });
+    }
+
+    private com.dvarahq.core.metering.UsageUnits planned() {
+        assertThat(plannedAtPrepare.get()).isInstanceOf(com.dvarahq.core.metering.UsageUnits.class);
+        return (com.dvarahq.core.metering.UsageUnits) plannedAtPrepare.get();
+    }
+
+    @Test
+    void aJobPlansTheSecondsAndSizeItAsksFor_beforeTheChecksRun() throws Exception {
+        recordWhatWasPlanned();
+
+        start();
+
+        assertThat(planned().videoSeconds()).isEqualByComparingTo("8");
+        assertThat(planned().videoResolution()).isEqualTo("1280x720");
+    }
+
+    @Test
+    void aJobThatNamesNoLengthPlansNothing() throws Exception {
+        recordWhatWasPlanned();
+
+        mockMvc.perform(post("/v1/videos")
+                        .requestAttr("gateway.provider", "openai")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"sora-2\",\"prompt\":\"a red bicycle\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(plannedAtPrepare.get()).isNull();
+    }
 }

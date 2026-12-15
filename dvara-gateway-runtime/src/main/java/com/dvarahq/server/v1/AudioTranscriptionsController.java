@@ -138,6 +138,10 @@ public class AudioTranscriptionsController {
                 .model(model)
                 .messages(List.of(MultimodalMessage.builder().role("user").content(content).build()))
                 .build();
+        // The seconds of audio uploaded, when the file's header says (WAV and MP3); otherwise none are planned.
+        BigDecimal headerSeconds = AudioFiles.durationSeconds(audio.bytes(), audio.contentType());
+        ChatExecutionService.planUnits(multipart,
+                new UsageUnits(0, 0, null, null, headerSeconds, 0, null, null, null, 0));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, multipart, httpResponse, traceId);
         FilterContext ctx = prep.ctx();
@@ -156,7 +160,7 @@ public class AudioTranscriptionsController {
             BigDecimal seconds = heard.getDurationSeconds();
             String source = seconds != null ? "provider" : null;
             if (seconds == null) {
-                seconds = AudioFiles.durationSeconds(audio.bytes(), audio.contentType());
+                seconds = headerSeconds;
                 source = seconds != null ? "header" : null;
             }
             record(multipart, prep.request(), internal, heard, seconds, source, format);

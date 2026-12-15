@@ -103,6 +103,9 @@ public class SpeechController {
                 .model(request.getModel())
                 .messages(List.of(MultimodalMessage.user(request.getInput())))
                 .build();
+        // The characters the call sends to speech, before the checks; the spoken text is metered after the call.
+        ChatExecutionService.planUnits(httpRequest,
+                new UsageUnits(0, 0, null, null, null, request.getInput().length(), null, null, null, 0));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
         FilterContext ctx = prep.ctx();

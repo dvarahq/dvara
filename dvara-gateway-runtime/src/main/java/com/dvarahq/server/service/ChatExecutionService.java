@@ -31,6 +31,7 @@ import com.dvarahq.core.guardrail.StreamingResponseEnforcer;
 import com.dvarahq.core.guardrail.TokenEstimator;
 import com.dvarahq.core.metering.TokenUsageRecord;
 import com.dvarahq.core.metering.TokenUsageRepository;
+import com.dvarahq.core.metering.UsageUnits;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.SseChunk;
@@ -167,6 +168,11 @@ public class ChatExecutionService {
 
         FilterContext ctx = FilterContext.builder()
                 .workspaceId(workspaceId).apiKey(apiKeyId).traceId(traceId).build();
+        // The units an endpoint planned (planUnits), so a filter that checks what the call may cost can price them.
+        if (httpRequest.getAttribute(UsageUnits.PLANNED_ATTRIBUTE) instanceof UsageUnits planned
+                && !planned.isEmpty()) {
+            ctx.setAttribute(UsageUnits.PLANNED_ATTRIBUTE, planned);
+        }
         try {
             internal = requestPipeline.preDispatch(internal, ctx);
 
@@ -188,6 +194,18 @@ public class ChatExecutionService {
             // before admission leaves no tier on the context and releasePriority is a no-op for it.
             releasePriority(ctx);
             throw e;
+        }
+    }
+
+    /**
+     * States the units a call plans to consume, before {@link #prepare} runs the request filters: the images it asks
+     * for, the characters it sends to speech, the seconds of audio it uploads, the seconds of video it asks for.
+     * {@link #prepare} puts them on the filter context, where a filter that checks what a call may cost before it is
+     * sent can price them. Nothing is set for empty units, so the call is checked as a chat call is.
+     */
+    public static void planUnits(HttpServletRequest httpRequest, UsageUnits planned) {
+        if (httpRequest != null && planned != null && !planned.isEmpty()) {
+            httpRequest.setAttribute(UsageUnits.PLANNED_ATTRIBUTE, planned);
         }
     }
 

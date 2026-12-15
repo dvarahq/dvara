@@ -106,6 +106,7 @@ public class ImagesController {
                 .model(model)
                 .messages(List.of(MultimodalMessage.user(request.getPrompt())))
                 .build();
+        ChatExecutionService.planUnits(httpRequest, planned(request.getN(), request.getSize(), request.getQuality()));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
         FilterContext ctx = prep.ctx();
@@ -200,6 +201,7 @@ public class ImagesController {
                 .model(request.getModel())
                 .messages(List.of(MultimodalMessage.builder().role("user").content(content).build()))
                 .build();
+        ChatExecutionService.planUnits(httpRequest, planned(request.getN(), request.getSize(), request.getQuality()));
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
         FilterContext ctx = prep.ctx();
@@ -217,6 +219,15 @@ public class ImagesController {
         } finally {
             chatExecutionService.releasePriority(ctx);
         }
+    }
+
+    /**
+     * The images a call asks for, before it is sent: {@code n} of them (one when the request names no number), at the
+     * size and quality asked. What the provider made is metered after the call.
+     */
+    static UsageUnits planned(Integer n, String size, String quality) {
+        int count = n == null ? 1 : Math.max(0, n);
+        return new UsageUnits(0, count, size, quality, null, 0, null, null, null, 0);
     }
 
     /** The fields an edit and a variation share, with OpenAI's default model when none is named. */
