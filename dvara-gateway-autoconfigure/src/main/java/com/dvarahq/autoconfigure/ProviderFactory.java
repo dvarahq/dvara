@@ -89,13 +89,17 @@ public class ProviderFactory {
     private final GatewayProperties props;
     private final ObjectProvider<SecretProvider> secrets;
     private final ObjectProvider<RestClient.Builder> builders;
+    /** Where an Anthropic provider keeps batch input files; empty when none is registered. */
+    private final ObjectProvider<com.dvarahq.core.batch.BatchInputFileStore> batchInputFiles;
 
     ProviderFactory(ProviderAutoConfiguration wiring, GatewayProperties props, ObjectProvider<SecretProvider> secrets,
-                    ObjectProvider<RestClient.Builder> builders) {
+                    ObjectProvider<RestClient.Builder> builders,
+                    ObjectProvider<com.dvarahq.core.batch.BatchInputFileStore> batchInputFiles) {
         this.wiring = wiring;
         this.props = props;
         this.secrets = secrets;
         this.builders = builders;
+        this.batchInputFiles = batchInputFiles;
     }
 
     /**
@@ -116,6 +120,7 @@ public class ProviderFactory {
                 AnthropicProvider anthropic = new AnthropicProvider(secret(), url, keyed(type, base),
                         props.getProviders().getAnthropic().getApiVersion());
                 anthropic.setPromptCacheMarker(props.getProviders().getAnthropic().isPromptCacheMarker());
+                anthropic.setBatchInputFileStore(batchInputFiles.getIfAvailable());
                 yield anthropic;
             }
             case "gemini" -> {

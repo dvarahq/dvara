@@ -205,12 +205,13 @@ public interface LlmProvider {
     }
 
     // -------------------------------------------------------------------------
-    // Batch API passthrough — OpenAI-style /files + /batches. Providers
-    // that expose a batch surface (OpenAI, Azure) override these; the defaults
-    // throw so a non-batch provider selected in error fails loudly. The routing
-    // gate is ProviderDispatcher's capabilities().supportsBatch() filter.
-    // Bodies are relayed verbatim (raw JSON / bytes) — the gateway governs and
-    // meters at the surface, it does not model the provider's batch schema.
+    // Batch API — OpenAI-style /files + /batches. Providers that expose a batch
+    // surface override these; the defaults throw so a non-batch provider selected
+    // in error fails loudly. The routing gate is ProviderDispatcher's
+    // capabilities().supportsBatch() filter. OpenAI and Azure relay the bodies
+    // verbatim; a provider with another batch API (Anthropic, Gemini) translates
+    // to and from OpenAI's shapes, so the surface always sees OpenAI's file and
+    // batch objects and OpenAI's output lines, which is what it meters from.
     // -------------------------------------------------------------------------
 
     /**

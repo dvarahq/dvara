@@ -287,8 +287,9 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     @Bean
     @ConditionalOnMissingBean(ProviderFactory.class)
     public ProviderFactory providerFactory(GatewayProperties props, ObjectProvider<SecretProvider> secretProvider,
-                                           ObjectProvider<RestClient.Builder> restClientBuilder) {
-        return new ProviderFactory(this, props, secretProvider, restClientBuilder);
+                                           ObjectProvider<RestClient.Builder> restClientBuilder,
+                                           ObjectProvider<com.dvarahq.core.batch.BatchInputFileStore> batchInputFiles) {
+        return new ProviderFactory(this, props, secretProvider, restClientBuilder, batchInputFiles);
     }
 
     /**
@@ -344,12 +345,15 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.anthropic.api-key:}') "
             + "or '${dvara.llm-gateway.providers.anthropic.enabled:false}' == 'true'")
     public AnthropicProvider anthropicProvider(GatewayProperties props, SecretProvider secretProvider,
-                                               RestClient.Builder restClientBuilder) {
+                                               RestClient.Builder restClientBuilder,
+                                               ObjectProvider<com.dvarahq.core.batch.BatchInputFileStore> batchInputFiles) {
         RestClient.Builder builder = clientFor("anthropic", restClientBuilder, secretProvider);
         AnthropicProvider provider = new AnthropicProvider(secretProvider,
                 props.getProviders().getAnthropic().getBaseUrl(), builder,
                 props.getProviders().getAnthropic().getApiVersion());
         provider.setPromptCacheMarker(props.getProviders().getAnthropic().isPromptCacheMarker());
+        // Anthropic takes no file upload for batches, so the input file waits here until its batch is created.
+        provider.setBatchInputFileStore(batchInputFiles.getIfAvailable());
         return provider;
     }
 

@@ -525,7 +525,64 @@ public class GeminiProvider extends AbstractLlmProvider {
 
     @Override
     public ProviderCapabilities capabilities() {
-        return new ProviderCapabilities(true, true, true, true, true, false, true, 1_000_000);
+        return new ProviderCapabilities(true, true, true, true, true, servesBatches(), true, 1_000_000);
+    }
+
+    // -------------------------------------------------------------------------
+    // Batches
+    // -------------------------------------------------------------------------
+
+    /**
+     * Whether this provider serves the OpenAI Batch API, on Gemini's batch mode and File API. A service that serves
+     * Gemini's API elsewhere does not, unless it says so by overriding this.
+     */
+    protected boolean servesBatches() {
+        return getClass() == GeminiProvider.class;
+    }
+
+    private GeminiBatches batches() {
+        if (!servesBatches()) {
+            throw new UnsupportedOperationException("Batch API not supported by provider: " + name());
+        }
+        return new GeminiBatches(this, restClient);
+    }
+
+    @Override
+    public String uploadFile(byte[] content, String filename, String purpose) {
+        return batches().uploadFile(content, filename, purpose);
+    }
+
+    @Override
+    public String createBatch(String requestJson) {
+        return batches().createBatch(requestJson);
+    }
+
+    @Override
+    public String getBatch(String batchId) {
+        return batches().getBatch(batchId);
+    }
+
+    @Override
+    public String cancelBatch(String batchId) {
+        return batches().cancelBatch(batchId);
+    }
+
+    @Override
+    public byte[] getFileContent(String fileId) {
+        return batches().getFileContent(fileId);
+    }
+
+    /** A request as one line's {@code GenerateContentRequest}: the body a {@code generateContent} call would send. */
+    Map<String, Object> batchRequest(ChatRequest request) {
+        return buildBody(request);
+    }
+
+    /** A batch line's {@code GenerateContentResponse} as the gateway's response, under the batch's model. */
+    ChatResponse batchCompletion(com.fasterxml.jackson.databind.JsonNode response, String model) {
+        GeminiResponse resp = JsonMapper.instance().convertValue(response, GeminiResponse.class);
+        ChatResponse out = mapToInternal(resp, model);
+        String id = response.path("responseId").asText(null);
+        return id == null ? out : out.toBuilder().id(id).build();
     }
 
     @Override

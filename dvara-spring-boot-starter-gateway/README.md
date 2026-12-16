@@ -35,7 +35,9 @@ the checks that govern what a request says (policy, PII, guardrails), since its 
 counted; nothing is billed. A batch input file is
 PII-scanned as a whole, and its models are checked by any `BatchModelCheck` bean your application
 registers, at upload and again at submit; its lines do not run the rest of the pipeline. Batches are
-tracked in memory, so a restart forgets them; the application logs that at startup.
+tracked in memory, so a restart forgets them; the application logs that at startup. Anthropic has no file upload
+for batches, so its input files are also kept in memory until the batch is created (24 hours, 50 MB a file). An
+application with several instances registers a `BatchInputFileStore` bean they share.
 
 Configure it the way you configure the standalone gateway: `application.yml`, environment
 variables, or a `gateway.yaml` in the working directory or at the path in `DVARA_CONFIG_FILE`.

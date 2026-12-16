@@ -84,6 +84,8 @@ public class AnthropicProvider extends AbstractLlmProvider {
     private final String apiVersion;
     /** Whether every body this provider builds marks its stable prefix for Anthropic's prompt cache. */
     private boolean promptCacheMarker;
+    /** Where batch input files wait for their batch; null when none is set, and then batches are not served. */
+    private com.dvarahq.core.batch.BatchInputFileStore batchInputFiles;
 
     /**
      * Marks the stable start of every body this provider builds (system prompt and tools) with
@@ -92,6 +94,14 @@ public class AnthropicProvider extends AbstractLlmProvider {
      */
     public void setPromptCacheMarker(boolean promptCacheMarker) {
         this.promptCacheMarker = promptCacheMarker;
+    }
+
+    /**
+     * Serves the OpenAI Batch API on Anthropic's Message Batches API, keeping each uploaded input file in this store
+     * until its batch is created. With no store, batches are not served.
+     */
+    public void setBatchInputFileStore(com.dvarahq.core.batch.BatchInputFileStore batchInputFiles) {
+        this.batchInputFiles = batchInputFiles;
     }
 
     public AnthropicProvider(SecretProvider secretProvider, RestClient.Builder builder) {
@@ -828,7 +838,78 @@ public class AnthropicProvider extends AbstractLlmProvider {
 
     @Override
     public ProviderCapabilities capabilities() {
-        return new ProviderCapabilities(true, true, true, true, true, false, true, 200_000);
+        return new ProviderCapabilities(true, true, true, true, true, servesBatches(), true, 200_000);
+    }
+
+    // -------------------------------------------------------------------------
+    // Batches
+    // -------------------------------------------------------------------------
+
+    /**
+     * Whether this provider serves the OpenAI Batch API: Anthropic's own API with a store for the input files. A
+     * provider that speaks the Messages API elsewhere does not, unless it says so by overriding this.
+     */
+    protected boolean servesBatches() {
+        return getClass() == AnthropicProvider.class && batchInputFiles != null;
+    }
+
+    private AnthropicBatches batches() {
+        if (!servesBatches()) {
+            throw new UnsupportedOperationException("Batch API not supported by provider: " + name());
+        }
+        return new AnthropicBatches(this, restClient, batchInputFiles);
+    }
+
+    @Override
+    public String uploadFile(byte[] content, String filename, String purpose) {
+        return batches().uploadFile(content, filename, purpose);
+    }
+
+    @Override
+    public String createBatch(String requestJson) {
+        return batches().createBatch(requestJson);
+    }
+
+    @Override
+    public String getBatch(String batchId) {
+        return batches().getBatch(batchId);
+    }
+
+    @Override
+    public String cancelBatch(String batchId) {
+        return batches().cancelBatch(batchId);
+    }
+
+    @Override
+    public byte[] getFileContent(String fileId) {
+        return batches().getFileContent(fileId);
+    }
+
+    /** A request as the {@code params} of a Message Batch request: the body a message call would send. */
+    Map<String, Object> batchParams(ChatRequest request) {
+        return buildBody(request);
+    }
+
+    /** The headers a batch call sends: the API version and the credential. */
+    void batchHeaders(HttpHeaders headers) {
+        versionHeader(headers, apiVersion);
+        authorize(headers);
+    }
+
+    /**
+     * A batch result's message as the gateway's response, under the model Anthropic names. A batch result does not
+     * say what response format its request asked for; a message whose only tool call is the structured-output tool
+     * was asked for a JSON schema, so its input is the answer.
+     */
+    ChatResponse batchCompletion(JsonNode message) {
+        AnthropicResponse ar = JsonMapper.instance().convertValue(message, AnthropicResponse.class);
+        boolean structured = ar.getContent() != null && !ar.getContent().isEmpty() && ar.getContent().stream()
+                .filter(c -> "tool_use".equals(c.getType()))
+                .allMatch(c -> STRUCTURED_OUTPUT_TOOL.equals(c.getName()))
+                && ar.getContent().stream().anyMatch(c -> "tool_use".equals(c.getType()));
+        ResponseFormat format = structured
+                ? new ResponseFormat.JsonSchema(STRUCTURED_OUTPUT_TOOL, Map.of(), false) : null;
+        return mapToInternal(ar, ar.getModel(), format);
     }
 
     @Override
