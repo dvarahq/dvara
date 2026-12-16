@@ -158,7 +158,8 @@ public class ResilientLlmProvider implements LlmProvider {
     @Override
     public com.dvarahq.core.model.SpeechResponse speech(com.dvarahq.core.model.SpeechRequest request) {
         // Retry covers opening the call; the audio stream itself is read once, by the caller, and never retried.
-        return executeWithResilience(() -> delegate.speech(request), false);
+        // Billed per character, so it is only repeated when the first attempt never reached the provider.
+        return executeWithResilience(() -> delegate.speech(request), false, true);
     }
 
     @Override
@@ -221,17 +222,17 @@ public class ResilientLlmProvider implements LlmProvider {
 
     @Override
     public com.dvarahq.core.model.ImageResponse generateImages(com.dvarahq.core.model.ImageRequest request) {
-        return executeWithResilience(() -> delegate.generateImages(request), false);
+        return executeWithResilience(() -> delegate.generateImages(request), false, true);
     }
 
     @Override
     public com.dvarahq.core.model.ImageResponse editImages(com.dvarahq.core.model.ImageRequest request) {
-        return executeWithResilience(() -> delegate.editImages(request), false);
+        return executeWithResilience(() -> delegate.editImages(request), false, true);
     }
 
     @Override
     public com.dvarahq.core.model.ImageResponse createImageVariations(com.dvarahq.core.model.ImageRequest request) {
-        return executeWithResilience(() -> delegate.createImageVariations(request), false);
+        return executeWithResilience(() -> delegate.createImageVariations(request), false, true);
     }
 
     @Override
@@ -246,7 +247,7 @@ public class ResilientLlmProvider implements LlmProvider {
 
     @Override
     public com.dvarahq.core.model.TranscriptionResponse transcribe(com.dvarahq.core.model.TranscriptionRequest request) {
-        return executeWithResilience(() -> delegate.transcribe(request), false);
+        return executeWithResilience(() -> delegate.transcribe(request), false, true);
     }
 
     @Override
@@ -345,6 +346,28 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     private <T> T executeWithResilience(Callable<T> callable, boolean streaming) {
+        return executeWithResilience(callable, streaming, false);
+    }
+
+    /**
+     * A failure of a call billed per job (an image, a transcription, speech) that must not be sent again: the
+     * first attempt may have reached the provider, which then did, and billed, the work. Thrown inside the
+     * retry, so the retry stops on it, and unwrapped before the caller sees the failure. The circuit breaker
+     * sits inside it and still records the original failure.
+     */
+    static final class NotRepeated extends RuntimeException {
+        NotRepeated(Throwable cause) {
+            super(cause);
+        }
+    }
+
+    /**
+     * @param billedPerJob whether a repeat would make, and bill, the work again. Such a call is retried only
+     *                     when the first attempt never reached the provider ({@link
+     *                     ResilienceAutoConfiguration#neverReachedProvider}): its connection failed, or the
+     *                     provider refused it with a 429 before doing anything.
+     */
+    private <T> T executeWithResilience(Callable<T> callable, boolean streaming, boolean billedPerJob) {
         // Read once: the whole call runs under the policies in force when it started.
         Policies p = policies;
         CircuitBreaker circuitBreaker = p.circuitBreaker();
@@ -364,7 +387,15 @@ public class ResilientLlmProvider implements LlmProvider {
                 if (attempts[0]++ > 0 && retrySent != null) {
                     retrySent.run();
                 }
-                return withCircuitBreaker.call();
+                try {
+                    return withCircuitBreaker.call();
+                } catch (Exception e) {
+                    if (billedPerJob && ResilienceAutoConfiguration.isRetryable(e)
+                            && !ResilienceAutoConfiguration.neverReachedProvider(e)) {
+                        throw new NotRepeated(e);
+                    }
+                    throw e;
+                }
             };
             Callable<T> withRetry = Retry.decorateCallable(retry, attempt);
 
@@ -399,6 +430,12 @@ public class ResilientLlmProvider implements LlmProvider {
             });
 
             return timeLimiter.executeFutureSupplier(() -> future);
+        } catch (NotRepeated e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof GatewayException ge) {
+                throw ge;
+            }
+            throw new GatewayException("PROVIDER_ERROR", failed(cause), cause);
         } catch (CallNotPermittedException e) {
             log.warn("Circuit breaker OPEN for provider [{}]: too many recent failures, "
                     + "requests are blocked until the provider recovers. {}", delegate.name(), e.getMessage());
@@ -410,7 +447,7 @@ public class ResilientLlmProvider implements LlmProvider {
         } catch (GatewayException e) {
             throw e;
         } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
+            Throwable cause = e.getCause() instanceof NotRepeated nr ? nr.getCause() : e.getCause();
             if (cause instanceof GatewayException ge) {
                 throw ge;
             }
