@@ -826,6 +826,12 @@ public class GeminiProvider extends AbstractLlmProvider {
              * {@code promptTokenCount} already includes the cached content. Thinking tokens are
              * billed as output but are not in {@code candidatesTokenCount}, so the output count
              * adds them and reports them as reasoning.
+             *
+             * <p>Gemini's {@code usageMetadata} has no count of tokens written to the cache: only
+             * {@code cachedContentTokenCount}, the tokens read. So {@code cacheWriteTokens} stays 0 for
+             * Gemini, also for Gemini 4 models, whose cache writes Google bills at 1.25x the input rate from
+             * January 12, 2027. When Google adds a field for cache writes, it maps to {@code cacheWriteTokens}
+             * here.</p>
              */
             ChatResponse.Usage toUsage() {
                 int completion = candidatesTokenCount + thoughtsTokenCount;
