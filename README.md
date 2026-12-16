@@ -286,7 +286,8 @@ providers:
 |---|:-:|:-:|:-:|:-:|:-:|
 | OpenAI, Azure OpenAI | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Azure AI Foundry (as far as each deployed model allows) | ✅ | ✅ | ✅ | ✅ | — |
-| Anthropic, Gemini, Vertex AI, Bedrock, Grok, Mistral, Ollama | ✅ | ✅ | ✅ | ✅ | — |
+| Anthropic, Gemini | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Vertex AI, Bedrock, Grok, Mistral, Ollama | ✅ | ✅ | ✅ | ✅ | — |
 | Cohere, Groq | ✅ | ✅ | ✅ | — | — |
 | DeepSeek, Moonshot, ChatGLM | ✅ | — | ✅ | — | — |
 | Qwen | ✅ | — | — | — | — |
@@ -310,6 +311,20 @@ Baidu ERNIE uses Qianfan's OpenAI-compatible API with a Qianfan API Key (`QIANFA
 chat models and the `embedding-*`, `bge-*` and `tao-*` embedding models. With `QIANFAN_AUTH=access-token` it uses the
 older ERNIE API instead, signed in with an access token fetched from `QIANFAN_CLIENT_ID` and `QIANFAN_CLIENT_SECRET`
 and renewed before it expires; that API takes text chat only, with no tools, images or embeddings.
+
+Batches to Anthropic and Gemini use the OpenAI Batch API too (`/v1/files`, then `/v1/batches`). Each line of the
+input file must be a `/v1/chat/completions` request. When more than one batch provider is configured, add
+`?provider=anthropic` or `?provider=gemini` to the upload and to the batch request. Results come back in the OpenAI
+batch shape: the output file holds the requests that succeeded, with their usage, and the error file holds the rest.
+
+- **Gemini** runs a batch on one model, so every line of a file must name the same model. The file goes to Gemini's
+  File API. Gemini does not give an input file back.
+- **Anthropic** has no file upload for batches, so the gateway keeps the input file until the batch is created. It
+  keeps it for 24 hours and refuses a file over 50 MB; the store holds 1 GB in all. Change these with
+  `dvara.llm-gateway.batch.input-files.time-to-live`, `.max-file-size` and `.max-total-size`. The file is kept in
+  memory, so it works with one gateway instance: create the batch on the instance you uploaded to. An application
+  that runs several instances can register its own `BatchInputFileStore` bean that they share. A `custom_id` must be
+  1 to 64 letters, digits, `_` or `-`.
 
 Embedding hosts serve `/v1/embeddings` only, and a chat call routed to one is refused. Ask for a model by its own
 name or with the type as a prefix. They embed text only. Nomic is asked to embed for `search_document`, its own

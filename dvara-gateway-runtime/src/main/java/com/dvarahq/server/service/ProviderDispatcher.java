@@ -392,8 +392,8 @@ public class ProviderDispatcher {
                 .toList();
         if (capable.isEmpty()) {
             throw new GatewayException("NO_CAPABLE_PROVIDER",
-                    "No registered provider supports the Batch API. Configure an OpenAI or Azure OpenAI "
-                            + "provider (dvara.llm-gateway.providers.openai.api-key).");
+                    "No registered provider supports the Batch API. Configure an OpenAI, Azure OpenAI, Anthropic "
+                            + "or Gemini provider (dvara.llm-gateway.providers.openai.api-key, for example).");
         }
         if (providerHint != null && !providerHint.isBlank()) {
             return capable.stream()
