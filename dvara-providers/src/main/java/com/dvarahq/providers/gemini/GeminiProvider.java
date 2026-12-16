@@ -572,6 +572,94 @@ public class GeminiProvider extends AbstractLlmProvider {
         return batches().getFileContent(fileId);
     }
 
+    // -------------------------------------------------------------------------
+    // Context caches (cachedContents)
+    // -------------------------------------------------------------------------
+
+    /** A cache's id: what follows {@code cachedContents/} in its name. */
+    private static final java.util.regex.Pattern CACHE_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]+");
+
+    /**
+     * Whether this provider serves Gemini's context caches. Gemini's own API (Google AI) does. A service that serves
+     * Gemini's API elsewhere, such as Vertex AI, does not: its caches live at other URLs, under other names.
+     */
+    @Override
+    public boolean servesGeminiCachedContent() {
+        return getClass() == GeminiProvider.class;
+    }
+
+    @Override
+    public String createCachedContent(String bodyJson) {
+        requireCaches();
+        return restClient.post()
+                .uri("/v1beta/cachedContents")
+                .headers(this::authorize)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(bodyJson)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal(label(), res, label() + " context cache error");
+                })
+                .body(String.class);
+    }
+
+    @Override
+    public String getCachedContent(String name) {
+        requireCaches();
+        return restClient.get()
+                .uri("/v1beta/cachedContents/{id}", cacheId(name))
+                .headers(this::authorize)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal(label(), res, label() + " context cache error");
+                })
+                .body(String.class);
+    }
+
+    @Override
+    public String updateCachedContent(String name, String bodyJson, String updateMask) {
+        requireCaches();
+        return restClient.patch()
+                .uri(b -> b.path("/v1beta/cachedContents/{id}").queryParam("updateMask", updateMask)
+                        .build(cacheId(name)))
+                .headers(this::authorize)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(bodyJson)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal(label(), res, label() + " context cache error");
+                })
+                .body(String.class);
+    }
+
+    @Override
+    public void deleteCachedContent(String name) {
+        requireCaches();
+        restClient.delete()
+                .uri("/v1beta/cachedContents/{id}", cacheId(name))
+                .headers(this::authorize)
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal(label(), res, label() + " context cache error");
+                })
+                .toBodilessEntity();
+    }
+
+    private void requireCaches() {
+        if (!servesGeminiCachedContent()) {
+            throw new UnsupportedOperationException("Context caches not supported by provider: " + name());
+        }
+    }
+
+    /** The id in a cache's name, checked, so it is one path segment. */
+    private static String cacheId(String name) {
+        String id = name != null && name.startsWith("cachedContents/") ? name.substring("cachedContents/".length()) : name;
+        if (id == null || !CACHE_ID.matcher(id).matches()) {
+            throw new GatewayException("INVALID_REQUEST", "Not a context cache name: " + name);
+        }
+        return id;
+    }
+
     /** A request as one line's {@code GenerateContentRequest}: the body a {@code generateContent} call would send. */
     Map<String, Object> batchRequest(ChatRequest request) {
         return buildBody(request);

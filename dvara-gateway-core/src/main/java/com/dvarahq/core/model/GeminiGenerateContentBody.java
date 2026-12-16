@@ -150,6 +150,15 @@ public final class GeminiGenerateContentBody {
     }
 
     /**
+     * The context cache the request names ({@code cachedContent}), such as {@code cachedContents/abc123}, or
+     * null when it names none.
+     */
+    public String cachedContent() {
+        JsonNode name = raw.get("cachedContent");
+        return name == null || name.isNull() ? null : name.asText();
+    }
+
+    /**
      * The body to send to Gemini: as it came, with the governed request's text written back where each piece
      * came from, and the token limit and sampling values the gateway set. A value governance did not change is
      * not touched.

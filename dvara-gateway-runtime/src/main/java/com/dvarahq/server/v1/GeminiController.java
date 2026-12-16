@@ -24,6 +24,7 @@ import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.filter.FilterContext;
 import com.dvarahq.core.filter.RequestPipeline;
 import com.dvarahq.core.filter.StreamStopCheck;
+import com.dvarahq.core.gemini.GeminiCacheRegistry;
 import com.dvarahq.core.guardrail.StreamingResponseEnforcer;
 import com.dvarahq.core.guardrail.TokenEstimator;
 import com.dvarahq.core.metering.CallOutcomeListener;
@@ -63,7 +64,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -89,6 +93,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li>{@code POST /v1/gemini/v1beta/models/{model}:generateContent}</li>
  *   <li>{@code POST /v1/gemini/v1beta/models/{model}:streamGenerateContent?alt=sse}</li>
  *   <li>{@code POST /v1/gemini/v1beta/models/{model}:countTokens}, which calls no model</li>
+ *   <li>{@code /v1/gemini/v1beta/cachedContents}: Gemini's explicit context caches, created after the same
+ *       checks as a request, and kept to the API key that created them ({@link GeminiCachedContents})</li>
  * </ul>
  *
  * <p>The request runs the same {@link ChatExecutionService} line as {@code /v1/chat/completions}: policy,
@@ -117,6 +123,8 @@ public class GeminiController {
     private final StreamStops streamStops;
     /** How many streams a workspace may have open, and how long one write to the client may take. */
     private final com.dvarahq.server.service.StreamSlots streamSlots;
+    /** Gemini's context caches, and the check on a request that names one. */
+    private final GeminiCachedContents cachedContents;
 
     public GeminiController(ProviderDispatcher dispatcher,
                             RequestPipeline requestPipeline,
@@ -135,6 +143,7 @@ public class GeminiController {
                             ObjectProvider<CallOutcomeListener> outcomeListeners,
                             ObjectProvider<StreamStopCheck> streamStopChecks,
                             org.springframework.beans.factory.ObjectProvider<com.dvarahq.server.service.StreamSlots> streamSlots,
+                            ObjectProvider<GeminiCacheRegistry> cacheRegistry,
                             @Value("${dvara.llm-gateway.resilience.timeout.streaming-timeout-ms:120000}")
                             long streamingTimeoutMs) {
         this.streamingTimeoutMs = streamingTimeoutMs;
@@ -145,6 +154,8 @@ public class GeminiController {
                 piiEnforcer, rateLimiter,
                 streamingResponseEnforcer, auditWriter, priorityAdmissionController, metrics, tokenEstimator,
                 outcomeListeners);
+        this.cachedContents = new GeminiCachedContents(executionService, dispatcher, cacheRegistry::getIfAvailable,
+                java.time.Clock.systemUTC());
     }
 
     /**
@@ -190,6 +201,7 @@ public class GeminiController {
                             HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         GeminiGenerateContentBody body = GeminiGenerateContentBody.parse(rawBody);
         requireContents(body);
+        cachedContents.checkNamedCache(body, model, httpRequest);
         String traceId = (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
         httpRequest.setAttribute(AccessLogFilter.ATTR_MODEL, model);
         httpRequest.setAttribute(AccessLogFilter.ATTR_STREAM, String.valueOf(stream));
@@ -259,6 +271,7 @@ public class GeminiController {
     private Map<String, Object> countTokens(String model, byte[] rawBody, HttpServletRequest httpRequest) {
         GeminiGenerateContentBody body = countBody(rawBody);
         requireContents(body);
+        cachedContents.checkNamedCache(body, model, httpRequest);
         String traceId = (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
         httpRequest.setAttribute(AccessLogFilter.ATTR_MODEL, model);
         int tokens = executionService.countInputTokens(GeminiGenerateContent.toInternal(model, body, false),
@@ -276,6 +289,57 @@ public class GeminiController {
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
         return body;
+    }
+
+    // -------------------------------------------------------------------------
+    // Context caches
+    // -------------------------------------------------------------------------
+
+    @PostMapping("/cachedContents")
+    @Operation(summary = "Create a context cache",
+            description = "Gemini's cachedContents.create. The content to cache passes the same checks as a "
+                    + "generateContent request first. Served on Gemini's API (Google AI) only.")
+    @ApiResponse(responseCode = "200", description = "The CachedContent, with its name and expiry")
+    @ApiResponse(responseCode = "400", description = "Invalid request, or a model not served by Gemini's API")
+    public ResponseEntity<String> createCachedContent(@RequestBody(required = false) byte[] rawBody,
+                                                      HttpServletRequest httpRequest) {
+        return json(cachedContents.create(rawBody, httpRequest));
+    }
+
+    @GetMapping("/cachedContents")
+    @Operation(summary = "List this API key's context caches",
+            description = "The caches this API key created through the gateway that have not expired, in one page.")
+    public ResponseEntity<String> listCachedContents(HttpServletRequest httpRequest) {
+        return json(cachedContents.list(httpRequest));
+    }
+
+    @GetMapping("/cachedContents/{id}")
+    @Operation(summary = "Get a context cache this API key created")
+    @ApiResponse(responseCode = "404", description = "No such cache for this API key")
+    public ResponseEntity<String> getCachedContent(@PathVariable("id") String id, HttpServletRequest httpRequest) {
+        return json(cachedContents.get(id, httpRequest));
+    }
+
+    @PatchMapping("/cachedContents/{id}")
+    @Operation(summary = "Change a context cache's expiry", description = "Only ttl or expireTime can change.")
+    @ApiResponse(responseCode = "404", description = "No such cache for this API key")
+    public ResponseEntity<String> updateCachedContent(@PathVariable("id") String id,
+                                                      @RequestParam(value = "updateMask", required = false) String updateMask,
+                                                      @RequestBody(required = false) byte[] rawBody,
+                                                      HttpServletRequest httpRequest) {
+        return json(cachedContents.update(id, rawBody, updateMask, httpRequest));
+    }
+
+    @DeleteMapping("/cachedContents/{id}")
+    @Operation(summary = "Delete a context cache this API key created")
+    @ApiResponse(responseCode = "404", description = "No such cache for this API key")
+    public ResponseEntity<String> deleteCachedContent(@PathVariable("id") String id, HttpServletRequest httpRequest) {
+        cachedContents.delete(id, httpRequest);
+        return json("{}");
+    }
+
+    private static ResponseEntity<String> json(String body) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
     // -------------------------------------------------------------------------

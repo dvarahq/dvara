@@ -248,6 +248,42 @@ public interface LlmProvider {
         throw new UnsupportedOperationException("File download not supported by provider: " + name());
     }
 
+    // -------------------------------------------------------------------------
+    // Gemini context caches: Google's cachedContents API. Only a provider for Gemini's own API (Google AI)
+    // serves them; the defaults throw. The bodies and the returned objects are Google's JSON, relayed as they
+    // are. A name is Google's, such as cachedContents/abc123.
+    // -------------------------------------------------------------------------
+
+    /** Whether this provider serves Gemini's context caches ({@code cachedContents}). */
+    default boolean servesGeminiCachedContent() {
+        return false;
+    }
+
+    /** Creates a context cache from {@code bodyJson} and returns Google's {@code CachedContent} object. */
+    default String createCachedContent(String bodyJson) {
+        throw new UnsupportedOperationException("Context caches not supported by provider: " + name());
+    }
+
+    /** Google's {@code CachedContent} object for the cache with this name. */
+    default String getCachedContent(String name) {
+        throw new UnsupportedOperationException("Context caches not supported by provider: " + name());
+    }
+
+    /**
+     * Changes a cache's expiry ({@code ttl} or {@code expireTime} in {@code bodyJson}) and returns Google's
+     * {@code CachedContent} object.
+     *
+     * @param updateMask the fields to change, such as {@code ttl}
+     */
+    default String updateCachedContent(String name, String bodyJson, String updateMask) {
+        throw new UnsupportedOperationException("Context caches not supported by provider: " + name());
+    }
+
+    /** Deletes the cache with this name. */
+    default void deleteCachedContent(String name) {
+        throw new UnsupportedOperationException("Context caches not supported by provider: " + name());
+    }
+
     ProviderCapabilities capabilities();
 
     /**

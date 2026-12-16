@@ -163,6 +163,14 @@ public class ChatRequest {
     }
 
     /**
+     * Whether this request names a Gemini context cache ({@code cachedContent}). Only a provider that serves
+     * Gemini's context caches can serve it: the cache holds part of the request, at Google.
+     */
+    public boolean namesGeminiCache() {
+        return gemini != null && gemini.cachedContent() != null;
+    }
+
+    /**
      * Whether only an Anthropic provider can serve this request: see {@link #anthropicOnly()}.
      */
     public boolean needsAnthropic() {

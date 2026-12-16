@@ -256,6 +256,22 @@ public class ChatExecutionService {
     }
 
     /**
+     * Runs the checks that govern what a request says, with no model called: the same filters as a token count
+     * ({@link com.dvarahq.core.filter.ChatFilter#appliesToTokenCount()}), which are every check on the request's
+     * content (policy, PII, guardrails, a suspended workspace). A refusal throws, as on a call. Returns the request
+     * as those checks left it, for content that goes to a provider without a model call, such as a Gemini context
+     * cache. Nothing is admitted, counted as a call, metered or billed.
+     */
+    public ChatRequest governInput(ChatRequest internal, HttpServletRequest httpRequest, String traceId) {
+        String workspaceId = (String) httpRequest.getAttribute("workspaceId");
+        String apiKeyId = (String) httpRequest.getAttribute(ApiKeyAuthFilter.API_KEY_ID_ATTR);
+        injectResolvedWorkspace(internal, workspaceId);
+        FilterContext ctx = FilterContext.builder()
+                .workspaceId(workspaceId).apiKey(apiKeyId).traceId(traceId).build();
+        return requestPipeline.preDispatchTokenCount(internal, ctx);
+    }
+
+    /**
      * Non-streaming execution: PII-keyed cache lookup, dispatch, post-dispatch pipeline, cache
      * store, and metering (tokens / usage row / cost / threshold cascade). Returns the response
      * and whether it was a cache hit; the caller maps it to its wire DTO and sets headers.
@@ -585,6 +601,16 @@ public class ChatExecutionService {
         Attribution who = Attribution.capture(httpRequest);
         persistTokenUsage(who, governedRequest, synthetic, false, "MISS");
         calculateCost(who, governedRequest, synthetic, false);
+    }
+
+    /**
+     * Metering for the creation of a Gemini context cache, on the same ledger as chat: a usage row and a cost
+     * record for the tokens Google says the cache holds, as input tokens of the cache's model. The storage Google
+     * charges while the cache lives is not metered here.
+     */
+    public void persistCacheCreationUsage(HttpServletRequest httpRequest, ChatRequest governedRequest,
+                                          int cachedTokens) {
+        persistEmbeddingUsage(httpRequest, governedRequest, cachedTokens);
     }
 
     /**

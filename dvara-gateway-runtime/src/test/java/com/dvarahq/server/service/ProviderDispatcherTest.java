@@ -250,6 +250,59 @@ class ProviderDispatcherTest {
     }
 
     // -------------------------------------------------------------------------
+    // Gemini context caches
+    // -------------------------------------------------------------------------
+
+    private static ProviderDispatcher routingTo(LlmProvider provider) {
+        return new ProviderDispatcher(
+                List.of(provider), (req, providers) -> provider, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
+                TEST_METRICS, ObservationRegistry.NOOP, TEST_LATENCY_TRACKER,
+                TEST_CANARY_COLLECTOR, TestProviders.of(TEST_COST_ESTIMATOR), TEST_SHADOW_DISPATCHER);
+    }
+
+    private static ChatRequest namingACache(String model) {
+        com.dvarahq.core.model.GeminiGenerateContentBody body = com.dvarahq.core.model.GeminiGenerateContentBody.parse(
+                ("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"hi\"}]}],"
+                        + "\"cachedContent\":\"cachedContents/abc\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return ChatRequest.builder().model(model).messages(body.messages()).gemini(body).build();
+    }
+
+    @Test
+    void aRequestNamingAGeminiCache_isRefusedOnAProviderWithoutCaches() {
+        LlmProvider other = mockProvider("vertex-ai", true);
+
+        assertThatThrownBy(() -> routingTo(other).chat(namingACache("gemini-2.5-flash")))
+                .isInstanceOf(GatewayException.class)
+                .hasMessageContaining("vertex-ai")
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("UNSUPPORTED_CAPABILITY"));
+        verify(other, never()).chat(any());
+    }
+
+    @Test
+    void aRequestNamingAGeminiCache_goesToAProviderWithCaches() {
+        LlmProvider gemini = mockProvider("gemini", true);
+        when(gemini.servesGeminiCachedContent()).thenReturn(true);
+        when(gemini.chat(any())).thenReturn(chatResponse("cached-1", "gemini-2.5-flash"));
+
+        assertThat(routingTo(gemini).chat(namingACache("gemini-2.5-flash")).getId()).isEqualTo("cached-1");
+    }
+
+    @Test
+    void aCacheIsCreatedOnlyWhereRoutingPicksAProviderWithCaches() {
+        LlmProvider gemini = mockProvider("gemini", true);
+        when(gemini.servesGeminiCachedContent()).thenReturn(true);
+        ProviderDispatcher.GeminiCacheTarget target = routingTo(gemini).geminiCacheTarget(chatRequest("gemini-2.5-flash"));
+        assertThat(target.provider()).isSameAs(gemini);
+        assertThat(target.model()).isEqualTo("gemini-2.5-flash");
+
+        LlmProvider other = mockProvider("openai", true);
+        assertThatThrownBy(() -> routingTo(other).geminiCacheTarget(chatRequest("gemini-2.5-flash")))
+                .isInstanceOf(GatewayException.class)
+                .hasMessageContaining("openai")
+                .satisfies(ex -> assertThat(((GatewayException) ex).getCode()).isEqualTo("UNSUPPORTED_CAPABILITY"));
+    }
+
+    // -------------------------------------------------------------------------
     // chat() — primary-path health pre-filter
     // -------------------------------------------------------------------------
 
