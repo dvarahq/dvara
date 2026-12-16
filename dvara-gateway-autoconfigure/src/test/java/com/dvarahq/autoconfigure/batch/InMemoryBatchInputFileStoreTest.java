@@ -121,26 +121,21 @@ class InMemoryBatchInputFileStoreTest {
     }
 
     @Test
-    void theAutoConfigurationRegistersTheStoreWithTheConfiguredLimits() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(BatchInputFileStoreAutoConfiguration.class))
-                .withPropertyValues("dvara.llm-gateway.batch.input-files.max-file-size=10B")
-                .run(context -> {
-                    BatchInputFileStore store = context.getBean(BatchInputFileStore.class);
-                    assertThat(store).isInstanceOf(InMemoryBatchInputFileStore.class);
-                    assertThatThrownBy(() -> store.put("f", null, "a", bytes(11)))
-                            .isInstanceOf(GatewayException.class);
-                    assertThat(store.put("f", null, "a", bytes(10)).expiresAt())
-                            .isAfter(Instant.now().plus(Duration.ofHours(23)));
-                });
+    void theConfiguredLimitsAreRead() {
+        BatchInputFileStore store = new BatchInputFileStoreAutoConfiguration()
+                .inMemoryBatchInputFileStore(" 10B ", "1GB", "24h");
+        assertThatThrownBy(() -> store.put("f", null, "a", bytes(11)))
+                .isInstanceOf(GatewayException.class);
+        assertThat(store.put("f", null, "a", bytes(10)).expiresAt())
+                .isAfter(Instant.now().plus(Duration.ofHours(23)));
     }
 
     @Test
-    void anotherStoreWins() {
-        BatchInputFileStore own = new InMemoryBatchInputFileStore(1, 1, Duration.ofMinutes(1));
+    void noStoreIsRegisteredWhereTheBatchApiIsNotServed() {
+        // This module's tests have no request path on the class path, as an application that embeds only the
+        // engines has none.
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(BatchInputFileStoreAutoConfiguration.class))
-                .withBean(BatchInputFileStore.class, () -> own)
-                .run(context -> assertThat(context.getBean(BatchInputFileStore.class)).isSameAs(own));
+                .run(context -> assertThat(context).doesNotHaveBean(BatchInputFileStore.class));
     }
 }
