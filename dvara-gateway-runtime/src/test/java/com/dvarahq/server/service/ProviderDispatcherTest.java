@@ -96,6 +96,39 @@ class ProviderDispatcherTest {
     }
 
     @Test
+    void cacheMarkers_aProviderThatPlacesThemCountsOnlyTheOnesLeftOut_anotherCountsThemAsBefore() {
+        com.dvarahq.core.model.AnthropicMessagesBody body = com.dvarahq.core.model.AnthropicMessagesBody.parse("""
+                {"model": "m", "max_tokens": 10, "messages": [
+                  {"role": "user", "content": [
+                    {"type": "text", "text": "a", "cache_control": {"type": "ephemeral"}},
+                    {"type": "text", "text": "b", "cache_control": {"type": "ephemeral"}},
+                    {"type": "text", "text": "c", "cache_control": {"type": "ephemeral"}}]}]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        ChatRequest request = ChatRequest.builder().model("m").messages(body.messages())
+                .anthropic(new com.dvarahq.core.model.AnthropicPassthrough(null, null, null, body)).build();
+
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        GatewayMetrics metrics = new GatewayMetrics(meters, TEST_REGION);
+        LlmProvider marking = mockProvider("bedrock", true);
+        when(marking.takesCacheMarkers(any())).thenReturn(2);
+        when(marking.chat(any())).thenReturn(chatResponse("c1", "m"));
+        new ProviderDispatcher(List.of(marking), DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK, metrics,
+                ObservationRegistry.NOOP, TEST_LATENCY_TRACKER, TEST_CANARY_COLLECTOR,
+                TestProviders.of(TEST_COST_ESTIMATOR), TEST_SHADOW_DISPATCHER).chat(request);
+        assertThat(meters.counter("gateway_anthropic_fields_dropped_total", "field", "cache_control").count())
+                .as("three markers, two placed").isEqualTo(1.0);
+
+        SimpleMeterRegistry others = new SimpleMeterRegistry();
+        LlmProvider plain = mockProvider("mistral", true);
+        when(plain.chat(any())).thenReturn(chatResponse("c2", "m"));
+        new ProviderDispatcher(List.of(plain), DEFAULT_STRATEGY, ALWAYS_HEALTHY, DEFAULT_FALLBACK,
+                new GatewayMetrics(others, TEST_REGION), ObservationRegistry.NOOP, TEST_LATENCY_TRACKER,
+                TEST_CANARY_COLLECTOR, TestProviders.of(TEST_COST_ESTIMATOR), TEST_SHADOW_DISPATCHER).chat(request);
+        assertThat(others.counter("gateway_anthropic_fields_dropped_total", "field", "cache_control").count())
+                .as("left out, counted once as before").isEqualTo(1.0);
+    }
+
+    @Test
     void chat_noMatchingProvider_throwsGatewayExceptionWithNoProviderCode() {
         LlmProvider provider = mock(LlmProvider.class);
         when(provider.supports(any())).thenReturn(false);

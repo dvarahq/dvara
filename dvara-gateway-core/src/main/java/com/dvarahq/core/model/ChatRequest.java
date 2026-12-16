@@ -140,6 +140,29 @@ public class ChatRequest {
     private GeminiGenerateContentBody gemini;
 
     /**
+     * The caller's prompt cache markers (Anthropic's {@code cache_control}), each placed in this request's tools
+     * and {@link #messages}: see {@link AnthropicMessagesBody#cacheMarkers()}. Empty when the caller set none, and
+     * when a gateway control changed the number of messages or tools, since the places no longer line up.
+     */
+    public java.util.List<AnthropicMessagesBody.CacheMarker> cacheMarkers() {
+        if (anthropic == null || anthropic.body() == null) {
+            return java.util.List.of();
+        }
+        AnthropicMessagesBody body = anthropic.body();
+        java.util.List<AnthropicMessagesBody.CacheMarker> markers = body.cacheMarkers();
+        if (markers.isEmpty() || messages == null || messages.size() != body.messages().size()) {
+            return java.util.List.of();
+        }
+        int toolCount = tools == null ? 0 : tools.size();
+        for (AnthropicMessagesBody.CacheMarker m : markers) {
+            if (m.onTool() ? m.tool() >= toolCount : m.message() >= messages.size()) {
+                return java.util.List.of();
+            }
+        }
+        return markers;
+    }
+
+    /**
      * Whether only an Anthropic provider can serve this request: see {@link #anthropicOnly()}.
      */
     public boolean needsAnthropic() {

@@ -224,7 +224,8 @@ dvara:
         secret-key: ${AWS_SECRET_ACCESS_KEY:}
         region: ${AWS_REGION:us-east-1}
         # Add a cachePoint after the system prompt (or tools) of every Converse body, so Bedrock caches it. Off by
-        # default, for the same reason.
+        # default, for the same reason. A Messages API request with its own cache_control markers, to a Claude model
+        # that caches, gets a cachePoint at each marker instead (at most 4, the last ones kept).
         prompt-cache-marker: ${BEDROCK_PROMPT_CACHE_MARKER:false}
       # Models deployed to Amazon SageMaker AI endpoints whose container speaks OpenAI's chat API, asked for as
       # sagemaker/<endpoint>. Signed with AWS SigV4; the keys and region fall back to the AWS ones.

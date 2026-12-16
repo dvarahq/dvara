@@ -70,6 +70,7 @@ public final class AnthropicMessagesBody {
     private final Map<String, Integer> opaque;
     private final Set<String> othersIgnore;
     private final List<String> anthropicOnly;
+    private final List<CacheMarker> cacheMarkers;
     private volatile ObjectNode upstreamResponse;
 
     private AnthropicMessagesBody(ObjectNode raw) {
@@ -81,6 +82,7 @@ public final class AnthropicMessagesBody {
         this.opaque = Collections.unmodifiableMap(reader.opaque);
         this.othersIgnore = Collections.unmodifiableSet(reader.othersIgnore);
         this.anthropicOnly = List.copyOf(reader.anthropicOnly);
+        this.cacheMarkers = List.copyOf(reader.cacheMarkers);
     }
 
     /**
@@ -149,6 +151,42 @@ public final class AnthropicMessagesBody {
      */
     public List<String> anthropicOnly() {
         return anthropicOnly;
+    }
+
+    /**
+     * Each {@code cache_control} marker the caller set, placed in the gateway's translation, in the order of the
+     * body: tools first, then the system prompt and the messages. A provider with its own prompt cache marker can
+     * put one at each place. Empty when the caller set none.
+     */
+    public List<CacheMarker> cacheMarkers() {
+        return cacheMarkers;
+    }
+
+    /**
+     * Where a caller's {@code cache_control} marker sits in the gateway's translation. On a tool: after tool
+     * {@code tool} of the request's tools, and {@code message} is -1. On the conversation: after the first
+     * {@code after} content blocks of message {@code message} of {@link #messages()}, or after the whole message
+     * and its tool calls when {@code after} is {@link #END}; {@code tool} is -1 then.
+     */
+    public record CacheMarker(int tool, int message, int after) {
+
+        /** After the whole message, its tool calls included. */
+        public static final int END = Integer.MAX_VALUE;
+
+        /** A marker after the given tool. */
+        public static CacheMarker afterTool(int tool) {
+            return new CacheMarker(tool, -1, -1);
+        }
+
+        /** A marker after the first {@code after} content blocks of the given message. */
+        public static CacheMarker inMessage(int message, int after) {
+            return new CacheMarker(-1, message, after);
+        }
+
+        /** Whether the marker is on a tool. */
+        public boolean onTool() {
+            return tool >= 0;
+        }
     }
 
     /**
@@ -423,18 +461,26 @@ public final class AnthropicMessagesBody {
         final Map<String, Integer> opaque = new LinkedHashMap<>();
         final Set<String> othersIgnore = new LinkedHashSet<>();
         final List<String> anthropicOnly = new ArrayList<>();
+        final List<CacheMarker> cacheMarkers = new ArrayList<>();
 
         void read(ObjectNode body) {
             if (body.path("tool_choice").path("disable_parallel_tool_use").asBoolean(false)) {
                 othersIgnore.add("tool_choice.disable_parallel_tool_use");
             }
             JsonNode tools = body.path("tools");
+            int translated = 0;
             for (int i = 0; i < tools.size(); i++) {
                 JsonNode tool = tools.get(i);
                 cacheControl(tool);
                 String type = tool.path("type").asText("");
                 if (TOOL_SEARCH_TYPES.contains(type)) {
                     anthropicOnly.add("tools." + i + ": tool search (" + type + ")");
+                } else {
+                    // A tool search tool is not translated, so a marker's place counts only the tools that are.
+                    if (marked(tool)) {
+                        mark(CacheMarker.afterTool(translated));
+                    }
+                    translated++;
                 }
                 if (tool.path("defer_loading").asBoolean(false)) {
                     anthropicOnly.add("tools." + i + ".defer_loading on tool " + tool.path("name").asText(""));
@@ -466,6 +512,7 @@ public final class AnthropicMessagesBody {
             }
             List<ContentBlock> content = new ArrayList<>();
             List<Slot> textSlots = new ArrayList<>();
+            boolean marked = false;
             for (int i = 0; i < blocks.size(); i++) {
                 JsonNode block = blocks.get(i);
                 if ("text".equals(type(block))) {
@@ -474,8 +521,13 @@ public final class AnthropicMessagesBody {
                 } else {
                     opaque("system", type(block));
                 }
+                marked |= marked(block);
             }
             if (!content.isEmpty()) {
+                // A provider sends the system prompt as one piece, so a marker on any of its blocks goes after it.
+                if (marked) {
+                    mark(CacheMarker.inMessage(messages.size(), CacheMarker.END));
+                }
                 add(MultimodalMessage.builder().role("system").content(content).build(), textSlots, List.of());
             }
         }
@@ -518,6 +570,9 @@ public final class AnthropicMessagesBody {
                 } else {
                     opaque("system", type(block));
                 }
+                if (marked(block)) {
+                    mark(CacheMarker.inMessage(messages.size(), CacheMarker.END));
+                }
             }
             add(MultimodalMessage.builder().role("system").content(content).build(), textSlots, List.of());
         }
@@ -553,6 +608,11 @@ public final class AnthropicMessagesBody {
                     }
                     default -> opaque("assistant", type(block));
                 }
+                if (marked(block)) {
+                    // A tool call goes after the message's content, so a marker on one goes after the message.
+                    mark(CacheMarker.inMessage(messages.size(),
+                            "tool_use".equals(type(block)) ? CacheMarker.END : content.size()));
+                }
             }
             add(MultimodalMessage.builder().role("assistant").content(content)
                     .toolCalls(calls.isEmpty() ? null : calls).build(), contentSlots, callSlots);
@@ -587,8 +647,15 @@ public final class AnthropicMessagesBody {
                         }
                         toolResult(block, here);
                         added = true;
+                        if (marked(block)) {
+                            mark(CacheMarker.inMessage(messages.size() - 1, CacheMarker.END));
+                        }
+                        continue;
                     }
                     default -> opaque("user", type(block));
+                }
+                if (marked(block)) {
+                    mark(CacheMarker.inMessage(messages.size(), content.size()));
                 }
             }
             if (!content.isEmpty() || !added) {
@@ -600,6 +667,7 @@ public final class AnthropicMessagesBody {
             JsonNode content = block.get("content");
             List<ContentBlock> texts = new ArrayList<>();
             List<Slot> textSlots = new ArrayList<>();
+            boolean partMarked = false;
             if (content == null || content.isNull()) {
                 texts.add(new ContentBlock.TextBlock(""));
                 textSlots.add(new Slot(Kind.TEXT, null, null));
@@ -609,6 +677,9 @@ public final class AnthropicMessagesBody {
             } else if (content instanceof ArrayNode parts) {
                 for (int i = 0; i < parts.size(); i++) {
                     JsonNode part = parts.get(i);
+                    if (marked(part)) {
+                        partMarked = true;
+                    }
                     if ("text".equals(type(part))) {
                         texts.add(new ContentBlock.TextBlock(part.path("text").asText("")));
                         textSlots.add(new Slot(Kind.TEXT, JsonPointer.compile(at + "/content/" + i), "text"));
@@ -627,6 +698,9 @@ public final class AnthropicMessagesBody {
                     .toolCallId(block.path("tool_use_id").asText("")).content(texts).build();
             if (block.path("is_error").asBoolean(false)) {
                 result.setToolError(true);
+            }
+            if (partMarked) {
+                mark(CacheMarker.inMessage(messages.size(), CacheMarker.END));
             }
             add(result, textSlots, List.of());
         }
@@ -651,6 +725,17 @@ public final class AnthropicMessagesBody {
         private void opaque(String where, String type) {
             opaque.merge(type, 1, Integer::sum);
             othersIgnore.add("block:" + type);
+        }
+
+        private static boolean marked(JsonNode block) {
+            return block != null && block.hasNonNull("cache_control");
+        }
+
+        /** Records a marker; one at the same place as the last adds nothing. */
+        private void mark(CacheMarker marker) {
+            if (cacheMarkers.isEmpty() || !cacheMarkers.get(cacheMarkers.size() - 1).equals(marker)) {
+                cacheMarkers.add(marker);
+            }
         }
 
         private void cacheControl(JsonNode block) {

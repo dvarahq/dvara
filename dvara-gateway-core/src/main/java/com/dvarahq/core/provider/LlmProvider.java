@@ -260,6 +260,15 @@ public interface LlmProvider {
     }
 
     /**
+     * How many of the caller's prompt cache markers ({@link ChatRequest#cacheMarkers()}) this provider puts in the
+     * body it sends for this request: its own marker at each place, as many as the model allows, the last ones
+     * kept. Zero when the model has no prompt cache this provider can mark, and the markers are left out.
+     */
+    default int takesCacheMarkers(ChatRequest request) {
+        return 0;
+    }
+
+    /**
      * Whether this provider takes OpenAI's tuning fields: reasoning effort, verbosity, the prompt cache key and
      * a function tool's {@code strict}. A provider that does not is not sent them.
      */

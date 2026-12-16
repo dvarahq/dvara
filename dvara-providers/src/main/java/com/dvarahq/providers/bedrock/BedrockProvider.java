@@ -19,6 +19,7 @@ import com.dvarahq.providers.support.ImageFetcher;
 import com.dvarahq.providers.support.ProviderErrors;
 
 import com.dvarahq.core.exception.GatewayException;
+import com.dvarahq.core.model.AnthropicMessagesBody;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.ContentBlock;
@@ -179,11 +180,16 @@ public class BedrockProvider extends AbstractLlmProvider {
     private Map<String, Object> buildBody(ChatRequest request) {
         List<Map<String, Object>> messages = new ArrayList<>();
         List<Map<String, Object>> systemMessages = new ArrayList<>();
+        // Where each of the request's messages went: its index in system or in messages.
+        int[] placed = new int[request.getMessages().size()];
 
-        for (MultimodalMessage msg : request.getMessages()) {
+        for (int i = 0; i < request.getMessages().size(); i++) {
+            MultimodalMessage msg = request.getMessages().get(i);
             if ("system".equals(msg.getRole())) {
+                placed[i] = systemMessages.size();
                 systemMessages.add(Map.of("text", extractText(msg)));
             } else {
+                placed[i] = messages.size();
                 messages.add(buildBedrockMessage(msg));
             }
         }
@@ -238,10 +244,18 @@ public class BedrockProvider extends AbstractLlmProvider {
             toolChoice = mapToolChoice(request.getToolChoice());
         }
 
+        // The caller's own markers, each a cachePoint right after the block it marked. They replace the
+        // provider's marker below: the caller chose where its prompt stays the same.
+        List<AnthropicMessagesBody.CacheMarker> callerMarkers = cachePoints(request);
+        if (!callerMarkers.isEmpty()) {
+            placeCachePoints(request, callerMarkers, placed, systemMessages, messages, tools);
+        }
+
         // The cache marker: Converse caches what comes before a cachePoint. One after the system blocks covers the
         // tools too (Bedrock reads tools, then system); with no system prompt it goes after the tools. The same text
         // in the same order either way.
-        boolean mark = promptCacheMarker || Boolean.TRUE.equals(request.getPromptCacheMarker());
+        boolean mark = callerMarkers.isEmpty()
+                && (promptCacheMarker || Boolean.TRUE.equals(request.getPromptCacheMarker()));
         if (mark && !systemMessages.isEmpty()) {
             systemMessages.add(Map.of("cachePoint", Map.of("type", "default")));
         } else if (mark && !tools.isEmpty()) {
@@ -256,6 +270,96 @@ public class BedrockProvider extends AbstractLlmProvider {
         }
 
         return body;
+    }
+
+    /** The most cache points Converse takes in one request, for every Claude model that caches. */
+    static final int MAX_CACHE_POINTS = 4;
+
+    /** Claude models on Bedrock without prompt caching, by the start of their model id. */
+    private static final List<String> NO_PROMPT_CACHE = List.of("anthropic.claude-v2", "anthropic.claude-instant",
+            "anthropic.claude-3-haiku", "anthropic.claude-3-sonnet", "anthropic.claude-3-opus",
+            "anthropic.claude-3-5-sonnet");
+
+    /**
+     * Whether the model is a Claude model with prompt caching on Bedrock, so it takes a cachePoint in tools, system
+     * and messages. A cross-region inference profile ({@code us.}, {@code eu.}, {@code global.} and the like) or an
+     * ARN that names the model counts as the model. Any other model, and an id that does not name one, does not.
+     */
+    static boolean cachesPrompts(String model) {
+        if (model == null) {
+            return false;
+        }
+        int at = model.indexOf("anthropic.claude-");
+        if (at < 0) {
+            return false;
+        }
+        String claude = model.substring(at);
+        return NO_PROMPT_CACHE.stream().noneMatch(claude::startsWith);
+    }
+
+    @Override
+    public int takesCacheMarkers(ChatRequest request) {
+        return cachePoints(request).size();
+    }
+
+    /**
+     * The caller's markers this provider places for the request, in the order Converse reads the body (tools,
+     * system, messages): the last {@link #MAX_CACHE_POINTS}, as Anthropic's own limit would make a caller keep.
+     * Empty when the model has no prompt caching.
+     */
+    private static List<AnthropicMessagesBody.CacheMarker> cachePoints(ChatRequest request) {
+        List<AnthropicMessagesBody.CacheMarker> markers = request.cacheMarkers();
+        if (markers.isEmpty() || !cachesPrompts(stripModelPrefix(request.getModel()))) {
+            return List.of();
+        }
+        List<MultimodalMessage> msgs = request.getMessages();
+        java.util.Comparator<AnthropicMessagesBody.CacheMarker> converseOrder = java.util.Comparator
+                .<AnthropicMessagesBody.CacheMarker>comparingInt(m -> m.onTool() ? 0
+                        : "system".equals(msgs.get(m.message()).getRole()) ? 1 : 2)
+                .thenComparingInt(m -> m.onTool() ? m.tool() : m.message())
+                .thenComparingInt(AnthropicMessagesBody.CacheMarker::after);
+        List<AnthropicMessagesBody.CacheMarker> ordered = markers.stream().distinct().sorted(converseOrder).toList();
+        return ordered.size() <= MAX_CACHE_POINTS ? ordered
+                : ordered.subList(ordered.size() - MAX_CACHE_POINTS, ordered.size());
+    }
+
+    /**
+     * Puts a cachePoint right after each marked place. A system message is sent as one text, so its point follows
+     * it. A message's point follows the marked content block (never before the first), or the whole message. No
+     * text changes, and nothing moves.
+     */
+    private static void placeCachePoints(ChatRequest request, List<AnthropicMessagesBody.CacheMarker> markers,
+                                         int[] placed, List<Map<String, Object>> systemMessages,
+                                         List<Map<String, Object>> messages, List<Map<String, Object>> tools) {
+        java.util.TreeSet<Integer> afterTools = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+        java.util.TreeSet<Integer> afterSystem = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+        Map<Integer, java.util.TreeSet<Integer>> inMessages = new java.util.TreeMap<>();
+        for (AnthropicMessagesBody.CacheMarker m : markers) {
+            if (m.onTool()) {
+                afterTools.add(m.tool() + 1);
+            } else if ("system".equals(request.getMessages().get(m.message()).getRole())) {
+                afterSystem.add(placed[m.message()] + 1);
+            } else {
+                inMessages.computeIfAbsent(placed[m.message()],
+                        k -> new java.util.TreeSet<>(java.util.Comparator.reverseOrder())).add(m.after());
+            }
+        }
+        afterTools.forEach(at -> tools.add(at, cachePoint()));
+        afterSystem.forEach(at -> systemMessages.add(at, cachePoint()));
+        inMessages.forEach((index, afters) -> {
+            Map<String, Object> message = messages.get(index);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> content = new ArrayList<>((List<Map<String, Object>>) message.get("content"));
+            int size = content.size();
+            java.util.TreeSet<Integer> at = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+            afters.forEach(after -> at.add(Math.max(1, Math.min(after, size))));
+            at.forEach(i -> content.add(i, cachePoint()));
+            messages.set(index, Map.of("role", message.get("role"), "content", content));
+        });
+    }
+
+    private static Map<String, Object> cachePoint() {
+        return Map.of("cachePoint", Map.of("type", "default"));
     }
 
     /**
@@ -316,6 +420,10 @@ public class BedrockProvider extends AbstractLlmProvider {
 
     /** Strip the "bedrock/" routing prefix before sending the model ID to Bedrock. */
     private String stripPrefix(String model) {
+        return stripModelPrefix(model);
+    }
+
+    private static String stripModelPrefix(String model) {
         return model != null && model.startsWith("bedrock/") ? model.substring(8) : model;
     }
 

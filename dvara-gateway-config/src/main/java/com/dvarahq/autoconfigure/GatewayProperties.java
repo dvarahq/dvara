@@ -335,7 +335,9 @@ public class GatewayProperties {
         private String  region    = "us-east-1";
         /**
          * Add a {@code cachePoint} after the stable start of every Converse body (system prompt, or tools), so
-         * Bedrock caches it. Off by default, for the same reason as Anthropic's.
+         * Bedrock caches it. Off by default, for the same reason as Anthropic's. A Messages API request with its own
+         * {@code cache_control} markers, to a Claude model that caches, gets a {@code cachePoint} at each of them
+         * instead.
          */
         private boolean promptCacheMarker;
     }
