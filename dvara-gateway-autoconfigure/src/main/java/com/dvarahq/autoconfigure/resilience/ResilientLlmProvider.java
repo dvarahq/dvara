@@ -251,6 +251,17 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsOcr(String model) {
+        return delegate.supportsOcr(model);
+    }
+
+    /** Billed per page, so retried only when the call never reached the provider, as an image is. */
+    @Override
+    public com.dvarahq.core.model.OcrResponse ocr(com.dvarahq.core.model.OcrRequest request) {
+        return executeWithResilience(() -> delegate.ocr(request), false, true);
+    }
+
+    @Override
     public Iterator<SseChunk> streamChat(ChatRequest request) {
         // Retry wraps only the connection call, NOT iterator consumption
         return executeWithResilience(() -> delegate.streamChat(request), true);
@@ -350,7 +361,7 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     /**
-     * A failure of a call billed per job (an image, a transcription, speech) that must not be sent again: the
+     * A failure of a call billed per job (an image, a transcription, speech, OCR) that must not be sent again: the
      * first attempt may have reached the provider, which then did, and billed, the work. Thrown inside the
      * retry, so the retry stops on it, and unwrapped before the caller sees the failure. The circuit breaker
      * sits inside it and still records the original failure.

@@ -44,6 +44,8 @@ class DoorwayTest {
             "/v1/searchX, OTHER",
             "/v1/videos/video_1/content, VIDEOS",
             "/v1/videosX, OTHER",
+            "/v1/ocr, OCR",
+            "/v1/ocrX, OTHER",
             "/v1/batches/batch_1/cancel, BATCHES",
             "/v1/models, OTHER",
             "/v1/messagesX, OTHER",

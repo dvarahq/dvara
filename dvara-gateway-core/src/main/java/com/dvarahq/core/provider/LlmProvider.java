@@ -43,7 +43,7 @@ import java.util.List;
  * A provider adapter: one per provider, with its own client and its own mapping to and from the provider's API.
  *
  * <h2>Calls besides chat</h2>
- * Embeddings, moderation, images, rerank, speech, transcription, search and video ({@link ProviderOperation}) all
+ * Embeddings, moderation, images, rerank, speech, transcription, search, video and OCR ({@link ProviderOperation}) all
  * follow one contract.
  * <ul>
  *   <li><b>Declaration.</b> Each has a {@code supports...(String model)} method, false by default, and an
@@ -160,6 +160,16 @@ public interface LlmProvider {
     /** The results of a web search for {@code request}. */
     default SearchResponse search(SearchRequest request) {
         throw new UnsupportedOperationException("Search not supported by provider: " + name());
+    }
+
+    /** Whether this provider reads documents and images with {@code model}. */
+    default boolean supportsOcr(String model) {
+        return false;
+    }
+
+    /** The text of a document or an image, page by page, as {@code model} read it. */
+    default com.dvarahq.core.model.OcrResponse ocr(com.dvarahq.core.model.OcrRequest request) {
+        throw new UnsupportedOperationException("OCR not supported by provider: " + name());
     }
 
     /** Whether this provider makes videos with {@code model}. */

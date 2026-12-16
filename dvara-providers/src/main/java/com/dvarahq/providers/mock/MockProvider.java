@@ -356,6 +356,33 @@ public class MockProvider extends AbstractLlmProvider {
                 .build();
     }
 
+    /** Any {@code mock/} model reads documents, so tests and demos can drive {@code /v1/ocr}. */
+    @Override
+    public boolean supportsOcr(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /** The text of every page a mock OCR call reads. */
+    public static final String MOCK_OCR_TEXT = "This is mock OCR text.";
+
+    /**
+     * One page of the same text for each page asked for, or one page when the request names none, and that many
+     * pages processed.
+     */
+    @Override
+    public com.dvarahq.core.model.OcrResponse ocr(com.dvarahq.core.model.OcrRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        List<Integer> asked = request.getPages() == null || request.getPages().isEmpty() ? List.of(0) : request.getPages();
+        return com.dvarahq.core.model.OcrResponse.builder()
+                .model(request.getModel())
+                .pages(asked.stream()
+                        .map(i -> new com.dvarahq.core.model.OcrResponse.Page(i, MOCK_OCR_TEXT, List.of(), null))
+                        .toList())
+                .pagesProcessed(asked.size())
+                .build();
+    }
+
     @Override
     public ProviderCapabilities capabilities() {
         // 7-arg form: supportsBatch=true — the Mock provider drives the Batch API e2e path.

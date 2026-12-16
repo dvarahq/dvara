@@ -170,4 +170,11 @@ class ApiKeyScopeTest {
             assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
         }
     }
+
+    @Test
+    void theOcrDoorway_takesTheCompletionsScope() {
+        assertThat(ApiKeyScope.forPath("/v1/ocr")).contains(ApiKeyScope.COMPLETIONS_WRITE);
+        assertThat(ApiKeyScope.permits(java.util.List.of("embeddings:write"), "/v1/ocr")).isFalse();
+        assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), "/v1/ocr")).isTrue();
+    }
 }

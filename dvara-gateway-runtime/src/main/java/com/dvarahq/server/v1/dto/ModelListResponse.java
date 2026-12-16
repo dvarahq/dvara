@@ -110,5 +110,10 @@ public class ModelListResponse {
         @JsonProperty("supports_video_generation")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsVideoGeneration;
+
+        /** True for a model {@code /v1/ocr} serves; left out for every other model. */
+        @JsonProperty("supports_ocr")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsOcr;
     }
 }

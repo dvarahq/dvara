@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * What a call consumed that is not counted in tokens: images, seconds of audio or video, characters of
- * speech, searches. A call that consumed only tokens has none, and its usage carries {@link #NONE} or null.
+ * speech, searches, document pages read. A call that consumed only tokens has none, and its usage carries {@link #NONE} or null.
  *
  * <p>Each count is what the upstream reported, or what the gateway measured when the upstream reports
  * nothing. Zero means none was consumed, or none was reported.</p>
@@ -39,35 +39,53 @@ import java.util.Map;
  * @param videoSeconds     seconds of video generated
  * @param videoResolution  the resolution of the generated video, such as {@code 720p}; null when none or not known
  * @param searches         searches run, such as rerank queries
+ * @param pages            document pages read, such as an OCR call's
  */
 public record UsageUnits(int imageInputTokens,
                          int images, String imageSize, String imageQuality,
                          BigDecimal audioSeconds,
                          long characters, BigDecimal speechSeconds,
                          BigDecimal videoSeconds, String videoResolution,
-                         int searches) {
+                         int searches,
+                         int pages) {
 
     /**
      * The attribute that holds the units a call plans to consume, set before the request filters run: on the servlet
      * request by the endpoint, and copied onto the {@code FilterContext} under the same name. An image, speech,
-     * transcription or video call has no {@code max_tokens}, so a filter that checks what a call may cost before it is
+     * transcription, OCR or video call has no {@code max_tokens}, so a filter that checks what a call may cost before it is
      * sent reads these units instead. A chat call sets nothing.
      */
     public static final String PLANNED_ATTRIBUTE = "finops.planned-units";
 
     /** A call that consumed nothing but tokens. */
-    public static final UsageUnits NONE = new UsageUnits(0, 0, null, null, null, 0, null, null, null, 0);
+    public static final UsageUnits NONE = new UsageUnits(0, 0, null, null, null, 0, null, null, null, 0, 0);
 
     public UsageUnits {
-        if (imageInputTokens < 0 || images < 0 || characters < 0 || searches < 0
+        if (imageInputTokens < 0 || images < 0 || characters < 0 || searches < 0 || pages < 0
                 || negative(audioSeconds) || negative(speechSeconds) || negative(videoSeconds)) {
             throw new IllegalArgumentException("a usage unit cannot be negative");
         }
     }
 
+    /** The units of a call that read no document pages, as they were before pages were counted. */
+    public UsageUnits(int imageInputTokens,
+                      int images, String imageSize, String imageQuality,
+                      BigDecimal audioSeconds,
+                      long characters, BigDecimal speechSeconds,
+                      BigDecimal videoSeconds, String videoResolution,
+                      int searches) {
+        this(imageInputTokens, images, imageSize, imageQuality, audioSeconds, characters, speechSeconds,
+                videoSeconds, videoResolution, searches, 0);
+    }
+
+    /** {@code pages} document pages read, and nothing else. */
+    public static UsageUnits ofPages(int pages) {
+        return new UsageUnits(0, 0, null, null, null, 0, null, null, null, 0, pages);
+    }
+
     /** Whether the call consumed none of these units. */
     public boolean isEmpty() {
-        return imageInputTokens == 0 && images == 0 && characters == 0 && searches == 0
+        return imageInputTokens == 0 && images == 0 && characters == 0 && searches == 0 && pages == 0
                 && zero(audioSeconds) && zero(speechSeconds) && zero(videoSeconds);
     }
 
@@ -75,7 +93,7 @@ public record UsageUnits(int imageInputTokens,
      * The units the call consumed, by their wire names, as a usage row or an audit event records them:
      * {@code image_input_tokens}, {@code images}, {@code image_size}, {@code image_quality},
      * {@code audio_seconds}, {@code characters}, {@code speech_seconds}, {@code video_seconds},
-     * {@code video_resolution} and {@code searches}. Only the units consumed appear, with the size,
+     * {@code video_resolution}, {@code searches} and {@code pages}. Only the units consumed appear, with the size,
      * quality or resolution of what they describe; empty for {@link #NONE}.
      */
     public Map<String, Object> asMap() {
@@ -103,6 +121,9 @@ public record UsageUnits(int imageInputTokens,
         }
         if (searches > 0) {
             map.put("searches", searches);
+        }
+        if (pages > 0) {
+            map.put("pages", pages);
         }
         return map;
     }

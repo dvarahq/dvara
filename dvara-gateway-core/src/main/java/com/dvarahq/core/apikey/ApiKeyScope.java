@@ -133,6 +133,11 @@ public enum ApiKeyScope {
         if (under(path, "/v1/videos")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
+        // An OCR call sends the caller's document to a provider's model and is billed per page, like a completion
+        // is per call, so a key needs the same scope.
+        if (under(path, "/v1/ocr")) {
+            return Optional.of(COMPLETIONS_WRITE);
+        }
         if (under(path, "/v1/embeddings")) {
             return Optional.of(EMBEDDINGS_WRITE);
         }

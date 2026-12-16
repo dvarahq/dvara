@@ -44,7 +44,9 @@ public enum ProviderOperation {
     /** {@code /v1/search}, metered in searches. */
     SEARCH("/v1/search", "search"),
     /** {@code /v1/videos}, a job on the provider, metered once in seconds of video when it completes. */
-    VIDEO_GENERATION("/v1/videos", "video_generation");
+    VIDEO_GENERATION("/v1/videos", "video_generation"),
+    /** {@code /v1/ocr}, a document or an image read as markdown, metered in pages. */
+    OCR("/v1/ocr", "ocr");
 
     private final String endpoint;
     private final String operationName;
@@ -77,6 +79,7 @@ public enum ProviderOperation {
             case TRANSCRIPTION -> provider.supportsTranscription(model);
             case SEARCH -> provider.supportsSearch(model);
             case VIDEO_GENERATION -> provider.supportsVideoGeneration(model);
+            case OCR -> provider.supportsOcr(model);
         };
     }
 }

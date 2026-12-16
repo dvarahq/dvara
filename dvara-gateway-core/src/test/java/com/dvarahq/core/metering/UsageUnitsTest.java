@@ -96,4 +96,20 @@ class UsageUnitsTest {
         assertThatThrownBy(() -> new UsageUnits(0, 0, null, null, new BigDecimal("-1"), 0, null, null, null, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void pagesAreAUnitOfTheirOwn() {
+        UsageUnits pages = UsageUnits.ofPages(3);
+        assertThat(pages.isEmpty()).isFalse();
+        assertThat(pages.asMap()).containsExactly(java.util.Map.entry("pages", 3));
+        assertThat(UsageUnits.ofPages(0).isEmpty()).isTrue();
+        assertThatThrownBy(() -> UsageUnits.ofPages(-1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void theConstructorWithoutPagesCountsNone() {
+        UsageUnits search = new UsageUnits(0, 0, null, null, null, 0, null, null, null, 1);
+        assertThat(search.pages()).isZero();
+        assertThat(search.asMap()).doesNotContainKey("pages");
+    }
 }
