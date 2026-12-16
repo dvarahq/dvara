@@ -75,6 +75,8 @@ public class ModelPricing {
     private java.util.Map<String, BigDecimal> videoPricePerSecond;
     /** Price per search, such as a rerank query. */
     private BigDecimal searchPrice;
+    /** Price per document page read, such as an OCR call's. */
+    private BigDecimal pagePrice;
     private Instant effectiveDate;
     private Instant createdAt;
     private Instant updatedAt;

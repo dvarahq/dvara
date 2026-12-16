@@ -555,4 +555,86 @@ class MistralProviderTest {
                 .hasMessageContaining("Mistral API error 400")
                 .hasMessageContaining("Image input is not supported for this model");
     }
+
+    // -------------------------------------------------------------------------
+    // OCR
+    // -------------------------------------------------------------------------
+
+    @Test
+    void readsDocumentsOnlyWithItsOcrModels() {
+        assertThat(provider.supportsOcr("mistral-ocr-latest")).isTrue();
+        assertThat(provider.supportsOcr("mistral-ocr-2505")).isTrue();
+        assertThat(provider.supportsOcr("mistral-large-latest")).isFalse();
+        assertThat(provider.supportsOcr(null)).isFalse();
+    }
+
+    @Test
+    void ocr_sendsTheDocumentAsNamedAndReadsEachPage() {
+        server.expect(requestTo("https://api.mistral.ai/v1/ocr"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.model").value("mistral-ocr-latest"))
+                .andExpect(jsonPath("$.document.type").value("document_url"))
+                .andExpect(jsonPath("$.document.document_url").value("https://example.com/a.pdf"))
+                .andExpect(jsonPath("$.document.document_name").value("a.pdf"))
+                .andExpect(jsonPath("$.pages[0]").value(0))
+                .andExpect(jsonPath("$.pages[1]").value(2))
+                .andExpect(jsonPath("$.include_image_base64").value(true))
+                .andRespond(withSuccess("""
+                        {"model":"mistral-ocr-2505","pages":[
+                          {"index":0,"markdown":"# Title","images":[{"id":"img-0.jpeg","top_left_x":1,"top_left_y":2,
+                            "bottom_right_x":3,"bottom_right_y":4,"image_base64":"AAA"}],
+                           "dimensions":{"dpi":200,"height":2200,"width":1700}},
+                          {"index":2,"markdown":"Page three","images":[]}],
+                         "usage_info":{"pages_processed":2,"doc_size_bytes":1234}}
+                        """, MediaType.APPLICATION_JSON));
+
+        com.dvarahq.core.model.OcrResponse read = provider.ocr(com.dvarahq.core.model.OcrRequest.builder()
+                .model("mistral-ocr-latest")
+                .document(new com.dvarahq.core.model.OcrRequest.Document(
+                        com.dvarahq.core.model.OcrRequest.DocumentType.DOCUMENT_URL,
+                        "https://example.com/a.pdf", null, "a.pdf"))
+                .pages(List.of(0, 2))
+                .includeImageBase64(true)
+                .build());
+
+        server.verify();
+        assertThat(read.getModel()).isEqualTo("mistral-ocr-2505");
+        assertThat(read.getPagesProcessed()).isEqualTo(2);
+        assertThat(read.getDocSizeBytes()).isEqualTo(1234L);
+        assertThat(read.getPages()).hasSize(2);
+        assertThat(read.getPages().get(0).markdown()).isEqualTo("# Title");
+        assertThat(read.getPages().get(0).images().getFirst().imageBase64()).isEqualTo("AAA");
+        assertThat(read.getPages().get(0).dimensions().dpi()).isEqualTo(200);
+        assertThat(read.getPages().get(1).index()).isEqualTo(2);
+        assertThat(read.getPages().get(1).dimensions()).isNull();
+    }
+
+    @Test
+    void ocr_namesAnImageOrAFileTheWayMistralDoes() {
+        Map<String, Object> image = MistralProvider.ocrBody(com.dvarahq.core.model.OcrRequest.builder()
+                .model("mistral-ocr-latest")
+                .document(new com.dvarahq.core.model.OcrRequest.Document(
+                        com.dvarahq.core.model.OcrRequest.DocumentType.IMAGE_URL, "data:image/png;base64,AA", null, null))
+                .build());
+        assertThat(image.get("document")).isEqualTo(Map.of("type", "image_url", "image_url", "data:image/png;base64,AA"));
+        assertThat(image).doesNotContainKeys("pages", "include_image_base64");
+
+        Map<String, Object> file = MistralProvider.ocrBody(com.dvarahq.core.model.OcrRequest.builder()
+                .model("mistral-ocr-latest")
+                .document(new com.dvarahq.core.model.OcrRequest.Document(
+                        com.dvarahq.core.model.OcrRequest.DocumentType.FILE, null, "file-123", null))
+                .build());
+        assertThat(file.get("document")).isEqualTo(Map.of("type", "file", "file_id", "file-123"));
+    }
+
+    @Test
+    void ocr_anErrorIsTheProvidersRefusal() {
+        server.expect(requestTo("https://api.mistral.ai/v1/ocr")).andRespond(withServerError());
+        assertThatThrownBy(() -> provider.ocr(com.dvarahq.core.model.OcrRequest.builder()
+                .model("mistral-ocr-latest")
+                .document(new com.dvarahq.core.model.OcrRequest.Document(
+                        com.dvarahq.core.model.OcrRequest.DocumentType.DOCUMENT_URL, "https://example.com/a.pdf", null, null))
+                .build()))
+                .isInstanceOf(GatewayException.class);
+    }
 }

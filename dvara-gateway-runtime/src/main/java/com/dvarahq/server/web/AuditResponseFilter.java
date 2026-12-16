@@ -72,6 +72,9 @@ public class AuditResponseFilter extends OncePerRequestFilter {
     /** Set by the videos endpoints: the job, its parameters and a SHA-256 of what was sent or downloaded. */
     public static final String ATTR_VIDEOS = "gateway.audit.videos";
 
+    /** Set by the OCR endpoint: the model, the document's type and a SHA-256 of how it was named, and the pages. */
+    public static final String ATTR_OCR = "gateway.audit.ocr";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -118,6 +121,8 @@ public class AuditResponseFilter extends OncePerRequestFilter {
             putIfPresent(payload, "search", request.getAttribute(ATTR_SEARCH));
             // A video call's job and parameters, and a hash of what passed through, never the video.
             putIfPresent(payload, "videos", request.getAttribute(ATTR_VIDEOS));
+            // An OCR call's model, document type, a hash of how the document was named and the pages, never the text.
+            putIfPresent(payload, "ocr", request.getAttribute(ATTR_OCR));
             // Whether the answer came from the response cache, and on a hit how close the cached request was,
             // so a disputed cached answer can be explained from the record.
             putIfPresent(payload, "cache_status", request.getAttribute(AccessLogFilter.ATTR_CACHE_STATUS));

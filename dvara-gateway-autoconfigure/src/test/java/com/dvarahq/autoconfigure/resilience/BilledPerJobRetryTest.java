@@ -140,6 +140,30 @@ class BilledPerJobRetryTest {
     }
 
     @Test
+    void anOcrCallTheProviderFailedWithA5xxIsSentOnce() {
+        when(delegate.ocr(any())).thenThrow(GatewayException.upstream(500, "server error"));
+
+        assertThatThrownBy(() -> resilient.ocr(com.dvarahq.core.model.OcrRequest.builder().build()))
+                .isInstanceOf(GatewayException.class);
+        verify(delegate, times(1)).ocr(any());
+    }
+
+    @Test
+    void anOcrCallRefusedWith429IsRetried() {
+        AtomicInteger calls = new AtomicInteger();
+        com.dvarahq.core.model.OcrResponse read = com.dvarahq.core.model.OcrResponse.builder().build();
+        when(delegate.ocr(any())).thenAnswer(inv -> {
+            if (calls.incrementAndGet() == 1) {
+                throw GatewayException.upstream(429, "too many requests");
+            }
+            return read;
+        });
+
+        assertThat(resilient.ocr(com.dvarahq.core.model.OcrRequest.builder().build())).isSameAs(read);
+        verify(delegate, times(2)).ocr(any());
+    }
+
+    @Test
     void speechTheProviderFailedWithA5xxIsSentOnce() {
         when(delegate.speech(any())).thenThrow(GatewayException.upstream(500, "server error"));
 

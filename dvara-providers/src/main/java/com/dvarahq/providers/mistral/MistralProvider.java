@@ -122,6 +122,78 @@ public class MistralProvider extends AbstractLlmProvider {
     }
 
     // -------------------------------------------------------------------------
+    // OCR
+    // -------------------------------------------------------------------------
+
+    /** Mistral's OCR models: {@code mistral-ocr-latest} and its dated versions, such as {@code mistral-ocr-2505}. */
+    @Override
+    public boolean supportsOcr(String model) {
+        return model != null && model.startsWith("mistral-ocr");
+    }
+
+    /** Mistral's {@code POST /v1/ocr}: the document goes as the caller named it, and each page comes back as markdown. */
+    @Override
+    public com.dvarahq.core.model.OcrResponse ocr(com.dvarahq.core.model.OcrRequest request) {
+        MistralOcrResponse read = restClient.post()
+                .uri("/ocr")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ocrBody(request))
+                .retrieve()
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal("Mistral", res, "Mistral OCR error");
+                })
+                .body(MistralOcrResponse.class);
+        if (read == null) {
+            throw new GatewayException("PROVIDER_ERROR", "Mistral returned an empty OCR response");
+        }
+        return toOcrResponse(read, request.getModel());
+    }
+
+    /** The request on Mistral's wire. */
+    static Map<String, Object> ocrBody(com.dvarahq.core.model.OcrRequest request) {
+        com.dvarahq.core.model.OcrRequest.Document d = request.getDocument();
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("type", d.type().wireName());
+        switch (d.type()) {
+            case DOCUMENT_URL -> {
+                document.put("document_url", d.url());
+                if (d.name() != null) {
+                    document.put("document_name", d.name());
+                }
+            }
+            case IMAGE_URL -> document.put("image_url", d.url());
+            case FILE -> document.put("file_id", d.fileId());
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", request.getModel());
+        body.put("document", document);
+        if (request.getPages() != null) body.put("pages", request.getPages());
+        if (request.getIncludeImageBase64() != null) body.put("include_image_base64", request.getIncludeImageBase64());
+        if (request.getImageLimit() != null) body.put("image_limit", request.getImageLimit());
+        if (request.getImageMinSize() != null) body.put("image_min_size", request.getImageMinSize());
+        return body;
+    }
+
+    static com.dvarahq.core.model.OcrResponse toOcrResponse(MistralOcrResponse read, String model) {
+        List<com.dvarahq.core.model.OcrResponse.Page> pages = read.getPages() == null ? List.of()
+                : read.getPages().stream().map(p -> new com.dvarahq.core.model.OcrResponse.Page(
+                        p.getIndex(), p.getMarkdown(),
+                        p.getImages() == null ? List.of() : p.getImages().stream()
+                                .map(i -> new com.dvarahq.core.model.OcrResponse.Image(i.getId(), i.getTopLeftX(),
+                                        i.getTopLeftY(), i.getBottomRightX(), i.getBottomRightY(), i.getImageBase64()))
+                                .toList(),
+                        p.getDimensions() == null ? null : new com.dvarahq.core.model.OcrResponse.Dimensions(
+                                p.getDimensions().getDpi(), p.getDimensions().getHeight(), p.getDimensions().getWidth())))
+                .toList();
+        return com.dvarahq.core.model.OcrResponse.builder()
+                .model(read.getModel() != null ? read.getModel() : model)
+                .pages(pages)
+                .pagesProcessed(read.getUsageInfo() == null ? null : read.getUsageInfo().getPagesProcessed())
+                .docSizeBytes(read.getUsageInfo() == null ? null : read.getUsageInfo().getDocSizeBytes())
+                .build();
+    }
+
+    // -------------------------------------------------------------------------
     // Shared body builder
     // -------------------------------------------------------------------------
 
@@ -374,6 +446,45 @@ public class MistralProvider extends AbstractLlmProvider {
             }
         }
 
+    }
+
+    /** Mistral's OCR answer. */
+    @Data @JsonIgnoreProperties(ignoreUnknown = true)
+    static class MistralOcrResponse {
+        private String model;
+        private List<OcrPage> pages;
+        @JsonProperty("usage_info") private UsageInfo usageInfo;
+
+        @Data @JsonIgnoreProperties(ignoreUnknown = true)
+        static class OcrPage {
+            private int index;
+            private String markdown;
+            private List<OcrImage> images;
+            private OcrDimensions dimensions;
+        }
+
+        @Data @JsonIgnoreProperties(ignoreUnknown = true)
+        static class OcrImage {
+            private String id;
+            @JsonProperty("top_left_x") private Integer topLeftX;
+            @JsonProperty("top_left_y") private Integer topLeftY;
+            @JsonProperty("bottom_right_x") private Integer bottomRightX;
+            @JsonProperty("bottom_right_y") private Integer bottomRightY;
+            @JsonProperty("image_base64") private String imageBase64;
+        }
+
+        @Data @JsonIgnoreProperties(ignoreUnknown = true)
+        static class OcrDimensions {
+            private Integer dpi;
+            private Integer height;
+            private Integer width;
+        }
+
+        @Data @JsonIgnoreProperties(ignoreUnknown = true)
+        static class UsageInfo {
+            @JsonProperty("pages_processed") private Integer pagesProcessed;
+            @JsonProperty("doc_size_bytes") private Long docSizeBytes;
+        }
     }
 
     @Data

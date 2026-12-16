@@ -204,6 +204,7 @@ observationRegistry | io.micrometer.observation.SimpleObservationRegistry
 observationRegistryPostProcessor | org.springframework.boot.micrometer.observation.autoconfigure.ObservationRegistryPostProcessor
 observationRestClientCustomizer | org.springframework.boot.restclient.observation.ObservationRestClientCustomizer
 observationRestTemplateCustomizer | org.springframework.boot.restclient.observation.ObservationRestTemplateCustomizer
+ocrController | com.dvarahq.server.v1.OcrController
 openAPIBuilder | org.springdoc.core.service.OpenAPIService
 openApiConfiguration | com.dvarahq.server.config.OpenApiConfiguration
 openApiResource | org.springdoc.webmvc.api.OpenApiWebMvcResource

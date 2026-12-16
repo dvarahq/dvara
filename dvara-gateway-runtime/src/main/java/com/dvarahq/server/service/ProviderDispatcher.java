@@ -610,6 +610,33 @@ public class ProviderDispatcher {
     }
 
     /**
+     * Reads a document on the first provider that serves its model. There is no fallback: another provider's model
+     * reads the document differently, at a different price, which is not a retry of the same call.
+     */
+    public com.dvarahq.core.model.OcrResponse ocr(com.dvarahq.core.model.OcrRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> ProviderOperation.OCR.servedBy(p, request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for OCR model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.mistral.api-key to enable Mistral OCR."));
+        Observation obs = Observation.createNotStarted("gateway.provider.ocr", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.OCR.operationName(), null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            return provider.ocr(request);
+        });
+    }
+
+    /** Whether some configured provider reads documents with {@code model}. */
+    public boolean servesOcr(String model) {
+        return model != null && registry.current().stream().anyMatch(p -> ProviderOperation.OCR.servedBy(p, model));
+    }
+
+    /**
      * Runs a web search on the first provider that serves its model. There is no fallback: another provider's search
      * returns other results at another price, which is not a retry of the same call.
      */

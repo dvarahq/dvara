@@ -164,6 +164,12 @@ gateway key.
   checks as chat, and every title, snippet and answer through the output checks, so a page that carries an injection
   is caught. Results are held to the domain lists, the gateway's own (`dvara.llm-gateway.search.*`) narrowed by the
   call's, and each call is metered as one search.
+- **OCR**: `POST /v1/ocr` on Mistral OCR, in the shape of Mistral's OCR API. A PDF, another document or an image,
+  named by a URL, a `data:` URL or a provider file id, comes back as markdown page by page. The call goes through the
+  same policy and budget checks as chat, the text read through the output checks, and it is metered in pages: the
+  pages a request names are planned before the call. Its audit record carries a SHA-256 of how the document was
+  named, never its text. In `/v1/models`, an OCR model carries `supports_ocr: true`. Structured annotations
+  (`document_annotation_format`, `bbox_annotation_format`) are refused with `400`.
 
 **Operations**
 - **One file**, `gateway.yaml`, with `${VAR}` from the environment, so no secret is written to disk.

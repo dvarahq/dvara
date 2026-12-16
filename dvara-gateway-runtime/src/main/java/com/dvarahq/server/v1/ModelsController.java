@@ -280,6 +280,7 @@ public class ModelsController {
             case TRANSCRIPTION -> builder.supportsTranscription(true);
             case SEARCH -> builder.supportsSearch(true);
             case VIDEO_GENERATION -> builder.supportsVideoGeneration(true);
+            case OCR -> builder.supportsOcr(true);
             case EMBEDDINGS -> { }
         }
     }
