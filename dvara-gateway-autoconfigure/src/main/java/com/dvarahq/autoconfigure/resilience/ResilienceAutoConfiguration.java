@@ -132,7 +132,7 @@ public class ResilienceAutoConfiguration {
      * upstream calls. A cancelled or interrupted call is never retried: its caller has gone.
      */
     static boolean isRetryable(Throwable throwable) {
-        if (isCancellation(throwable)) {
+        if (throwable instanceof ResilientLlmProvider.NotRepeated || isCancellation(throwable)) {
             return false;
         }
         if (throwable instanceof com.dvarahq.core.exception.GatewayException ge) {
@@ -146,6 +146,32 @@ public class ResilienceAutoConfiguration {
         // else failed inside the gateway (reading the answer, a bug), and sending the call again would only
         // pay the provider for the same failure.
         return isUpstreamFault(throwable, true);
+    }
+
+    /**
+     * Whether a failed attempt surely never reached the provider, so sending it again cannot make the provider
+     * do, and bill, the work twice: the connection could not be opened (refused, no route, unknown host, a
+     * connect timeout, a failed TLS handshake), or the provider answered 429 and did nothing. A read timeout or
+     * a 5xx answer may come after the provider did the work, so neither counts.
+     */
+    static boolean neverReachedProvider(Throwable throwable) {
+        for (Throwable t = throwable; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof com.dvarahq.core.exception.GatewayException ge && ge.getUpstreamStatus() != null) {
+                return ge.getUpstreamStatus() == 429;
+            }
+            if (t instanceof org.springframework.web.client.RestClientResponseException response) {
+                return response.getStatusCode().value() == 429;
+            }
+            if (t instanceof java.net.ConnectException
+                    || t instanceof java.net.UnknownHostException
+                    || t instanceof java.net.NoRouteToHostException
+                    || t instanceof java.net.http.HttpConnectTimeoutException
+                    || t instanceof javax.net.ssl.SSLHandshakeException
+                    || t.getClass().getName().equals("org.apache.hc.client5.http.ConnectTimeoutException")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
