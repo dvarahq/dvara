@@ -36,6 +36,7 @@ com.dvarahq.autoconfigure.actuator.ActuatorAuthAutoConfiguration | com.dvarahq.a
 com.dvarahq.autoconfigure.batch.BatchInputFileStoreAutoConfiguration | com.dvarahq.autoconfigure.batch.BatchInputFileStoreAutoConfiguration
 com.dvarahq.autoconfigure.config.bootstrap.BootstrapLoaderAutoConfiguration | com.dvarahq.autoconfigure.config.bootstrap.BootstrapLoaderAutoConfiguration
 com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStoreAutoConfiguration | com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStoreAutoConfiguration
+com.dvarahq.autoconfigure.gemini.GeminiCacheRegistryAutoConfiguration | com.dvarahq.autoconfigure.gemini.GeminiCacheRegistryAutoConfiguration
 com.dvarahq.autoconfigure.resilience.ResilienceAutoConfiguration | com.dvarahq.autoconfigure.resilience.ResilienceAutoConfiguration
 com.dvarahq.autoconfigure.secret.SecretAutoConfiguration | com.dvarahq.autoconfigure.secret.SecretAutoConfiguration
 com.dvarahq.autoconfigure.workspace.WorkspaceLookupScopeAutoConfiguration | com.dvarahq.autoconfigure.workspace.WorkspaceLookupScopeAutoConfiguration
@@ -128,6 +129,7 @@ ignoreGroovyMetaClass | java.lang.Object
 imagesController | com.dvarahq.server.v1.ImagesController
 inMemoryBatchInputFileStore | com.dvarahq.autoconfigure.batch.InMemoryBatchInputFileStore
 inMemoryBatchJobRepository | com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository
+inMemoryGeminiCacheRegistry | com.dvarahq.autoconfigure.gemini.InMemoryGeminiCacheRegistry
 inMemoryTokenUsageRepository | com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository
 inProcessConcurrentStreamLimiter | com.dvarahq.ratelimit.InProcessConcurrentStreamLimiter
 inProcessRateLimiter | com.dvarahq.ratelimit.InProcessRateLimiter
