@@ -58,7 +58,8 @@ import java.util.UUID;
  * {@code server_tool_use}, {@code tool_search_tool_result} and {@code tool_reference} blocks of the search,
  * plain or streamed. Any other server tool, and the {@code mcp_toolset} tool, are refused. What only tunes
  * how Anthropic serves the call — a top-level field the gateway does not model, a block type it does not
- * read, {@code cache_control} — is left out for another provider. A field the gateway knows it cannot govern,
+ * read, {@code cache_control} — is left out for another provider. Claude on Bedrock takes each
+ * {@code cache_control} marker as a {@code cachePoint} at the same place. A field the gateway knows it cannot govern,
  * because the provider would act on it outside the gateway, is refused on every provider with
  * {@code UNSUPPORTED_CAPABILITY}.</p>
  */

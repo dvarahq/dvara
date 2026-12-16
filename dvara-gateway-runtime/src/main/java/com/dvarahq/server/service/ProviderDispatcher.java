@@ -334,7 +334,8 @@ public class ProviderDispatcher {
      * A request only an Anthropic provider can serve is refused on any other, naming the provider: extended
      * thinking changes the answer, so serving it without would serve a different request. What only tunes how
      * Anthropic serves the call — a field the gateway does not model, a block type it does not read,
-     * {@code cache_control}, the beta header — is left out for another provider, logged and counted. A paused
+     * {@code cache_control}, the beta header — is left out for another provider, logged and counted. A provider
+     * that marks its own prompt cache takes the caller's {@code cache_control} markers instead. A paused
      * primary is left to its route's chain, which skips a provider that cannot take the request.
      */
     /**
@@ -367,7 +368,17 @@ public class ProviderDispatcher {
         if (request.getAnthropic() == null) {
             return;
         }
-        List<String> ignored = request.getAnthropic().ignoredByOthers();
+        List<String> ignored = new java.util.ArrayList<>(request.getAnthropic().ignoredByOthers());
+        // A provider with its own prompt cache marker puts one where the caller marked; each marker past the
+        // model's limit is left out and counted.
+        int markers = request.cacheMarkers().size();
+        int placed = markers == 0 ? 0 : selection.provider().takesCacheMarkers(request);
+        if (placed > 0) {
+            ignored.remove("cache_control");
+            for (int i = placed; i < markers; i++) {
+                metrics.recordAnthropicFieldDropped("cache_control");
+            }
+        }
         ignored.forEach(metrics::recordAnthropicFieldDropped);
         if (log.isDebugEnabled() && (!ignored.isEmpty() || request.getAnthropic().beta() != null)) {
             log.debug("Provider [{}] does not speak the Anthropic Messages API; left out for it: {}, beta {}",

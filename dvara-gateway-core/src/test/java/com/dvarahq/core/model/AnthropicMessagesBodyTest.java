@@ -158,4 +158,66 @@ class AnthropicMessagesBodyTest {
                 read.toBuilder().content(List.of(new ContentBlock.TextBlock("joined"))).build()))
                 .as("no longer block for block").isNull();
     }
+
+    // ---- cache markers ----------------------------------------------------------------------------
+
+    static final String MARKED = """
+            {"model": "claude-x", "max_tokens": 100,
+             "tools": [{"name": "read_file", "input_schema": {"type": "object"}},
+                       {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
+                       {"name": "grep", "input_schema": {"type": "object"}, "cache_control": {"type": "ephemeral"}}],
+             "system": [{"type": "text", "text": "One."},
+                        {"type": "text", "text": "Two.", "cache_control": {"type": "ephemeral"}}],
+             "messages": [
+               {"role": "user", "content": [{"type": "text", "text": "Hello", "cache_control": {"type": "ephemeral"}},
+                                            {"type": "text", "text": "Again"}]},
+               {"role": "assistant", "content": [
+                 {"type": "text", "text": "Reading."},
+                 {"type": "tool_use", "id": "t1", "name": "Read", "input": {}, "cache_control": {"type": "ephemeral"}}]},
+               {"role": "user", "content": [
+                 {"type": "tool_result", "tool_use_id": "t1", "content": [
+                   {"type": "text", "text": "line one", "cache_control": {"type": "ephemeral"}}],
+                  "cache_control": {"type": "ephemeral"}},
+                 {"type": "text", "text": "Thanks"},
+                 {"type": "future_block", "cache_control": {"type": "ephemeral"}}]}]}
+            """;
+
+    @Test
+    void eachCacheMarkerIsPlacedInTheTranslation_inTheOrderOfTheBody() {
+        AnthropicMessagesBody body = AnthropicMessagesBody.parse(MARKED.getBytes(StandardCharsets.UTF_8));
+        int end = AnthropicMessagesBody.CacheMarker.END;
+
+        // The view: 0 system, 1 user, 2 assistant, 3 tool result, 4 user "Thanks".
+        assertThat(body.messages()).extracting(MultimodalMessage::getRole)
+                .containsExactly("system", "user", "assistant", "tool", "user");
+        assertThat(body.cacheMarkers()).containsExactly(
+                AnthropicMessagesBody.CacheMarker.afterTool(1),          // grep, the tool search tool not counted
+                AnthropicMessagesBody.CacheMarker.inMessage(0, end),     // after the whole system prompt
+                AnthropicMessagesBody.CacheMarker.inMessage(1, 1),       // after "Hello"
+                AnthropicMessagesBody.CacheMarker.inMessage(2, end),     // a tool call goes last
+                AnthropicMessagesBody.CacheMarker.inMessage(3, end),     // the result and its part: one place
+                AnthropicMessagesBody.CacheMarker.inMessage(4, 1));      // the block left out: after "Thanks"
+        assertThat(body.ignoredByOthers()).contains("cache_control");
+    }
+
+    @Test
+    void aBodyWithoutMarkersHasNone_andTheRequestDropsThemWhenTheConversationChangedShape() {
+        assertThat(AnthropicMessagesBody.parse("""
+                {"model": "claude-x", "max_tokens": 100, "messages": [{"role": "user", "content": "hi"}]}
+                """.getBytes(StandardCharsets.UTF_8)).cacheMarkers()).isEmpty();
+
+        AnthropicMessagesBody body = AnthropicMessagesBody.parse(MARKED.getBytes(StandardCharsets.UTF_8));
+        List<ToolDefinition> tools = List.of(ToolDefinition.builder().name("read_file").build(),
+                ToolDefinition.builder().name("grep").build());
+        ChatRequest request = ChatRequest.builder().model("claude-x").messages(body.messages()).tools(tools)
+                .anthropic(new AnthropicPassthrough(null, null, null, body)).build();
+        assertThat(request.cacheMarkers()).isEqualTo(body.cacheMarkers());
+
+        List<MultimodalMessage> shorter = body.messages().subList(1, body.messages().size());
+        assertThat(request.toBuilder().messages(shorter).build().cacheMarkers()).as("messages removed").isEmpty();
+        assertThat(request.toBuilder().tools(tools.subList(0, 1)).build().cacheMarkers()).as("a tool removed")
+                .isEmpty();
+        assertThat(ChatRequest.builder().model("claude-x").messages(body.messages()).build().cacheMarkers())
+                .as("not a Messages API request").isEmpty();
+    }
 }

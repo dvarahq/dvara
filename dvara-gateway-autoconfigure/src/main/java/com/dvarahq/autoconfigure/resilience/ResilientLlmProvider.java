@@ -302,6 +302,11 @@ public class ResilientLlmProvider implements LlmProvider {
         return delegate.canDisableParallelToolCalls();
     }
 
+    @Override
+    public int takesCacheMarkers(ChatRequest request) {
+        return delegate.takesCacheMarkers(request);
+    }
+
     /** A count calls no model, but it is still a call to the provider, so it is held to the same limits. */
     @Override
     public java.util.OptionalInt countInputTokens(ChatRequest request) {
