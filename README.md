@@ -326,6 +326,28 @@ batch shape: the output file holds the requests that succeeded, with their usage
   that runs several instances can register its own `BatchInputFileStore` bean that they share. A `custom_id` must be
   1 to 64 letters, digits, `_` or `-`.
 
+Gemini's explicit context caches work through the gateway's Gemini API, at
+`/v1/gemini/v1beta/cachedContents`. Gemini 3.x and 2.5 models offer them; Gemini 4 models cache on their own, and
+the usage shows those reads already.
+
+- **Create** a cache through the gateway. Its system instruction, contents and tools get the same policy, PII and
+  guardrail checks as a `generateContent` request. Content a check refuses gets the same error, and no cache is
+  made. Content a check changes, such as redacted PII, is cached as changed. A cache too small for Google gets
+  Google's own error.
+- **Use** it by naming it in `cachedContent`. The gateway allows that only when the same API key created the cache
+  through the gateway, the cache has not expired, and the request is for the cache's model. Any other cache is
+  refused with `400`, because the gateway never checked what it holds.
+- **Get, list, change the expiry (`ttl` or `expireTime`) and delete** a cache. A key sees only its own caches; any
+  other cache is not found. A list comes back in one page.
+- **Usage**: creating a cache is metered as input tokens of its model, from the count Google gives. A request that
+  uses the cache shows the tokens read from it in `cachedContentTokenCount`. Google also charges for each hour a
+  cache is kept; the gateway does not meter that, so delete a cache when it is no longer needed.
+- Only on Gemini's API (`GEMINI_API_KEY`). A model that routes to Vertex AI or another provider is refused.
+- The gateway remembers which key made each cache in memory, up to 100,000 caches
+  (`dvara.llm-gateway.gemini.cached-contents.max-entries`). It works with one gateway instance, and a restart
+  forgets the caches made before it. An application that runs several instances can register its own
+  `GeminiCacheRegistry` bean that they share.
+
 Embedding hosts serve `/v1/embeddings` only, and a chat call routed to one is refused. Ask for a model by its own
 name or with the type as a prefix. They embed text only. Nomic is asked to embed for `search_document`, its own
 default, since an OpenAI-shaped request cannot name a task:

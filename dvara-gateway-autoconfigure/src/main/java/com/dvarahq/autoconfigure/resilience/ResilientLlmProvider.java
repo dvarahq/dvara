@@ -357,6 +357,34 @@ public class ResilientLlmProvider implements LlmProvider {
         return delegate.getFileContent(fileId);
     }
 
+    // Gemini context caches, plainly as well: creating one is not idempotent (a retry makes a second cache,
+    // stored and billed by the hour), and the gateway records each cache it creates.
+
+    @Override
+    public boolean servesGeminiCachedContent() {
+        return delegate.servesGeminiCachedContent();
+    }
+
+    @Override
+    public String createCachedContent(String bodyJson) {
+        return delegate.createCachedContent(bodyJson);
+    }
+
+    @Override
+    public String getCachedContent(String name) {
+        return delegate.getCachedContent(name);
+    }
+
+    @Override
+    public String updateCachedContent(String name, String bodyJson, String updateMask) {
+        return delegate.updateCachedContent(name, bodyJson, updateMask);
+    }
+
+    @Override
+    public void deleteCachedContent(String name) {
+        delegate.deleteCachedContent(name);
+    }
+
     public LlmProvider getDelegate() {
         return delegate;
     }

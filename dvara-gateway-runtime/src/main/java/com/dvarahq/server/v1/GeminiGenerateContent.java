@@ -62,9 +62,11 @@ import java.util.Map;
  *   <li>a built-in tool Google runs itself ({@code googleSearch}, {@code urlContext}, {@code codeExecution},
  *       {@code googleSearchRetrieval} and the like): what it fetches or runs never passes the gateway's
  *       checks;</li>
- *   <li>{@code cachedContent}, which is content stored at Google that the gateway never sees;</li>
  *   <li>more than one candidate, since only the first is read.</li>
  * </ul>
+ *
+ * <p>A {@code cachedContent} names content stored at Google. The controller lets a request name one only when
+ * the same API key created it through the gateway, which checked its content then ({@link GeminiCachedContents}).</p>
  */
 public final class GeminiGenerateContent {
 
@@ -127,10 +129,6 @@ public final class GeminiGenerateContent {
             throw unsupported("Built-in tools that Google runs itself are not supported on this gateway, because "
                     + "what they fetch or run is never checked: " + String.join(", ", body.googleTools())
                     + ". Send function declarations only. " + CLI_EXCLUDE);
-        }
-        if (raw.hasNonNull("cachedContent")) {
-            throw unsupported("cachedContent is not supported on this gateway: it names content stored at Google, "
-                    + "which the gateway never sees and so cannot check.");
         }
         JsonNode candidates = raw.path("generationConfig").path("candidateCount");
         if (candidates.isNumber() && candidates.asInt() > 1) {

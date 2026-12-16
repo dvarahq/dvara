@@ -188,6 +188,7 @@ public class ProviderDispatcher {
         Refusal refusal = primaryRefusal(req, selection);
         checkAnthropicOnly(req, selection);
         checkResponsesApiOnly(req, selection);
+        checkGeminiCache(req, selection);
         recordIntelligentRoutingMetric(routingCtx);
         setProviderAttribute(primary.name());
         setServedModelAttribute(req.getModel());
@@ -265,6 +266,7 @@ public class ProviderDispatcher {
         Refusal refusal = primaryRefusal(req, selection);
         checkAnthropicOnly(req, selection);
         checkResponsesApiOnly(req, selection);
+        checkGeminiCache(req, selection);
         recordIntelligentRoutingMetric(routingCtx);
         setProviderAttribute(primary.name());
         setServedModelAttribute(req.getModel());
@@ -322,6 +324,7 @@ public class ProviderDispatcher {
         }
         checkAnthropicOnly(req, selection);
         checkResponsesApiOnly(req, selection);
+        checkGeminiCache(req, selection);
         setProviderAttribute(selection.provider().name());
         setServedModelAttribute(req.getModel());
         if (selection.unavailable() != null) {
@@ -352,6 +355,70 @@ public class ProviderDispatcher {
                 + selection.provider().name() + ", which has no Responses API to send it to as it came, and it "
                 + "carries what the gateway cannot translate: " + String.join("; ", request.getResponsesApiOnly())
                 + ". Route the model to OpenAI or Azure OpenAI, or send the request without it.");
+    }
+
+    /**
+     * A request that names a Gemini context cache is refused on a provider that does not serve Gemini's caches,
+     * naming the provider: the cache holds part of the request, at Google, so any other provider would answer
+     * without it. A paused primary is left to its route's chain, which skips such a provider.
+     */
+    private void checkGeminiCache(ChatRequest request, Selection selection) {
+        if (selection.unavailable() != null || !request.namesGeminiCache()
+                || selection.provider().servesGeminiCachedContent()) {
+            return;
+        }
+        throw new GatewayException("UNSUPPORTED_CAPABILITY", "This request routes to provider "
+                + selection.provider().name() + ", which does not serve Gemini's context caches, and it names "
+                + "one (cachedContent). Route the model to Gemini's API, or send the request without the cache.");
+    }
+
+    /** Where a Gemini context cache is created: the provider routing picks for its model, and the model it is sent. */
+    public record GeminiCacheTarget(LlmProvider provider, String model) {}
+
+    /**
+     * The provider and model a Gemini context cache for {@code request}'s model is created on, routed exactly as a
+     * call to that model would be, so a later call that names the cache reaches the same provider. There is no
+     * fallback: a cache lives with the provider, and the credential, that created it.
+     *
+     * @throws GatewayException {@code UNSUPPORTED_CAPABILITY} when routing picks a provider that does not serve
+     *                          Gemini's context caches; the routing refusal when the provider is paused
+     */
+    public GeminiCacheTarget geminiCacheTarget(ChatRequest request) {
+        RequestContext routingCtx = RequestContext.builder().build();
+        Selection selection = selectChat(request, routingCtx);
+        ChatRequest req = applyResolvedModel(request, routingCtx);
+        if (selection.unavailable() != null) {
+            throw selection.unavailable();
+        }
+        Refusal refusal = primaryRefusal(req, selection);
+        if (refusal != null) {
+            refusal.report(req, selection.provider().name());
+            throw refusal.error();
+        }
+        LlmProvider provider = selection.provider();
+        if (!provider.servesGeminiCachedContent()) {
+            throw new GatewayException("UNSUPPORTED_CAPABILITY", "Model " + request.getModel() + " routes to "
+                    + "provider " + provider.name() + ", which does not serve Gemini's context caches. Context "
+                    + "caches are served on Gemini's API (Google AI) only, not on Vertex AI or another provider.");
+        }
+        setProviderAttribute(provider.name());
+        setServedModelAttribute(req.getModel());
+        return new GeminiCacheTarget(provider, req.getModel());
+    }
+
+    /**
+     * The provider a Gemini context cache was created on, by name.
+     *
+     * @throws GatewayException {@code NO_PROVIDER} when that provider is no longer configured
+     */
+    public LlmProvider geminiCacheProvider(String name) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> p.name().equals(name) && p.servesGeminiCachedContent())
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "The provider that holds this context cache is no longer configured: " + name));
+        setProviderAttribute(provider.name());
+        return provider;
     }
 
     private void checkAnthropicOnly(ChatRequest request, Selection selection) {
@@ -997,6 +1064,7 @@ public class ProviderDispatcher {
             if (capabilityFilter(List.of(provider), mapped).isEmpty()
                     || (carriesImage(mapped) && !provider.capabilities().supportsVision())
                     || (mapped.needsAnthropic() && !provider.speaksAnthropicMessages())
+                    || (mapped.namesGeminiCache() && !provider.servesGeminiCachedContent())
                     || (mapped.getResponsesApiOnly() != null && !mapped.getResponsesApiOnly().isEmpty()
                             && !provider.takesResponsesApi())) {
                 capabilityMismatch = true;
@@ -1100,6 +1168,9 @@ public class ProviderDispatcher {
         List<LlmProvider> capableFallbacks = capabilityFilter(fallbacks, request);
         if (request.needsAnthropic()) {
             capableFallbacks = capableFallbacks.stream().filter(LlmProvider::speaksAnthropicMessages).toList();
+        }
+        if (request.namesGeminiCache()) {
+            capableFallbacks = capableFallbacks.stream().filter(LlmProvider::servesGeminiCachedContent).toList();
         }
 
         if (capableFallbacks.isEmpty() && !fallbacks.isEmpty() && hasResponseFormatRequirement(request)) {
