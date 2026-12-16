@@ -19,6 +19,7 @@ import com.dvarahq.core.batch.BatchInputFileStore;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureOrder;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.convert.DurationStyle;
 import org.springframework.context.annotation.Bean;
@@ -33,12 +34,16 @@ import org.springframework.util.unit.DataSize;
  * <p>Runs last ({@link AutoConfigureOrder} at lowest precedence), so a store another auto-configuration registers,
  * one shared by several instances say, is seen and this one stands down.
  *
+ * <p>Only where the Batch API is served: an application that embeds the engines without the request path has no
+ * file upload, so nothing would put a file here.
+ *
  * <p>The limits: {@code dvara.llm-gateway.batch.input-files.max-file-size} (50MB),
  * {@code dvara.llm-gateway.batch.input-files.max-total-size} (1GB) and
  * {@code dvara.llm-gateway.batch.input-files.time-to-live} (24h).
  */
 @AutoConfiguration
 @AutoConfigureOrder(Ordered.LOWEST_PRECEDENCE)
+@ConditionalOnClass(name = "com.dvarahq.server.service.BatchExecutionService")
 public class BatchInputFileStoreAutoConfiguration {
 
     @Bean

@@ -33,6 +33,7 @@ com.dvarahq.autoconfigure.ProviderAutoConfiguration | com.dvarahq.autoconfigure.
 com.dvarahq.autoconfigure.RegionAutoConfiguration | com.dvarahq.autoconfigure.RegionAutoConfiguration
 com.dvarahq.autoconfigure.RoutingAutoConfiguration | com.dvarahq.autoconfigure.RoutingAutoConfiguration
 com.dvarahq.autoconfigure.actuator.ActuatorAuthAutoConfiguration | com.dvarahq.autoconfigure.actuator.ActuatorAuthAutoConfiguration
+com.dvarahq.autoconfigure.batch.BatchInputFileStoreAutoConfiguration | com.dvarahq.autoconfigure.batch.BatchInputFileStoreAutoConfiguration
 com.dvarahq.autoconfigure.config.bootstrap.BootstrapLoaderAutoConfiguration | com.dvarahq.autoconfigure.config.bootstrap.BootstrapLoaderAutoConfiguration
 com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStoreAutoConfiguration | com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStoreAutoConfiguration
 com.dvarahq.autoconfigure.resilience.ResilienceAutoConfiguration | com.dvarahq.autoconfigure.resilience.ResilienceAutoConfiguration
@@ -125,6 +126,7 @@ httpRequestHandlerAdapter | org.springframework.web.servlet.mvc.HttpRequestHandl
 httpServiceClientProperties | org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties
 ignoreGroovyMetaClass | java.lang.Object
 imagesController | com.dvarahq.server.v1.ImagesController
+inMemoryBatchInputFileStore | com.dvarahq.autoconfigure.batch.InMemoryBatchInputFileStore
 inMemoryBatchJobRepository | com.dvarahq.autoconfigure.batch.InMemoryBatchJobRepository
 inMemoryTokenUsageRepository | com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository
 inProcessConcurrentStreamLimiter | com.dvarahq.ratelimit.InProcessConcurrentStreamLimiter
