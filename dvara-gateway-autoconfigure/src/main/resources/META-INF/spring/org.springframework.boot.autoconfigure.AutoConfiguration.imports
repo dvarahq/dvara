@@ -10,3 +10,4 @@ com.dvarahq.autoconfigure.workspace.WorkspaceLookupScopeAutoConfiguration
 com.dvarahq.autoconfigure.actuator.ActuatorAuthAutoConfiguration
 com.dvarahq.autoconfigure.cache.InMemoryResponseCacheAutoConfiguration
 com.dvarahq.autoconfigure.config.bootstrap.BootstrapLoaderAutoConfiguration
+com.dvarahq.autoconfigure.batch.BatchInputFileStoreAutoConfiguration
