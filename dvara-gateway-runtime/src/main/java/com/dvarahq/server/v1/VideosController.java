@@ -49,7 +49,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.io.IOException;
@@ -134,20 +133,15 @@ public class VideosController {
             throw new GatewayException("INVALID_REQUEST", "prompt is required");
         }
         String model = blankToNull(multipart.getParameter("model"));
-        MultipartFile file = multipart.getFile("input_reference");
+        UploadParts.Upload file = UploadParts.first(multipart, "input_reference");
         VideoRequest.InputReference reference = null;
-        if (file != null && !file.isEmpty()) {
-            byte[] bytes;
-            try {
-                bytes = file.getBytes();
-            } catch (IOException e) {
-                throw new GatewayException("INVALID_REQUEST", "the uploaded input_reference could not be read");
-            }
+        if (file != null && file.bytes().length > 0) {
+            byte[] bytes = file.bytes();
             String type = imageType(bytes);
             if (type == null) {
                 throw new GatewayException("INVALID_REQUEST", "input_reference must be a PNG, JPEG or WebP image");
             }
-            reference = new VideoRequest.InputReference(bytes, file.getOriginalFilename(), type);
+            reference = new VideoRequest.InputReference(bytes, file.filename(), type);
         }
         VideoRequest request = VideoRequest.builder()
                 .model(model == null ? DEFAULT_MODEL : model)

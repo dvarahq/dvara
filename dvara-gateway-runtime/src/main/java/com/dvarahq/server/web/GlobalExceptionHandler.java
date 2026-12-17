@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -421,6 +423,32 @@ public class GlobalExceptionHandler {
         String traceId = response.getHeader(TraceIdFilter.HEADER);
         return ErrorResponse.of("Required parameter '" + ex.getParameterName() + "' is missing",
                 "invalid_request_error", "missing_parameter", traceId);
+    }
+
+    /**
+     * A required multipart part is missing. A client mistake, so a {@code 400} naming the part rather than the
+     * catch-all's {@code 500}.
+     */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMissingPart(MissingServletRequestPartException ex,
+                                           HttpServletResponse response) {
+        String traceId = response.getHeader(TraceIdFilter.HEADER);
+        return ErrorResponse.of("Required part '" + ex.getRequestPartName() + "' is not present",
+                "invalid_request_error", "missing_parameter", traceId);
+    }
+
+    /**
+     * A multipart body that cannot be parsed: no boundary, a truncated part, a broken header. Also a client
+     * mistake, so a {@code 400}. An oversized upload is the subclass {@link MaxUploadSizeExceededException} and
+     * keeps its own {@code 413}, since Spring picks the closest match.
+     */
+    @ExceptionHandler(MultipartException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMalformedMultipart(MultipartException ex, HttpServletResponse response) {
+        String traceId = response.getHeader(TraceIdFilter.HEADER);
+        return ErrorResponse.of("The multipart request could not be read",
+                "invalid_request_error", "invalid_multipart", traceId);
     }
 
     /**

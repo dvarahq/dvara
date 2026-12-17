@@ -19,6 +19,10 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    # A multipart part sent without a file name, as OpenAI's SDKs send bytes, counts as form data, which
+    # Tomcat caps at 2MB by default. Allow such an upload the same size as a file.
+    max-http-form-post-size: ${DVARA_BATCH_MAX_FILE_SIZE:100MB}
 
 management:
   endpoints:

@@ -15,6 +15,7 @@
  */
 package com.dvarahq.server.v1;
 
+import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.server.service.BatchExecutionService;
 import com.dvarahq.server.web.ApiKeyAuthFilter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,9 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 /**
  * OpenAI-compatible Files endpoint for the Batch API surface. Governed passthrough: the
@@ -39,12 +38,16 @@ import java.io.IOException;
  * verbatim.
  *
  * <p>Size is capped by {@code spring.servlet.multipart.max-file-size} (100 MB); an oversized upload
- * is turned into a clean {@code 413} rather than Tomcat's bare error.</p>
+ * is turned into a clean {@code 413} rather than Tomcat's bare error. A {@code file} part without a file name is
+ * still the upload; one with no {@code file} part at all is a {@code 400}.</p>
  */
 @RestController
 @RequestMapping("/v1")
 @Tag(name = "Batch", description = "Batch API — file upload + jobs")
 public class FileController {
+
+    static final String DEFAULT_BATCH_NAME = "upload.jsonl";
+    static final String DEFAULT_NAME = "file";
 
     private final BatchExecutionService batchService;
 
@@ -56,17 +59,32 @@ public class FileController {
     @Operation(summary = "Upload a batch input file",
                description = "Uploads a JSONL file to the provider's Files API. Governed: PII-scanned before forwarding, and, in a build that checks models, refused if a line names a model that is not allowed.")
     public ResponseEntity<String> uploadFile(
-            @RequestParam("file") MultipartFile file,
+            MultipartHttpServletRequest multipart,
             @RequestParam(value = "purpose", defaultValue = "batch") String purpose,
-            @RequestParam(value = "provider", required = false) String provider,
-            HttpServletRequest httpRequest) throws IOException {
+            @RequestParam(value = "provider", required = false) String provider) {
 
-        String workspaceId = ApiKeyAuthFilter.requiredWorkspaceId(httpRequest);
-        String apiKeyId = ApiKeyAuthFilter.requiredApiKeyId(httpRequest);
-        String raw = batchService.uploadFile(file.getBytes(), file.getOriginalFilename(), purpose, workspaceId,
+        UploadParts.Upload file = UploadParts.first(multipart, "file");
+        if (file == null) {
+            throw new GatewayException("INVALID_REQUEST", "Required part 'file' is not present");
+        }
+        String workspaceId = ApiKeyAuthFilter.requiredWorkspaceId(multipart);
+        String apiKeyId = ApiKeyAuthFilter.requiredApiKeyId(multipart);
+        String raw = batchService.uploadFile(file.bytes(), filename(file, purpose), purpose, workspaceId,
                 apiKeyId, provider);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(raw);
     }
+
+    /**
+     * The name the file is stored under. A part sent without a file name, as OpenAI's SDKs send bytes, gets a
+     * default: {@value #DEFAULT_BATCH_NAME} for a batch input, {@value #DEFAULT_NAME} otherwise.
+     */
+    static String filename(UploadParts.Upload file, String purpose) {
+        if (file.filename() != null && !file.filename().isBlank()) {
+            return file.filename();
+        }
+        return "batch".equals(purpose) ? DEFAULT_BATCH_NAME : DEFAULT_NAME;
+    }
+
     @GetMapping(value = "/files/{fileId}/content")
     @Operation(summary = "Download a batch file",
                description = "The raw content of a file one of this workspace's batches produced or was submitted "

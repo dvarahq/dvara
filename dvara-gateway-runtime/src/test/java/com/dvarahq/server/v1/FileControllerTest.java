@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -33,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -98,5 +100,45 @@ class FileControllerTest {
                 .andExpect(jsonPath("$.error.model").value("x"))
                 .andExpect(jsonPath("$.error.line").value(2))
                 .andExpect(jsonPath("$.error.custom_id").value("r2"));
+    }
+
+    @Test
+    void aFilePartWithNoFileName_isTheUpload_storedUnderTheDefaultBatchName() throws Exception {
+        // OpenAI's SDKs send bytes as a part with no filename, which Spring does not treat as a file.
+        byte[] content = "{\"custom_id\":\"1\"}\n".getBytes(StandardCharsets.UTF_8);
+        when(batchService.uploadFile(any(), eq("upload.jsonl"), eq("batch"), any(), any(), any()))
+                .thenReturn("{\"id\":\"file_2\",\"object\":\"file\",\"filename\":\"upload.jsonl\"}");
+
+        mockMvc.perform(multipart("/v1/files")
+                        .part(new MockPart("file", null, content))
+                        .param("purpose", "batch"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("file_2"))
+                .andExpect(jsonPath("$.filename").value("upload.jsonl"));
+
+        verify(batchService).uploadFile(eq(content), eq("upload.jsonl"), eq("batch"), eq(TestApiKey.WORKSPACE),
+                eq(TestApiKey.ID), any());
+    }
+
+    @Test
+    void aFilePartWithNoFileName_forAnotherPurpose_isStoredAsFile() throws Exception {
+        when(batchService.uploadFile(any(), any(), any(), any(), any(), any())).thenReturn("{\"id\":\"file_3\"}");
+
+        mockMvc.perform(multipart("/v1/files")
+                        .part(new MockPart("file", null, "x".getBytes(StandardCharsets.UTF_8)))
+                        .param("purpose", "assistants"))
+                .andExpect(status().isOk());
+
+        verify(batchService).uploadFile(any(), eq("file"), eq("assistants"), any(), any(), any());
+    }
+
+    @Test
+    void noFilePart_is400NamingThePart_andNothingIsStored() throws Exception {
+        mockMvc.perform(multipart("/v1/files").param("purpose", "batch"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.type").value("invalid_request_error"))
+                .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("'file'")));
+
+        verifyNoInteractions(batchService);
     }
 }

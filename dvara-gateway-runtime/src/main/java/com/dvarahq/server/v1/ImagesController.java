@@ -43,10 +43,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
-import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -259,18 +257,13 @@ public class ImagesController {
      */
     static List<ImageRequest.ImageFile> files(MultipartHttpServletRequest multipart, String name) {
         List<ImageRequest.ImageFile> out = new ArrayList<>();
-        for (MultipartFile file : multipart.getFiles(name)) {
-            byte[] bytes;
-            try {
-                bytes = file.getBytes();
-            } catch (IOException e) {
-                throw new GatewayException("INVALID_REQUEST", "the uploaded " + name + " could not be read");
-            }
+        for (UploadParts.Upload file : UploadParts.all(multipart, name)) {
+            byte[] bytes = file.bytes();
             String type = imageType(bytes);
             if (type == null) {
                 throw new GatewayException("INVALID_REQUEST", name + " must be a PNG, JPEG or WebP image");
             }
-            out.add(new ImageRequest.ImageFile(bytes, file.getOriginalFilename(), type));
+            out.add(new ImageRequest.ImageFile(bytes, file.filename(), type));
         }
         return out;
     }
