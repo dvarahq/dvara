@@ -316,6 +316,9 @@ Batches to Anthropic and Gemini use the OpenAI Batch API too (`/v1/files`, then 
 input file must be a `/v1/chat/completions` request. When more than one batch provider is configured, add
 `?provider=anthropic` or `?provider=gemini` to the upload and to the batch request. Results come back in the OpenAI
 batch shape: the output file holds the requests that succeeded, with their usage, and the error file holds the rest.
+An upload whose `file` part has no file name, as OpenAI's SDKs send bytes, is still accepted. It is stored as
+`upload.jsonl` for `purpose=batch` and as `file` otherwise. An upload with no `file` part gets a `400`. The audio,
+image and video uploads accept a part with no file name too.
 
 - **Gemini** runs a batch on one model, so every line of a file must name the same model. The file goes to Gemini's
   File API. Gemini does not give an input file back.

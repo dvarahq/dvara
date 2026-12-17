@@ -39,10 +39,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -230,23 +228,18 @@ public class AudioTranscriptionsController {
 
     /** The one file under {@code file}, which must be audio by its bytes. */
     static TranscriptionRequest.AudioFile audio(MultipartHttpServletRequest multipart) {
-        List<MultipartFile> files = multipart.getFiles("file");
+        List<UploadParts.Upload> files = UploadParts.all(multipart, "file");
         if (files.size() != 1) {
             throw new GatewayException("INVALID_REQUEST", "exactly one file is required");
         }
-        MultipartFile file = files.getFirst();
-        byte[] bytes;
-        try {
-            bytes = file.getBytes();
-        } catch (IOException e) {
-            throw new GatewayException("INVALID_REQUEST", "the uploaded file could not be read");
-        }
+        UploadParts.Upload file = files.getFirst();
+        byte[] bytes = file.bytes();
         String type = AudioFiles.mediaType(bytes);
         if (type == null) {
             throw new GatewayException("INVALID_REQUEST",
                     "file must be audio: MP3, MP4 or M4A, WAV, WebM, Ogg or FLAC");
         }
-        return new TranscriptionRequest.AudioFile(bytes, file.getOriginalFilename(), type);
+        return new TranscriptionRequest.AudioFile(bytes, file.filename(), type);
     }
 
     private static Double temperature(String value) {

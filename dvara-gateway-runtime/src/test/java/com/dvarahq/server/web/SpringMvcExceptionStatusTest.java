@@ -22,9 +22,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MultipartFile;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -49,6 +54,15 @@ class SpringMvcExceptionStatusTest {
 
         @PostMapping(value = "/probe/write", consumes = MediaType.APPLICATION_JSON_VALUE)
         String write(@RequestParam("required") String required) { return required; }
+
+        @PostMapping(value = "/probe/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        String upload(@RequestPart("file") MultipartFile file) { return file.getName(); }
+
+        @PostMapping("/probe/broken-multipart")
+        String brokenMultipart() { throw new MultipartException("Failed to parse multipart servlet request"); }
+
+        @PostMapping("/probe/too-large")
+        String tooLarge() { throw new MaxUploadSizeExceededException(1); }
     }
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new Probe())
@@ -91,6 +105,32 @@ class SpringMvcExceptionStatusTest {
                 // Naming the parameter is the entire value of a 400 here.
                 .andExpect(jsonPath("$.error.message").value(
                         org.hamcrest.Matchers.containsString("required")));
+    }
+
+    @Test
+    void aMissingMultipartPartIs400NamingThePart() throws Exception {
+        mvc.perform(multipart("/probe/upload").param("purpose", "batch"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.type").value("invalid_request_error"))
+                .andExpect(jsonPath("$.error.code").value("missing_parameter"))
+                .andExpect(jsonPath("$.error.message").value(
+                        org.hamcrest.Matchers.containsString("'file'")));
+    }
+
+    @Test
+    void aMultipartBodyThatCannotBeReadIs400() throws Exception {
+        mvc.perform(post("/probe/broken-multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.type").value("invalid_request_error"))
+                .andExpect(jsonPath("$.error.code").value("invalid_multipart"));
+    }
+
+    @Test
+    void anOversizedUploadKeepsIts413() throws Exception {
+        // The size exception is a MultipartException too; the closer handler must still win.
+        mvc.perform(post("/probe/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.error.code").value("file_too_large"));
     }
 
     @Test

@@ -34,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -208,6 +209,22 @@ class AudioTranscriptionsControllerTest {
         verify(chatExecutionService).persistTranscriptionUsage(any(), any(), usage.capture());
         assertThat(usage.getValue().getTotalTokens()).isEqualTo(59);
         verify(rateLimiter).reconcileTokens(any(), anyInt(), eq(59), anyLong());
+    }
+
+    @Test
+    void anAudioPartWithNoFileName_isStillTheFile() throws Exception {
+        // OpenAI's SDKs send bytes this way; Spring alone would not see the part as a file.
+        when(dispatcher.transcribe(any())).thenReturn(TranscriptionResponse.builder().text("hi").build());
+
+        mockMvc.perform(multipart("/v1/audio/transcriptions")
+                        .part(new MockPart("file", null, WAV)).param("model", "whisper-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("hi"));
+
+        ArgumentCaptor<TranscriptionRequest> sent = ArgumentCaptor.forClass(TranscriptionRequest.class);
+        verify(dispatcher).transcribe(sent.capture());
+        assertThat(sent.getValue().getAudio().bytes()).isEqualTo(WAV);
+        assertThat(sent.getValue().getAudio().filename()).isNull();
     }
 
     @Test
