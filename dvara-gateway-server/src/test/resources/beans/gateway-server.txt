@@ -500,6 +500,7 @@ workspaceStatusFilter | com.dvarahq.server.filter.WorkspaceStatusFilter
 yamlApiKeyRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlApiKeyRepository
 yamlConfigStore | com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStore
 yamlOutputSchemaRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlOutputSchemaRepository
+yamlPoliciesCompile | org.springframework.beans.factory.SmartInitializingSingleton
 yamlPolicyRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlPolicyRepository
 yamlPromptTemplateRepository | com.dvarahq.autoconfigure.config.yaml.repo.YamlPromptTemplateRepository
 yamlRoutePublisher | com.dvarahq.autoconfigure.config.yaml.repo.YamlRoutePublisher

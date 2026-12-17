@@ -45,6 +45,18 @@ rules:
 Which conditions compile depends on the distribution. A condition the running build cannot compile is refused
 when the policy is saved or loaded, never ignored.
 
+A field a condition does not take is refused too. `max_tokens: {max: 1000}` instead of `limit: 1000` would
+otherwise check nothing. The message names the policy, the rule, the condition, the field, and the fields the
+condition takes:
+
+```
+Policy 'output-ceiling', rule 'max-reply': the condition 'max_tokens' has no field 'max' (line 6, column 18).
+The fields it takes: limit.
+```
+
+A policy that is refused does not load. Policies that did load keep applying. A policy in `gateway.yaml` that is
+refused stops the gateway at startup, as any other mistake in the file does.
+
 ## Keys reserved for later versions
 
 `extension`, `extensions`, `protocol_version`, `retention`, `retention_floor`, `residency_mode`, `fail_mode`,

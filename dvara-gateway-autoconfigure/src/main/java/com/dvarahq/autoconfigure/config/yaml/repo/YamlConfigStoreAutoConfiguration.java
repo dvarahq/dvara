@@ -25,6 +25,9 @@ import com.dvarahq.autoconfigure.metering.InMemoryTokenUsageRepository;
 import com.dvarahq.core.batch.BatchJobRepository;
 import com.dvarahq.core.guardrail.OutputSchemaRepository;
 import com.dvarahq.core.metering.TokenUsageRepository;
+import com.dvarahq.core.exception.GatewayException;
+import com.dvarahq.core.policy.Policy;
+import com.dvarahq.core.policy.PolicyEngine;
 import com.dvarahq.core.policy.PolicyRepository;
 import com.dvarahq.core.prompt.PromptTemplateRepository;
 import com.dvarahq.core.routing.CanaryMetricsCollector;
@@ -43,6 +46,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -127,6 +131,39 @@ public class YamlConfigStoreAutoConfiguration {
                         + "run a distribution of this gateway that has a budget module.", unread);
             }
         };
+    }
+
+    /**
+     * Refuses the boot when a policy in the file does not compile, as for any other mistake in the file. A policy
+     * that loaded with an error would only be logged and skipped, and the gateway would serve without it. Run once
+     * every bean exists, so the engine and every condition compiler a module contributes are there.
+     */
+    @Bean
+    public SmartInitializingSingleton yamlPoliciesCompile(YamlConfigStore store,
+                                                          ObjectProvider<PolicyEngine> engines) {
+        return () -> {
+            PolicyEngine engine = engines.getIfUnique();
+            if (engine == null) {
+                return;
+            }
+            List<String> errors = policyErrors(store.policies(), engine);
+            if (!errors.isEmpty()) {
+                throw new IllegalStateException("gateway.yaml is not valid:\n  - " + String.join("\n  - ", errors));
+            }
+        };
+    }
+
+    /** One message for each policy the engine refuses, naming the policy. */
+    static List<String> policyErrors(List<Policy> policies, PolicyEngine engine) {
+        List<String> errors = new ArrayList<>();
+        for (Policy policy : policies) {
+            try {
+                engine.validateDsl(policy.getDsl());
+            } catch (GatewayException e) {
+                errors.add("policy '" + policy.getId() + "' does not compile: " + e.getMessage());
+            }
+        }
+        return errors;
     }
 
     /** The sections in {@code declared} that no reader names, in the order they were declared. */
