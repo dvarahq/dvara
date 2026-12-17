@@ -543,6 +543,31 @@ class DefaultPolicyEngineTest {
     }
 
     @Test
+    void rebuildIndex_aConditionFieldTheConditionDoesNotTake_skipsThatPolicyAndKeepsTheOthers() {
+        String misspelt = """
+                rules:
+                  - id: max-reply
+                    conditions:
+                      max_tokens:
+                        max: 1000
+                    action: DENY
+                """;
+        when(policyRepository.findAll()).thenReturn(List.of(
+                buildPolicy("good", "workspace-1", PolicyStatus.ACTIVE, VALID_DENY_DSL),
+                buildPolicy("output-ceiling", "workspace-1", PolicyStatus.ACTIVE, misspelt)));
+
+        engine.rebuildIndex();
+
+        assertThat(engine.getCompilationFailures()).containsOnlyKeys("output-ceiling");
+        assertThat(engine.getCompilationFailures().get("output-ceiling"))
+                .startsWith("Policy 'output-ceiling', rule 'max-reply': the condition 'max_tokens' has no field 'max'");
+        PolicyContext ctx = new PolicyContext("workspace-1", null, null, Map.of());
+        assertThat(engine.evaluate(ctx, ChatRequest.builder().model("gpt-4o").build()).allowed())
+                .as("the policy loaded before it still applies")
+                .isFalse();
+    }
+
+    @Test
     void rebuildIndex_brokenPolicyIsReportedRatherThanSwallowed() {
         when(policyRepository.findAll()).thenReturn(List.of(
                 buildPolicy("broken", "workspace-1", PolicyStatus.ACTIVE, UNCOMPILABLE_DSL),

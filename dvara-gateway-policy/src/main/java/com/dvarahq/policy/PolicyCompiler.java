@@ -96,7 +96,7 @@ public class PolicyCompiler {
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory());
 
     public CompiledPolicy compile(Policy policy) {
-        PolicyDsl dsl = parseDsl(policy.getDsl());
+        PolicyDsl dsl = parseDsl(policy.getDsl(), policy.getId());
         List<CompiledRule> rules = compileRules(dsl);
         return new CompiledPolicy(policy.getId(), policy.getWorkspaceId(), policy.getStatus(), rules);
     }
@@ -114,6 +114,11 @@ public class PolicyCompiler {
      * second parser would drift on exactly the malformed input where it matters most.</p>
      */
     public PolicyDsl parseDsl(String dslString) {
+        return parseDsl(dslString, null);
+    }
+
+    /** As {@link #parseDsl(String)}, naming the policy in an error when its id is known. */
+    private PolicyDsl parseDsl(String dslString, String policyId) {
         try {
             PolicyDsl dsl = yamlMapper.readValue(dslString, PolicyDsl.class);
             requireSupportedVersion(dsl);
@@ -131,6 +136,10 @@ public class PolicyCompiler {
                         + "DSL and cannot be used in version " + SUPPORTED_VERSION + locationSuffix(e) + ".", e);
             }
             String hint = hintForUnknownKey(key);
+            String inCondition = unknownKeyInConditions(e, dslString, policyId);
+            if (inCondition != null) {
+                throw new PolicyCompilationException(inCondition + (hint == null ? "" : " " + hint), e);
+            }
             throw new PolicyCompilationException(
                     "Unknown key '" + key + "' in policy DSL"
                             + locationSuffix(e) + "."
@@ -186,6 +195,68 @@ public class PolicyCompiler {
             case "rule" -> "Did you mean `rules:` (plural)?";
             default -> null;
         };
+    }
+
+    /**
+     * The message for an unknown key inside a rule's {@code conditions:} block, or null when the key is elsewhere.
+     *
+     * <p>It names the policy (when known), the rule, the condition, the unknown field and the fields the condition
+     * takes. The fields come from the DSL class Jackson was reading, so a new condition, or a new field on one, is
+     * covered without a list kept here.
+     */
+    private String unknownKeyInConditions(UnrecognizedPropertyException e, String dslString, String policyId) {
+        List<JsonMappingException.Reference> path = e.getPath();
+        int ruleIndex = -1;
+        int conditionsAt = -1;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            if (ruleIndex < 0 && "rules".equals(path.get(i).getFieldName()) && path.get(i + 1).getIndex() >= 0) {
+                ruleIndex = path.get(i + 1).getIndex();
+            } else if (ruleIndex >= 0 && "conditions".equals(path.get(i).getFieldName())) {
+                conditionsAt = i;
+                break;
+            }
+        }
+        if (conditionsAt < 0 || conditionsAt + 1 >= path.size()) {
+            return null;
+        }
+        String rule = ruleLabel(dslString, ruleIndex);
+        String subject = (policyId == null ? "Rule " : "Policy '" + policyId + "', rule ") + rule;
+        String known = String.join(", ", e.getKnownPropertyIds() == null ? List.of()
+                : e.getKnownPropertyIds().stream().map(String::valueOf).sorted().toList());
+        String condition = path.get(conditionsAt + 1).getFieldName();
+        if (conditionsAt + 2 == path.size()) {
+            return subject + " has no condition '" + condition + "'" + locationSuffix(e)
+                    + ". Conditions are: " + known + ".";
+        }
+        // The field, relative to the condition: `max`, or `rules[0].nam` inside mcp_arg.
+        StringBuilder field = new StringBuilder();
+        String at = "";
+        for (int i = conditionsAt + 2; i < path.size(); i++) {
+            JsonMappingException.Reference ref = path.get(i);
+            if (ref.getFieldName() != null) {
+                if (i == path.size() - 1) {
+                    at = field.toString();
+                }
+                field.append(field.isEmpty() ? "" : ".").append(ref.getFieldName());
+            } else if (ref.getIndex() >= 0) {
+                field.append('[').append(ref.getIndex()).append(']');
+            }
+        }
+        return subject + ": the condition '" + condition + "' has no field '" + field + "'" + locationSuffix(e)
+                + ". The fields it takes" + (at.isEmpty() ? "" : " in '" + at + "'") + ": " + known + ".";
+    }
+
+    /** {@code 'id'} of the rule at this index, or its position when it has no id. */
+    private String ruleLabel(String dslString, int ruleIndex) {
+        try {
+            String id = yamlMapper.readTree(dslString).path("rules").path(ruleIndex).path("id").asText(null);
+            if (id != null && !id.isBlank()) {
+                return "'" + id + "'";
+            }
+        } catch (Exception ignored) {
+            // The YAML was read once already, up to the unknown key; fall back to the position.
+        }
+        return "rules[" + ruleIndex + "]";
     }
 
     private static String locationSuffix(JsonMappingException e) {
