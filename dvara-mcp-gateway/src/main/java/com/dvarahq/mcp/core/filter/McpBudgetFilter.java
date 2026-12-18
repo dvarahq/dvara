@@ -29,7 +29,8 @@ import java.util.Map;
 /**
  * MCP filter (order 450) that enforces budget caps before policy evaluation.
  * Stores {@link BudgetCheckResult} on the {@link McpRequest#getBudgetResult()} field
- * for downstream access by the controller.
+ * for downstream access by the controller. With no {@link BudgetEnforcer}, as on a gateway that runs alone with
+ * no budget source, there is no cap to enforce and every call passes.
  */
 public class McpBudgetFilter implements McpFilter {
 
@@ -37,12 +38,16 @@ public class McpBudgetFilter implements McpFilter {
 
     private final BudgetEnforcer budgetEnforcer;
 
+    /** @param budgetEnforcer the caps to enforce, or {@code null} when there are none */
     public McpBudgetFilter(BudgetEnforcer budgetEnforcer) {
         this.budgetEnforcer = budgetEnforcer;
     }
 
     @Override
     public McpResponse filter(McpRequest request, McpFilterChain chain) {
+        if (budgetEnforcer == null) {
+            return chain.doFilter(request);
+        }
         String workspaceId = request.getWorkspaceId();
         // The key's ID. checkBudget's second argument is an apiKeyId — it reaches
         // findEnabledByApiKeyId, and budget caps store the id — so passing the raw key here matched
