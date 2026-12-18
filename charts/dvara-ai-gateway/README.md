@@ -24,7 +24,7 @@ no licence, no database and no control plane.
 1. Make an API key. The command prints a `gw_...` key for your callers and a `sha256:...` hash for the gateway:
 
    ```bash
-   docker run --rm ghcr.io/dvarahq/dvara-gateway-oss:1.35.0 --generate-key --name app --workspace default
+   docker run --rm ghcr.io/dvarahq/dvara-ai-gateway:1.44.0 --generate-key --name app --workspace default
    ```
 
 2. Install the chart with the hash:
@@ -55,6 +55,14 @@ The default `gateway.yaml` uses the built-in mock provider, so the call above an
 | `secrets.values` | Environment variables the chart keeps in a Secret: `DVARA_API_KEY_HASH`, provider keys such as `OPENAI_API_KEY`, and `DVARA_ACTUATOR_METRICS_API_KEY`. |
 | `secrets.existingSecret` | Use your own Secret instead. Every key in it becomes an environment variable. |
 | `image.repository`, `image.tag` | The image. The tag defaults to the chart's `appVersion`. |
+| `replicaCount` | The number of gateway pods when autoscaling is off. |
+| `extraEnv` | More environment variables for the gateway container, as a list of `name` and `value`. |
+| `service.type`, `service.port`, `service.annotations` | The Service in front of the pods. |
+| `resources` | CPU and memory requests and limits. |
+| `probes.readiness`, `probes.liveness` | The readiness and liveness probes. |
+| `serviceAccount.create`, `serviceAccount.name`, `serviceAccount.annotations` | The pod's service account. |
+| `podSecurityContext`, `securityContext` | The pod's and the container's security settings. They run as a non-root user with a read-only root file system. |
+| `podAnnotations`, `podLabels`, `nodeSelector`, `tolerations`, `affinity` | Where and how the pods are scheduled. |
 | `jvmOptions` | JVM flags, such as the heap, passed in `JDK_JAVA_OPTIONS`. |
 | `autoscaling.*` | A HorizontalPodAutoscaler on CPU. |
 | `ingress.*` | An Ingress. |

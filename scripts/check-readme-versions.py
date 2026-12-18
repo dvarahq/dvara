@@ -35,12 +35,13 @@ import sys
 # build pass is how a guard starts rotting.
 ALLOW: set[tuple[str, int, str]] = set()
 
-# The root README and the two starter READMEs all quote a version. The starters were left out
-# once, and they still named 1.8.2 after 1.9.0 shipped.
+# The root README, the two starter READMEs and the Helm chart's README all quote a version. The starters
+# were left out once, and they still named 1.8.2 after 1.9.0 shipped; the chart's named 1.35.0 at 1.44.0.
 READMES = (
     "README.md",
     "dvara-spring-boot-starter/README.md",
     "dvara-spring-boot-starter-gateway/README.md",
+    "charts/dvara-ai-gateway/README.md",
 )
 
 
