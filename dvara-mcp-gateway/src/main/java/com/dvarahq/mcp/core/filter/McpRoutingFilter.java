@@ -95,6 +95,13 @@ public class McpRoutingFilter implements McpFilter {
             request.setPolicyDecision("DENY");
             return com.dvarahq.mcp.core.upstream.StdioSwitch.refusal(server);
         }
+        String unpinned = nativeConnector != null ? nativeConnector.refusesUnpinned(server) : null;
+        if (unpinned != null) {
+            // The workspace refuses servers that are not pinned, and this one is not. Nothing is started or
+            // connected to; the call's audit event and tool-call row record the gateway's decision, DENY.
+            request.setPolicyDecision("DENY");
+            return com.dvarahq.mcp.core.upstream.UnpinnedServerRefusal.response(server, unpinned);
+        }
         McpUpstreamConnector connector = connectorFor(server);
         // The call reaches its upstream here; the cap filter counts it only once this is marked.
         com.dvarahq.gateway.core.tier.GovernedCallAdmission.reached();

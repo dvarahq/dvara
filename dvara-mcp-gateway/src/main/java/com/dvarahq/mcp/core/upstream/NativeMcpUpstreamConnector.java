@@ -251,6 +251,7 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
                     .build();
         }
         try {
+            refuseIfUnpinned(server);
             String op = request.getOperation();
             // A server that speaks 2026-07-28 is called on it, with no handshake. Anything else is called on
             // the revision its initialize agrees, through the SDK, as before.
@@ -336,6 +337,10 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
             McpServerNotPinned notPinned = McpServerNotPinned.find(e);
             if (notPinned != null) {
                 return notPinnedResponse(server, notPinned, latencyMs);   // nothing was started
+            }
+            UnpinnedServerRefusal.Refused unpinnedRefused = UnpinnedServerRefusal.Refused.find(e);
+            if (unpinnedRefused != null) {
+                return UnpinnedServerRefusal.response(server, unpinnedRefused.reason());   // nothing was started
             }
             ResponseTooLargeException tooLarge = ResponseTooLargeException.find(e);
             if (tooLarge != null) {
@@ -865,6 +870,7 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
 
     private McpClientTransport buildTransport(McpServer server, String credential, ResponseLimits limits,
                                                      java.util.function.Consumer<ResponseTooLargeException> onRefusal) {
+        refuseIfUnpinned(server);
         McpTransport transport = server.getTransport() != null ? server.getTransport() : McpTransport.STREAMABLE_HTTP;
         // A SigV4 server's every request is signed by the HTTP client below, last; one that cannot be signed
         // opens no session.
@@ -918,6 +924,7 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
     private java.net.http.HttpClient.Builder limitedClient(McpServer server, ResponseLimits limits,
             java.util.function.Consumer<ResponseTooLargeException> onRefusal,
             com.dvarahq.gateway.core.aws.UpstreamSigV4Signer signer) {
+        refuseIfUnpinned(server);
         return ResponseLimitedHttpClient.builder(clients.builder(tlsKeyPin(server), signer), limits, onRefusal);
     }
 
@@ -999,6 +1006,31 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
         this.pinMismatchListener = listener;
     }
 
+    /** Refuses a server that is not pinned where its workspace asks; absent, none is refused for that. */
+    private volatile UnpinnedServerRefusal unpinnedRefusal;
+
+    public void setUnpinnedRefusal(UnpinnedServerRefusal unpinnedRefusal) {
+        this.unpinnedRefusal = unpinnedRefusal;
+    }
+
+    /**
+     * Refuses before a process starts or a connection opens. Asked where a call begins, where a session's transport
+     * is built, where a STDIO process's parameters are built and where an HTTP client is built, so a call, a tool
+     * list, a probe and a sync on either revision all ask.
+     */
+    private void refuseIfUnpinned(McpServer server) {
+        String unpinned = refusesUnpinned(server);
+        if (unpinned != null) {
+            throw new UnpinnedServerRefusal.Refused(server, unpinned);
+        }
+    }
+
+    /** Why the server is refused as not pinned, or null; the routing step and the tool sync ask before they reach it. */
+    public String refusesUnpinned(McpServer server) {
+        UnpinnedServerRefusal refusal = unpinnedRefusal;
+        return refusal != null ? refusal.refuses(server) : null;
+    }
+
     /** Told of each start refused because a script or an executable has no pin yet, on the gateway. */
     private volatile java.util.function.BiConsumer<McpServer, McpServerNotPinned> notPinnedListener;
 
@@ -1070,6 +1102,7 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
             throw new StdioSwitch.StdioDisabled(server.getServerId());
         }
         checkStdioPin(server);   // every process start, on both revisions, comes through here
+        refuseIfUnpinned(server);
         ServerParameters.Builder b = ServerParameters.builder(server.getCommand());
         if (server.getArgs() != null) {
             b.args(server.getArgs());
