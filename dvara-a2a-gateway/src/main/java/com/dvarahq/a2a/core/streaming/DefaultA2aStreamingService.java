@@ -45,6 +45,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Instant;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -452,7 +453,7 @@ public class DefaultA2aStreamingService implements A2aStreamingService {
                         "A2A agent not found: " + request.getTargetAgentId()));
         if (agent.getStatus() != A2aAgentStatus.ACTIVE) {
             throw new GatewayException("A2A_AGENT_UNAVAILABLE",
-                    "A2A agent is " + agent.getStatus().name().toLowerCase() + ": " + request.getTargetAgentId());
+                    "A2A agent is " + agent.getStatus().name().toLowerCase(Locale.ROOT) + ": " + request.getTargetAgentId());
         }
         // A runtime the gateway fronts answers message/send only; nothing is sent to it from here.
         if (com.dvarahq.a2a.core.runtime.A2aRuntimes.fronted(agent)) {

@@ -243,7 +243,7 @@ public class A2aExceptionHandler {
 
     static String ensureA2aPrefix(String code) {
         if (code == null) return "a2a_unknown_error";
-        if (code.toLowerCase().startsWith("a2a_")) return code;
+        if (code.toLowerCase(java.util.Locale.ROOT).startsWith("a2a_")) return code;
         return "a2a_" + code;
     }
     /**

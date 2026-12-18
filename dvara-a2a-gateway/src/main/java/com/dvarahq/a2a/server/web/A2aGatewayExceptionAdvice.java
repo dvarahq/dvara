@@ -17,6 +17,7 @@ package com.dvarahq.a2a.server.web;
 
 import com.dvarahq.core.exception.GatewayException;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -59,7 +60,7 @@ public class A2aGatewayExceptionAdvice {
                                                                       HttpServletResponse response) {
         String traceId = response.getHeader(A2aTraceIdFilter.HEADER);
         HttpStatus status = A2aExceptionHandler.mapStatus(ex.getCode());
-        String errorCode = A2aExceptionHandler.ensureA2aPrefix(ex.getCode()).toLowerCase();
+        String errorCode = A2aExceptionHandler.ensureA2aPrefix(ex.getCode()).toLowerCase(Locale.ROOT);
         // For the plane's access log and request metric.
         A2aExceptionHandler.noteErrorCode(errorCode);
 
