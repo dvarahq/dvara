@@ -58,17 +58,16 @@ import java.util.List;
  * the single thing the guard exists to prevent. The detection half was closed first; the refusal half
  * had never worked.
  *
- * <p>{@code BundleReadinessGuard} hit precisely this and its javadoc records the whole diagnosis,
- * including that correcting it from a listener on Boot's <em>second</em> event fails too: that
- * correction is published inside Boot's own dispatch, so {@code ApplicationAvailabilityBean} records
- * it first and Boot's {@code ACCEPTING_TRAFFIC} last. The fix there, and here, is a health indicator
- * in the readiness group, evaluated per probe.
+ * <p>Correcting it from a listener on Boot's <em>second</em> event fails too: that correction is
+ * published inside Boot's own dispatch, so {@code ApplicationAvailabilityBean} records it first and
+ * Boot's {@code ACCEPTING_TRAFFIC} last. The fix is a health indicator in the readiness group,
+ * evaluated per probe.
  *
- * <p><b>Why the tests stayed green.</b> {@code HealthShowDetailsStartupGuardTest} drives a real
- * context, calls this listener and asserts a recorder saw {@code REFUSING_TRAFFIC} — which it does.
- * What no test reproduced was Boot's next statement, or the probe. A test of a mechanism is not a
- * test of the system it sits in; {@code HealthShowDetailsIndicatorTest} now asserts the answer the
- * kubelet actually gets.
+ * <p><b>Why the tests stayed green.</b> A test that drives a real context, calls this listener and
+ * asserts a recorder saw {@code REFUSING_TRAFFIC} passes. What it does not reproduce is Boot's next
+ * statement, or the probe. A test of a mechanism is not a test of the system it sits in; the test
+ * that counts asserts the answer the kubelet actually gets. This repository has no test of this
+ * class or of {@link HealthShowDetailsIndicator} yet.
  *
  * <p><b>What remains here is the log line, and it earns its place.</b> The indicator explains itself
  * only to whoever queries the probe; this states the cause once, at startup, in the place an

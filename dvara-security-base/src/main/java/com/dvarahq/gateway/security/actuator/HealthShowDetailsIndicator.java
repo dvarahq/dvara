@@ -39,9 +39,8 @@ import java.util.List;
  * readiness responses, never once not-200, while {@code GET /actuator/health} returned every
  * component's details to a caller with no credentials.
  *
- * <p><b>This is the same correction {@code BundleReadinessIndicator} needed for the same cause.</b>
- * That class's javadoc records both failed attempts — the listener, and then a listener on Boot's
- * <em>second</em> event, which loses because the correction is published inside Boot's own dispatch
+ * <p><b>Correcting it from a listener fails twice.</b> First the listener itself, and then a listener on
+ * Boot's <em>second</em> event, which loses because the correction is published inside Boot's own dispatch
  * and Boot's {@code ACCEPTING_TRAFFIC} is recorded last. What works is a health indicator in the
  * readiness group, evaluated per probe rather than once at startup. A probe cannot be overwritten by
  * a later instruction because there is no later instruction: it is asked, and it answers.

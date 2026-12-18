@@ -31,7 +31,7 @@ import java.util.Map;
  *
  * <p>The group's membership is configured in each application's YAML — the gateway's readiness group
  * is {@code readinessState,gatewayReadiness} — and that file must not have to name an indicator this
- * module provides. So the module adds itself, the same way {@code BundleReadinessGroup} does: the
+ * module provides. So the module adds itself: the
  * readiness group is wrapped so it also counts this indicator as a member, and every other group is
  * handed back untouched.
  *

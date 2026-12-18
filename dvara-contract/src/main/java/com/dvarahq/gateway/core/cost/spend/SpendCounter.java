@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * The fleet-visible, approximate spend tally budget enforcement reads on the request path.
  *
- * <p><b>Why this exists at all.</b> Until now {@code AccumulatedSpendEnforcer} derived spend from
+ * <p><b>Why this exists at all.</b> Until now budget enforcement derived spend from
  * {@code cost_records} through {@code SpendAggregateRepository} — the durable ledger itself, read
  * synchronously. Once another change moves the ledger write onto the asynchronous shipped path, that read is
  * gone: the pod has no database, and the dollars it just spent are sitting in its own local spool.

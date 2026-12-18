@@ -744,7 +744,7 @@ public class A2aGatewayAutoConfiguration {
     /**
      * A peer's reply is scanned for prompt injection with the MCP plane's detector; order 505. Taken through a
      * provider, not a condition: a condition on the detector bean is decided before the open core defines it, and the
-     * scan would be left out with nothing said (A2aInjectionFilterWiringTest).
+     * scan would be left out with nothing said.
      */
     @Bean
     public A2aFilter a2aInjectionFilter(org.springframework.beans.factory.ObjectProvider<
