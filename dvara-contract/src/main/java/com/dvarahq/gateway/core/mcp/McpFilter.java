@@ -22,4 +22,25 @@ public interface McpFilter {
     default int order() {
         return 0;
     }
+
+    /**
+     * Whether this filter also checks a tool call that a model asked for while answering a server's sampling
+     * request. Such a call is never sent by the gateway (the server runs it), so it passes only the filters that
+     * say yes here, with {@link McpRequest#getSampledToolCheck()} set to {@link McpRequest#SAMPLED_TOOL_CALL}, and
+     * stops before anything that would reach a server. A filter that says yes must refuse, rewrite the arguments
+     * or pass the call on; it must not hold it for later or send it anywhere. False by default.
+     */
+    default boolean checksSampledToolCalls() {
+        return false;
+    }
+
+    /**
+     * Whether this filter also checks a tool that a server offers a model in a sampling request, before any model
+     * call: is it a tool of that server which the caller may call. There are no arguments yet, so only a check
+     * that needs none says yes. Such a check has {@link McpRequest#getSampledToolCheck()} set to
+     * {@link McpRequest#SAMPLED_TOOL_OFFER}. False by default.
+     */
+    default boolean checksSampledToolOffers() {
+        return false;
+    }
 }

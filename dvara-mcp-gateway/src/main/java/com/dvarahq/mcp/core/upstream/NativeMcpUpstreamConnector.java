@@ -1694,8 +1694,10 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
      * its surface can carry a round trip back. "Servers MUST NOT send an inputRequests that the client has not
      * declared support for", so a server is never invited to ask for what the caller cannot answer. {@code sampling}
      * is declared, as an empty object, only when the gateway itself answers sampling on this call through the LLM plane
-     * ({@link McpRequest#isSamplingByGateway()}), never because the caller declared it; {@code sampling.tools}
-     * and {@code sampling.context} never are, so a server must not ask for tool use or other servers' context.
+     * ({@link McpRequest#isSamplingByGateway()}), never because the caller declared it. {@code sampling.tools} is
+     * declared only when the workspace also lets the model use the server's tools
+     * ({@link McpRequest#isSamplingToolsByGateway()}); {@code sampling.context} never is, so a server must not ask
+     * for other servers' context.
      */
     static Map<String, Object> clientCapabilities(McpRequest request) {
         Map<String, Object> capabilities = new java.util.LinkedHashMap<>();
@@ -1707,7 +1709,7 @@ public class NativeMcpUpstreamConnector implements McpUpstreamConnector {
             }
         }
         if (request.isSamplingByGateway()) {
-            capabilities.put("sampling", Map.of());
+            capabilities.put("sampling", request.isSamplingToolsByGateway() ? Map.of("tools", Map.of()) : Map.of());
         }
         // The extensions negotiated for this call, each with the settings the caller sent.
         if (request.getNegotiatedExtensions() != null && !request.getNegotiatedExtensions().isEmpty()

@@ -26,7 +26,7 @@ import lombok.ToString;
 import java.util.Map;
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class McpRequest {
@@ -251,6 +251,25 @@ public class McpRequest {
      * then declares the {@code sampling} capability to the server. False by default: sampling is refused.
      */
     private boolean samplingByGateway;
+
+    /**
+     * Whether the gateway also lets the model use the server's tools when it answers this call's sampling requests.
+     * Set by {@code McpInputRequestFilter} when the workspace allows it; the upstream connector then declares
+     * {@code sampling.tools} to the server. False by default: a sampling request with tools is refused.
+     */
+    private boolean samplingToolsByGateway;
+
+    /** {@link #getSampledToolCheck()} for a tool a server offers a model in sampling, checked before the model call. */
+    public static final String SAMPLED_TOOL_OFFER = "offer";
+    /** {@link #getSampledToolCheck()} for a tool call a model asked for in sampling, checked before the server sees it. */
+    public static final String SAMPLED_TOOL_CALL = "call";
+
+    /**
+     * Null for a call a client made. {@value #SAMPLED_TOOL_OFFER} or {@value #SAMPLED_TOOL_CALL} when this request is
+     * the gateway checking a tool in a sampling exchange: it passes only the filters that check such tools
+     * ({@link McpFilter#checksSampledToolOffers()}, {@link McpFilter#checksSampledToolCalls()}) and is never sent.
+     */
+    private String sampledToolCheck;
 
     /**
      * What the MCP client said about itself on this request: the protocol revision (the

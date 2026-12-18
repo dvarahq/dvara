@@ -144,6 +144,12 @@ public class McpPolicyFilter implements McpFilter {
         return 500;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     /** The rule name the approval gate records for a hold a policy rule asked for. */
     public static final String POLICY_HOLD_PREFIX = "policy:";
 

@@ -118,6 +118,12 @@ public class LoopbackSamplingExecutor implements McpSamplingExecutor {
         if (call.stop() != null && !call.stop().isEmpty()) {
             body.put("stop", call.stop());
         }
+        if (!call.tools().isEmpty()) {
+            body.put("tools", call.tools());
+            if (call.toolChoice() != null) {
+                body.put("tool_choice", call.toolChoice());
+            }
+        }
         body.put("stream", false);
         body.put("metadata", withTags(call.metadata(), request));
         // The tool call's end user, as the chat request's user field, so the model call a server asked for is
@@ -173,17 +179,80 @@ public class LoopbackSamplingExecutor implements McpSamplingExecutor {
         Map<?, ?> choice = answer != null && answer.get("choices") instanceof List<?> choices && !choices.isEmpty()
                 && choices.get(0) instanceof Map<?, ?> c ? c : null;
         Map<?, ?> message = choice != null && choice.get("message") instanceof Map<?, ?> m ? m : null;
-        if (message == null || !(message.get("content") instanceof String text)) {
+        List<Map<String, Object>> toolUses = message != null ? toolUses(message.get("tool_calls")) : null;
+        if (message != null && message.get("tool_calls") instanceof List<?> calls && !calls.isEmpty()
+                && toolUses == null) {
+            return Outcome.failed(502, UNREACHABLE,
+                    "The model asked for a tool call whose arguments are not a JSON object.");
+        }
+        String text = message != null && message.get("content") instanceof String t ? t : null;
+        if (message == null || (text == null && (toolUses == null || toolUses.isEmpty()))) {
             return Outcome.failed(502, UNREACHABLE, "The LLM plane's answer had no text to return to the server.");
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("role", "assistant");
-        result.put("content", Map.of("type", "text", "text", text));
+        if (toolUses != null && !toolUses.isEmpty()) {
+            // "content: SamplingContent | SamplingContent[]": the model's text, if any, then each tool call.
+            List<Map<String, Object>> blocks = new java.util.ArrayList<>();
+            if (text != null && !text.isEmpty()) {
+                blocks.add(Map.of("type", "text", "text", text));
+            }
+            blocks.addAll(toolUses);
+            result.put("content", blocks);
+        } else {
+            result.put("content", Map.of("type", "text", "text", text));
+        }
         result.put("model", answer.get("model") instanceof String m ? m : "");
         result.put("stopReason", stopReason(choice.get("finish_reason")));
         Integer tokens = answer.get("usage") instanceof Map<?, ?> usage && usage.get("total_tokens") instanceof Number n
                 ? n.intValue() : null;
         return new Outcome(status, result, null, null, tokens);
+    }
+
+    /**
+     * A chat completion's {@code tool_calls} as sampling {@code tool_use} blocks ({@code id}, {@code name},
+     * {@code input}); empty when there are none, null when one is not well formed (no id or name, or arguments that are
+     * not a JSON object).
+     */
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> toolUses(Object toolCalls) {
+        if (!(toolCalls instanceof List<?> calls) || calls.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> blocks = new java.util.ArrayList<>();
+        for (Object c : calls) {
+            if (!(c instanceof Map<?, ?> call) || !(call.get("id") instanceof String id)
+                    || !(call.get("function") instanceof Map<?, ?> function)
+                    || !(function.get("name") instanceof String name)) {
+                return null;
+            }
+            Map<String, Object> input;
+            Object arguments = function.get("arguments");
+            if (arguments == null || (arguments instanceof String a && a.isBlank())) {
+                input = new LinkedHashMap<>();
+            } else if (arguments instanceof String a) {
+                try {
+                    Object parsed = json.readValue(a, Object.class);
+                    if (!(parsed instanceof Map<?, ?>)) {
+                        return null;
+                    }
+                    input = (Map<String, Object>) parsed;
+                } catch (IOException | RuntimeException e) {
+                    return null;
+                }
+            } else if (arguments instanceof Map<?, ?> m) {
+                input = (Map<String, Object>) m;
+            } else {
+                return null;
+            }
+            Map<String, Object> block = new LinkedHashMap<>();
+            block.put("type", "tool_use");
+            block.put("id", id);
+            block.put("name", name);
+            block.put("input", input);
+            blocks.add(block);
+        }
+        return blocks;
     }
 
     /** A chat completion's {@code finish_reason} as a sampling {@code stopReason}. */
@@ -194,6 +263,7 @@ public class LoopbackSamplingExecutor implements McpSamplingExecutor {
         return switch (reason) {
             case "stop" -> "endTurn";
             case "length" -> "maxTokens";
+            case "tool_calls" -> "toolUse";
             // The spec allows other values: "implementations MAY provide their own arbitrary values".
             default -> reason;
         };
