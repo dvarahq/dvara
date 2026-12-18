@@ -3,25 +3,12 @@
 Thank you for your interest. This document says what to expect before you spend
 time on a change.
 
-## Sign your commits: the Developer Certificate of Origin
+## Licence
 
-**Contributions are accepted under Apache-2.0 and the
-[Developer Certificate of Origin 1.1](https://developercertificate.org/).** There
-is no agreement to sign and nothing to do in advance.
-
-Each commit carries a sign-off line with your name and email:
-
-```
-Signed-off-by: Your Name <you@example.com>
-```
-
-`git commit -s` adds it. To add it to commits you have already made, run
-`git rebase --signoff main`. By adding it you certify what the DCO says: that you
-wrote the change, or have the right to submit it under this project's licence.
-A check on every pull request refuses a commit without the line.
-
-You keep your copyright. Apache-2.0 section 5 already licenses anything you
-submit for inclusion; the sign-off records that you were entitled to submit it.
+**Contributions are accepted under Apache-2.0.** There is no agreement to sign
+and nothing to add to your commits. Apache-2.0 section 5 licenses anything you
+submit for inclusion, and you keep your copyright. Submit only work you wrote or
+have the right to share under this licence.
 
 ## Before you open a pull request
 
@@ -115,9 +102,6 @@ repository root. The others are inline in gate.yml and run only there.
     ```bash
     python3 scripts/check-headers.py
     ```
-
-11. **Every commit is signed off.** On a pull request, each commit that is not a merge needs a
-    `Signed-off-by: Name <email>` line (see above).
 
 The gate also runs the tests of its own scripts, which prove that each check can fail:
 
