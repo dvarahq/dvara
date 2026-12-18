@@ -26,7 +26,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * A2A filter (order 900) that enforces the session kill-switch and records each hop into
- * the session tracker (after the connector returns). Mirrors {@code McpSessionRecordingFilter}.
+ * the session tracker (after the connector returns). Mirrors the MCP plane's session recording filter, which is in
+ * the session recording add-on, mcp-gateway-recording, and not in this repository.
  */
 public class A2aSessionRecordingFilter implements A2aFilter {
 

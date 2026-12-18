@@ -113,7 +113,7 @@ public class ActuatorSecurityAutoConfiguration {
      * <p>A health indicator rather than the availability event the guard publishes, because Boot
      * publishes {@code ACCEPTING_TRAFFIC} on the instruction after {@code ApplicationReadyEvent}
      * and overwrites any refusal raised from a listener — so the guard logged and the pod served.
-     * Same correction, and same reasoning, as {@code BundleReadinessIndicator}.
+     * {@link HealthShowDetailsIndicator} records the whole diagnosis.
      *
      * <p>Nested and conditional on the actuator being present: this module does not require it, and
      * the security chain above must keep working on an application that has no actuator at all.

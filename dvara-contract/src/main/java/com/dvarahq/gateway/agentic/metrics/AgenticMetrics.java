@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
  * agent is the failure mode.</p>
  *
  * <p><b>Why a shared class rather than an increment at each site.</b> A session kill is raised from
- * three places — the auto-kill in {@code McpLoopDetectionFilter}, the control plane, and the workspace pages — and
+ * three places — the auto-kill after a detected loop (in this repository, {@code McpTaskFilter}), the control plane,
+ * and the workspace pages — and
  * a metric name copied into three files is a name that drifts in two of them. The whole defect this
  * fixes is a symbol that exists in the docs and nowhere else; three literals would be the same
  * failure waiting to happen.</p>
@@ -38,9 +39,10 @@ import org.slf4j.LoggerFactory;
  * <p><b>Why the kill counter is not on {@code McpSessionTracker.killSession}</b>, which looks like
  * the obvious single choke point: its signature is {@code killSession(String sessionId)} and carries
  * no workspace, so it cannot produce the documented label; recovering one is impossible on a
- * decoupled pod, where {@code DenyListMcpSessionTracker.getSession} throws by design; and there are
+ * decoupled pod, where the deny-list session tracker's {@code getSession} throws by design; and there are
  * two implementations, so "one place" was always two. The three call sites all hold a workspace
- * already. {@code DenyListMcpSessionTracker} is deliberately <b>not</b> instrumented — a kill there
+ * already. The deny-list tracker, which is not in this repository, is deliberately <b>not</b>
+ * instrumented — a kill there
  * is explicitly not a kill (it warns that nothing was persisted and that a fleet-wide kill must come
  * from the control plane), so counting it would report kills that did not happen.</p>
  */

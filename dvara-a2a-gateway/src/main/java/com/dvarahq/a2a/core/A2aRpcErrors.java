@@ -103,8 +103,8 @@ public final class A2aRpcErrors {
     }
 
     /**
-     * Every refusal code the plane emits, with its status and JSON-RPC code. {@code A2aRpcErrorsGuardTest} fails when
-     * a code appears in the plane's sources and not here (or in its list of codes that are not refusals). The status
+     * Every refusal code the plane emits, with its status and JSON-RPC code. Nothing checks that a new code is added
+     * here: a code missing from this table is answered with 502, as {@code A2aRpcErrorsTest} shows. The status
      * is the one a {@code GatewayException} with that code is answered with; a refusal the chain returns keeps the
      * status it was built with.
      */

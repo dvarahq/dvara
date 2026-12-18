@@ -19,8 +19,8 @@ package com.dvarahq.gateway.core.cost;
  * Budget enforcement interface. Checks whether a request from the given workspace/API key
  * is within budget constraints.
  *
- * <p>There is no default and no override. {@code AccumulatedSpendEnforcer} is the only
- * implementation — soft and hard limits, with spend caching and alert deduplication.
+ * <p>There is no default and no override. The implementation comes from a module that provides a
+ * {@code BudgetEnforcer} bean; this repository ships none.
  *
  * <p>It used to be an interface in the open core with an always-allow implementation behind it,
  * which in the code is indistinguishable from a cap that was checked and not exceeded. The whole

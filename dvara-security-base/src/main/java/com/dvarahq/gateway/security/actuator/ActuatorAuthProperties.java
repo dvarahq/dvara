@@ -34,12 +34,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       endpoints.</li>
  * </ul>
  *
- * <p><b>Legacy alias.</b> {@link #apiKey} was previously exposed as
- * {@code gateway.control-plane.api-key} ({@code GATEWAY_CONTROL_PLANE_API_KEY}).
- * The legacy property still binds for one release as a fallback —
- * see {@link ActuatorSecurityAutoConfiguration#actuatorBearerFilter}
- * which reads it directly from the Environment when the new property
- * is blank. Removed in 1.1.0-GA.
+ * <p>The old {@code gateway.control-plane.api-key} no longer works;
+ * {@code DVARA_ACTUATOR_API_KEY} is the only name.
  *
  * <p>Both values are shared secrets the operator generates externally
  * (e.g. {@code openssl rand -base64 32}) and sets identically on the
