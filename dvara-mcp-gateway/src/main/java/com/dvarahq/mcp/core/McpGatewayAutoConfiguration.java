@@ -254,8 +254,8 @@ public class McpGatewayAutoConfiguration {
     }
 
     @Bean
-    public McpBudgetFilter mcpBudgetFilter(BudgetEnforcer budgetEnforcer) {
-        return new McpBudgetFilter(budgetEnforcer);
+    public McpBudgetFilter mcpBudgetFilter(ObjectProvider<BudgetEnforcer> budgetEnforcer) {
+        return new McpBudgetFilter(budgetEnforcer.getIfAvailable());
     }
 
     /**

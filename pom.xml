@@ -209,6 +209,7 @@
                                         <include>com.dvarahq:dvara-contract</include>
                                         <include>com.dvarahq:dvara-mcp-base</include>
                                         <include>com.dvarahq:dvara-mcp-gateway</include>
+                                        <include>com.dvarahq:dvara-a2a-gateway</include>
                                         <include>com.dvarahq:dvara-common</include>
                                         <include>com.dvarahq:dvara-security-base</include>
                                         <include>com.dvarahq:dvara-policy-base</include>
