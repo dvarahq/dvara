@@ -73,6 +73,94 @@ Requires **JDK 25** and Maven 3.9+ (or the bundled `./mvnw`).
   false without it, or another dependency that supplies it anyway. The repository's
   checks fail without that comment, and it is the one comment a pom must keep.
 
+## Checks your pull request must pass
+
+The `gate` workflow (`.github/workflows/gate.yml`) runs on every push and pull request. Each
+check below must pass. Where a script runs the check, the command runs it the same way at the
+repository root. The others are inline in gate.yml and run only there.
+
+1. **Only grabdoc pushes.** On a push, any GitHub user other than grabdoc fails. Pull requests
+   are not checked.
+2. **No assistant trailer in a commit message.** Every commit message in the history is searched,
+   ignoring case, for `Co-Authored-By: Claude`, `Claude-Session`, `Generated with Claude` and an
+   `@anthropic.com>` address. File contents are not searched.
+3. **No forbidden path.** These may not be added: `CLAUDE.md` and `.claude/` at any depth, and
+   `.mcp.json`, `AGENTS.md`, `docs/`, `open-core/`, `manual-tests/` and `lead/` at the root.
+4. **README.md exists and links to the website.** It must contain `dvarahq.com`.
+5. **The product name is written DVARA.** A tracked text file fails if it has the name as a word
+   with a capital D and the rest in lower case. A name with a letter, digit, `_` or `-` attached,
+   as in a module name or a class name, is not matched. Only that mixed-case form is refused, but
+   write DVARA in all prose.
+6. **Only allow-listed documents ship inside a jar.** A `.md`, `.markdown`, `.adoc` or `.rst`
+   file under a module's `src/main/resources` fails unless gate.yml lists it. The one entry is
+   `dvara-gateway-policy/src/main/resources/com/dvarahq/policy/guardrail/vocab/SOURCES.md`.
+7. **Every optional dependency says what guards its absence.** In each module's `pom.xml`, a
+   `<dependency>` marked `<optional>true</optional>` needs a comment directly above it that
+   contains `guarded-by:`. `lombok` is exempt.
+8. **No commercial vocabulary.** The terms that gate.yml lists for the paid product fail in any
+   tracked file. The names of the other build's modules fail in files under a `src/` folder.
+9. **The READMEs name the current release.** `README.md`, the READMEs of the two starters and
+   `charts/dvara-ai-gateway/README.md` may not quote an image tag, a Maven `<version>` or a Gradle
+   coordinate other than the newest release tag the commit builds on. An image tag may also be
+   `latest` or the major.minor stream. The check needs the release tags, so fetch them first.
+
+   ```bash
+   python3 scripts/check-readme-versions.py
+   ```
+
+10. **Every Java file carries the licence header.** Every tracked `.java` file, and every file of
+    the Helm chart under `charts/`, has the Apache-2.0 header in its first 20 lines, and a Java
+    file opens with `/*`. Name files after the command to check only those.
+
+    ```bash
+    python3 scripts/check-headers.py
+    ```
+
+11. **Every commit is signed off.** On a pull request, each commit that is not a merge needs a
+    `Signed-off-by: Name <email>` line (see above).
+
+The gate also runs the tests of its own scripts, which prove that each check can fail:
+
+```bash
+python3 -B scripts/test_readme_versions.py
+python3 -B scripts/test_central_budget.py
+python3 -B scripts/test_licence_checks.py
+python3 -B scripts/test_third_party_notices.py
+```
+
+## Running one test
+
+```bash
+./mvnw -pl <module> -am test -Dtest=<Class> -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+`-am` also builds the modules it depends on, and `-Dsurefire.failIfNoSpecifiedTests=false`
+keeps those modules from failing because they have no test of that name.
+
+## Modules
+
+| Module | What it is |
+|---|---|
+| `dvara-providers` | DVARA Providers – the provider adapters (OpenAI, Anthropic, Gemini, Bedrock, Vertex AI and the others) and the mock provider, as a library with no auto-configuration |
+| `dvara-gateway-config` | DVARA Gateway Config – the gateway.yaml format and its loader, bootstrap seeding, and the gateway's settings classes, as a library with no auto-configuration |
+| `dvara-gateway-autoconfigure` | DVARA Gateway – Spring Boot auto-configuration |
+| `dvara-gateway-core` | DVARA Gateway Core – interfaces, models, and extension points |
+| `dvara-contract` | DVARA Contract – the MCP plane's domain types: servers, tools, sign-in, tasks and upstream access |
+| `dvara-mcp-base` | The MCP tool sync guards, the scan report, the provenance settings and the STDIO pins, with no MCP client. |
+| `dvara-common` | Shared gateway helpers: the data-plane condition, client disconnects, trusted certificates and scheduler gauges. |
+| `dvara-security-base` | Who is acting, the actuator Bearer check and the mTLS rejection logging. |
+| `dvara-policy-base` | The MCP policy conditions and their compiler. |
+| `dvara-mcp-gateway` | The MCP plane: the filter chain, the tool registry, the upstream connectors, the auto-configuration and the web tier. |
+| `dvara-a2a-gateway` | The A2A plane: the filter chain, agent discovery, tasks, streaming, the upstream connector, the auto-configuration and the web tier. |
+| `dvara-gateway-policy` | DVARA Policy – policy engine, guardrails and PII detection, as a library with no auto-configuration |
+| `dvara-gateway-policy-autoconfigure` | DVARA Policy auto-configuration – registers the policy engine, guardrails and PII detection from dvara-gateway-policy as Spring Boot beans |
+| `dvara-gateway-runtime` | DVARA Gateway Runtime – the OpenAI-compatible /v1 request path as a library: controllers, dispatcher, governance filters and metrics |
+| `dvara-gateway-server` | DVARA Gateway Server – the runnable gateway |
+| `dvara-pii-detection` | DVARA PII Detection – regex and checksum PII detectors |
+| `dvara-rate-limiting` | DVARA Rate Limiting – in-process token-bucket limiter and per-workspace limit resolver |
+| `dvara-spring-boot-starter` | DVARA Spring Boot Starter – the governance engines, provider clients and routing for a Spring Boot application |
+| `dvara-spring-boot-starter-gateway` | DVARA Spring Boot Starter Gateway – the governance engines plus the OpenAI-compatible /v1 endpoints for a Spring Boot application |
+
 ## How a release is cut
 
 For maintainers.
