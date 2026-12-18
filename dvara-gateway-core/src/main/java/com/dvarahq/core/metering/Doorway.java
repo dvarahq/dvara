@@ -41,6 +41,8 @@ public enum Doorway {
     SEARCH("/v1/search"),
     VIDEOS("/v1/videos"),
     OCR("/v1/ocr"),
+    /** A decision model's call, on either of its two paths. */
+    DECISIONS("/v1/decisions", "/v1/systemone"),
     BATCHES("/v1/batches"),
     /** A path on the model API that is none of the above. */
     OTHER(null);
@@ -52,9 +54,16 @@ public enum Doorway {
     public static final String UNKNOWN = "unknown";
 
     private final String prefix;
+    /** A second path the same API is served on, or null. */
+    private final String alias;
 
     Doorway(String prefix) {
+        this(prefix, null);
+    }
+
+    Doorway(String prefix, String alias) {
         this.prefix = prefix;
+        this.alias = alias;
     }
 
     /** The value written to a usage row or an audit record: the name in lower case, such as {@code responses}. */
@@ -66,7 +75,7 @@ public enum Doorway {
     public static Doorway of(String path) {
         if (path != null) {
             for (Doorway d : values()) {
-                if (d.prefix != null && matches(path, d.prefix)) {
+                if ((d.prefix != null && matches(path, d.prefix)) || (d.alias != null && matches(path, d.alias))) {
                     return d;
                 }
             }

@@ -69,6 +69,8 @@ public enum YamlProviderType {
     JINA("jina", Switch.API_KEY, true, false),
     NOMIC("nomic", Switch.API_KEY, true, false),
     ERNIE("ernie", Switch.API_KEY, true, false),
+    TYPESAFE("typesafe", Switch.API_KEY, true, false),
+    CLOUDFLARE("cloudflare", Switch.API_KEY, true, true),
     OLLAMA("ollama", Switch.ENABLED, true, false),
     BEDROCK("bedrock", Switch.ENABLED, false, false),
     SAGEMAKER("sagemaker", Switch.ENABLED, false, false),

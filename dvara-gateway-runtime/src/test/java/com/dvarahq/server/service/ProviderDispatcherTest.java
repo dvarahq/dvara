@@ -1250,6 +1250,49 @@ class ProviderDispatcherTest {
     }
 
     // -------------------------------------------------------------------------
+    // decide()
+    // -------------------------------------------------------------------------
+
+    private static com.dvarahq.core.model.DecisionRequest decisionRequest(String model) {
+        return com.dvarahq.core.model.DecisionRequest.builder()
+                .model(model).body(com.dvarahq.core.util.JsonMapper.instance().createObjectNode()).build();
+    }
+
+    @Test
+    void decide_goesToTheProviderThatServesTheModel_andFallsBackToAnotherHealthyOneThatDoes() {
+        LlmProvider primary = mock(LlmProvider.class);
+        LlmProvider other = mock(LlmProvider.class);
+        LlmProvider unrelated = mock(LlmProvider.class);
+        when(primary.name()).thenReturn("typesafe");
+        when(other.name()).thenReturn("openjev");
+        when(unrelated.name()).thenReturn("openai");
+        when(primary.supportsDecisions("typesafe/jev-latest")).thenReturn(true);
+        when(other.supportsDecisions("typesafe/jev-latest")).thenReturn(true);
+        when(primary.decide(any())).thenThrow(new GatewayException("PROVIDER_ERROR", "down"));
+        com.dvarahq.core.model.DecisionResponse expected = com.dvarahq.core.model.DecisionResponse.builder()
+                .inputTokens(7).build();
+        when(other.decide(any())).thenReturn(expected);
+
+        ProviderDispatcher dispatcher = dispatcher(List.of(unrelated, primary, other));
+
+        assertThat(dispatcher.servesDecisions("typesafe/jev-latest")).isTrue();
+        assertThat(dispatcher.servesDecisions("gpt-4o")).isFalse();
+        assertThat(dispatcher.decide(decisionRequest("typesafe/jev-latest"))).isSameAs(expected);
+        verify(unrelated, never()).decide(any());
+    }
+
+    @Test
+    void decide_aModelNoProviderServes_isNoProvider() {
+        LlmProvider chatOnly = mock(LlmProvider.class);
+        when(chatOnly.name()).thenReturn("openai");
+        ProviderDispatcher dispatcher = dispatcher(List.of(chatOnly));
+
+        assertThatThrownBy(() -> dispatcher.decide(decisionRequest("typesafe/jev-latest")))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(e -> assertThat(((GatewayException) e).getCode()).isEqualTo("NO_PROVIDER"));
+    }
+
+    // -------------------------------------------------------------------------
     // allProviders()
     // -------------------------------------------------------------------------
 

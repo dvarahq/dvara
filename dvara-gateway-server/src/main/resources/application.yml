@@ -198,6 +198,18 @@ dvara:
       nomic:
         enabled: ${NOMIC_ENABLED:false}
         api-key: ${NOMIC_API_KEY:}
+      # Decision models (/v1/decisions): TypeSafe's System One API, asked for as typesafe/<model>. The base URL may
+      # name another host that serves the same API, such as OpenJev.
+      typesafe:
+        enabled: ${TYPESAFE_ENABLED:false}
+        api-key: ${TYPESAFE_API_KEY:}
+        base-url: ${TYPESAFE_BASE_URL:}
+      # Decision models: Cloudflare Workers AI's Clef, asked for as cloudflare/clef. The base URL names the account,
+      # https://api.cloudflare.com/client/v4/accounts/<account id>/ai, and the provider registers only with one.
+      cloudflare:
+        enabled: ${CLOUDFLARE_ENABLED:false}
+        api-key: ${CLOUDFLARE_API_TOKEN:}
+        base-url: ${CLOUDFLARE_BASE_URL:}
       ernie:
         enabled: ${QIANFAN_ENABLED:false}
         # Qianfan's API Key (api-key mode, the default): https://qianfan.baidubce.com/v2

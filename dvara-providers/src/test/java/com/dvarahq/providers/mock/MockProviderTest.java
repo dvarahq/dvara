@@ -755,4 +755,29 @@ class MockProviderTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> provider.getVideo("mock/video", job.getId()))
                 .isInstanceOf(com.dvarahq.core.exception.GatewayException.class);
     }
+
+    @Test
+    void aMockModelAnswersDecisionQuestions_inEachTypesShape() throws Exception {
+        var provider = new MockProvider("response", 0, 0, 0.0);
+        var body = (com.fasterxml.jackson.databind.node.ObjectNode) com.dvarahq.core.util.JsonMapper.instance()
+                .readTree("""
+                        {"state":"a long enough state","questions":{
+                          "a":{"type":"noul","instructions":"?"},
+                          "b":{"type":"choice","instructions":"?","criteria":{"x":"X","y":"Y"}},
+                          "c":{"type":"score","instructions":"?","criteria":["lo","mid","hi"]},
+                          "d":{"type":"box","instructions":"?"}}}
+                        """);
+
+        assertThat(provider.supportsDecisions("mock/decider")).isTrue();
+        var answered = provider.decide(com.dvarahq.core.model.DecisionRequest.builder()
+                .model("mock/decider").body(body).build());
+
+        var answers = answered.getBody().path("answers");
+        assertThat(answers.path("a").path("noul").asDouble()).isEqualTo(0.5);
+        assertThat(answers.path("b").path("choice").asText()).isEqualTo("x");
+        assertThat(answers.path("c").path("score").asInt()).isEqualTo(1);
+        assertThat(answers.path("d").path("type").asText()).isEqualTo("box");
+        assertThat(answered.getInputTokens()).isPositive();
+        assertThat(answered.getOutputTokens()).isZero();
+    }
 }

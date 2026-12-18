@@ -75,6 +75,12 @@ public class AuditResponseFilter extends OncePerRequestFilter {
     /** Set by the OCR endpoint: the model, the document's type and a SHA-256 of how it was named, and the pages. */
     public static final String ATTR_OCR = "gateway.audit.ocr";
 
+    /**
+     * Set by the decisions endpoint: the model, a SHA-256 of the state, and each question's id, type, chosen answer
+     * and confidence. Never the state or the questions' text.
+     */
+    public static final String ATTR_DECISIONS = "gateway.audit.decisions";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -123,6 +129,8 @@ public class AuditResponseFilter extends OncePerRequestFilter {
             putIfPresent(payload, "videos", request.getAttribute(ATTR_VIDEOS));
             // An OCR call's model, document type, a hash of how the document was named and the pages, never the text.
             putIfPresent(payload, "ocr", request.getAttribute(ATTR_OCR));
+            // A decision call's answers, question by question, and a hash of the state, never the state.
+            putIfPresent(payload, "decisions", request.getAttribute(ATTR_DECISIONS));
             // Whether the answer came from the response cache, and on a hit how close the cached request was,
             // so a disputed cached answer can be explained from the record.
             putIfPresent(payload, "cache_status", request.getAttribute(AccessLogFilter.ATTR_CACHE_STATUS));

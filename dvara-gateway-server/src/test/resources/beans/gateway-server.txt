@@ -56,6 +56,7 @@ controllerExposeExcludePropertyEndpointFilter | org.springframework.boot.actuate
 conventionErrorViewResolver | org.springframework.boot.webmvc.autoconfigure.error.DefaultErrorViewResolver
 cursorController | com.dvarahq.server.v1.CursorController
 dataResidencyPolicy | com.dvarahq.autoconfigure.region.PassthroughDataResidencyPolicy
+decisionsController | com.dvarahq.server.v1.DecisionsController
 defaultAuditWriter | com.dvarahq.core.audit.AuditWriter
 defaultMeterObservationHandler | io.micrometer.core.instrument.observation.DefaultMeterObservationHandler
 defaultPolicyEngine | com.dvarahq.policy.DefaultPolicyEngine

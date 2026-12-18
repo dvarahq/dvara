@@ -46,6 +46,8 @@ import com.dvarahq.providers.jina.JinaProvider;
 import com.dvarahq.providers.nomic.NomicProvider;
 import com.dvarahq.providers.qwen.QwenProvider;
 import com.dvarahq.providers.tavily.TavilyProvider;
+import com.dvarahq.providers.typesafe.TypeSafeProvider;
+import com.dvarahq.providers.cloudflare.CloudflareProvider;
 import com.dvarahq.providers.mock.CompiledMatcher;
 import com.dvarahq.providers.mock.MatcherEvaluator;
 import com.dvarahq.providers.mock.MockMatcherTelemetry;
@@ -109,6 +111,7 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
     static final String ELEVENLABS_BASE_URL = "https://api.elevenlabs.io/v1";
     static final String DEEPGRAM_BASE_URL = "https://api.deepgram.com";
     static final String TAVILY_BASE_URL = "https://api.tavily.com";
+    static final String TYPESAFE_BASE_URL = "https://api.typesafe.ai";
     static final String VOYAGE_BASE_URL = "https://api.voyageai.com/v1";
     static final String JINA_BASE_URL = "https://api.jina.ai/v1";
     static final String NOMIC_BASE_URL = "https://api-atlas.nomic.ai/v1";
@@ -836,6 +839,30 @@ public class ProviderAutoConfiguration implements org.springframework.context.En
         String baseUrl = cfg.getBaseUrl() != null ? cfg.getBaseUrl() : NOMIC_BASE_URL;
         RestClient.Builder builder = clientFor("nomic", restClientBuilder, secretProvider);
         return new NomicProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(TypeSafeProvider.class)
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.typesafe.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.typesafe.enabled:false}' == 'true'")
+    public TypeSafeProvider typeSafeProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getTypesafe();
+        String baseUrl = cfg.getBaseUrl() != null && !cfg.getBaseUrl().isBlank() ? cfg.getBaseUrl() : TYPESAFE_BASE_URL;
+        RestClient.Builder builder = clientFor("typesafe", restClientBuilder, secretProvider);
+        return new TypeSafeProvider(secretProvider, baseUrl, builder);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(CloudflareProvider.class)
+    @ConditionalOnExpression("(T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.cloudflare.api-key:}') "
+            + "or '${dvara.llm-gateway.providers.cloudflare.enabled:false}' == 'true') "
+            + "and T(org.springframework.util.StringUtils).hasText('${dvara.llm-gateway.providers.cloudflare.base-url:}')")
+    public CloudflareProvider cloudflareProvider(GatewayProperties props, SecretProvider secretProvider,
+            RestClient.Builder restClientBuilder) {
+        GatewayProperties.ProviderConfig cfg = props.getProviders().getCloudflare();
+        RestClient.Builder builder = clientFor("cloudflare", restClientBuilder, secretProvider);
+        return new CloudflareProvider(secretProvider, cfg.getBaseUrl(), builder);
     }
 
     @Bean

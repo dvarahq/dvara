@@ -383,6 +383,59 @@ public class MockProvider extends AbstractLlmProvider {
                 .build();
     }
 
+    /** Any {@code mock/} model answers decision questions, so tests and demos can drive {@code /v1/decisions}. */
+    @Override
+    public boolean supportsDecisions(String model) {
+        return model != null && model.startsWith("mock/");
+    }
+
+    /**
+     * An answer to each question, as a decision model shapes it: a yes or no at even odds, the first option of a
+     * choice, the middle level of a score, and the type alone for any other. The input tokens are the state's length
+     * in characters over four, at least one; output tokens are none.
+     */
+    @Override
+    public com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {
+        checkErrorRate();
+        simulateLatency(latencyMs);
+        com.fasterxml.jackson.databind.node.ObjectNode body =
+                com.dvarahq.core.util.JsonMapper.instance().createObjectNode();
+        body.put("model", request.getModel());
+        com.fasterxml.jackson.databind.node.ObjectNode answers = body.putObject("answers");
+        com.fasterxml.jackson.databind.JsonNode questions = request.getBody().path("questions");
+        for (var it = questions.fields(); it.hasNext(); ) {
+            var q = it.next();
+            String type = q.getValue().path("type").asText("noul");
+            com.fasterxml.jackson.databind.node.ObjectNode a = answers.putObject(q.getKey());
+            a.put("type", type);
+            com.fasterxml.jackson.databind.JsonNode criteria = q.getValue().path("criteria");
+            switch (type) {
+                case "noul" -> a.put("noul", 0.5);
+                case "choice" -> {
+                    String first = criteria.fieldNames().hasNext() ? criteria.fieldNames().next() : null;
+                    a.put("choice", first);
+                    com.fasterxml.jackson.databind.node.ObjectNode p = a.putObject("probabilities");
+                    int n = Math.max(1, criteria.size());
+                    criteria.fieldNames().forEachRemaining(name -> p.put(name, 1.0 / n));
+                    a.put("confidence", 1.0 / n);
+                }
+                case "score" -> {
+                    int levels = Math.max(1, criteria.size());
+                    a.put("score", levels / 2);
+                    a.put("confidence", 1.0 / levels);
+                }
+                default -> { }
+            }
+        }
+        String state = request.getBody().path("state").toString();
+        long input = Math.max(1, state.length() / 4);
+        com.fasterxml.jackson.databind.node.ObjectNode usage = body.putObject("usage");
+        usage.put("input_tokens", input);
+        usage.put("output_tokens", 0);
+        return com.dvarahq.core.model.DecisionResponse.builder()
+                .body(body).inputTokens(input).outputTokens(0).usageReported(true).build();
+    }
+
     @Override
     public ProviderCapabilities capabilities() {
         // 7-arg form: supportsBatch=true — the Mock provider drives the Batch API e2e path.

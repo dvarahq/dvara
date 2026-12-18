@@ -123,6 +123,8 @@ class PropertySecretProviderTest {
         keyed.put("chatglm", p.getChatglm());
         keyed.put("grok", p.getGrok());
         keyed.put("perplexity", p.getPerplexity());
+        keyed.put("typesafe", p.getTypesafe());
+        keyed.put("cloudflare", p.getCloudflare());
         keyed.put("elevenlabs", p.getElevenlabs());
         keyed.put("deepgram", p.getDeepgram());
         keyed.put("tavily", p.getTavily());

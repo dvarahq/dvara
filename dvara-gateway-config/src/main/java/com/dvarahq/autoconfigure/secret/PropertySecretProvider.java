@@ -148,6 +148,8 @@ public class PropertySecretProvider implements SecretProvider {
             case "provider.jina.api-key" -> properties.getProviders().getJina().getApiKey();
             case "provider.nomic.api-key" -> properties.getProviders().getNomic().getApiKey();
             case "provider.ernie.api-key" -> properties.getProviders().getErnie().getApiKey();
+            case "provider.typesafe.api-key" -> properties.getProviders().getTypesafe().getApiKey();
+            case "provider.cloudflare.api-key" -> properties.getProviders().getCloudflare().getApiKey();
             case "provider.ernie.client-secret" -> properties.getProviders().getErnie().getClientSecret();
             case "provider.bedrock.access-key" -> properties.getProviders().getBedrock().getAccessKey();
             case "provider.bedrock.secret-key" -> properties.getProviders().getBedrock().getSecretKey();

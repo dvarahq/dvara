@@ -115,5 +115,10 @@ public class ModelListResponse {
         @JsonProperty("supports_ocr")
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         private Boolean supportsOcr;
+
+        /** True for a decision model {@code /v1/decisions} serves; left out for every other model. */
+        @JsonProperty("supports_decisions")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private Boolean supportsDecisions;
     }
 }

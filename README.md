@@ -170,6 +170,15 @@ gateway key.
   pages a request names are planned before the call. Its audit record carries a SHA-256 of how the document was
   named, never its text. In `/v1/models`, an OCR model carries `supports_ocr: true`. Structured annotations
   (`document_annotation_format`, `bbox_annotation_format`) are refused with `400`.
+- **Decision models**: `POST /v1/decisions` (also served at `/v1/systemone`) on TypeSafe, Perplexity and Cloudflare
+  Workers AI. A decision model answers questions about a `state` with probabilities, not text: `{model, state,
+  questions}` in, `{answers, usage}` out, with `questions` an object keyed by your ids and the types `noul` (yes or
+  no), `choice` and `score`. Any other question type or field, such as a box on an image or Perplexity's
+  `mode: "web_grounding"`, goes to the provider unchanged, and the answer comes back as the provider gave it. The state
+  goes through the same policy, PII and guardrail checks as a prompt, each piece of its text redacted in place; images
+  in `assets` or `images` go to the checks with it. The call is metered in the input tokens the provider reports;
+  output tokens are free. Its audit record carries a SHA-256 of the state and each question's id, type, chosen answer
+  and confidence. In `/v1/models`, a decision model carries `supports_decisions: true`.
 
 **Operations**
 - **One file**, `gateway.yaml`, with `${VAR}` from the environment, so no secret is written to disk.
@@ -180,7 +189,7 @@ gateway key.
 ## Supported providers
 
 OpenAI, Azure OpenAI, Azure AI Foundry, Anthropic, Google Gemini, Gemini and Claude on Google Cloud Vertex AI, AWS Bedrock, xAI Grok,
-Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI, Baidu ERNIE (Qianfan) and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, Voyage AI, Jina AI and Nomic for embeddings, plus a mock provider for tests and demos.
+Mistral, DeepSeek, Moonshot, ChatGLM (Zhipu), Cohere, Groq, Qwen, vLLM, NVIDIA NIM, Together AI, Fireworks AI, OpenRouter, DeepInfra, Cerebras, SambaNova, Perplexity, Databricks Model Serving, Amazon SageMaker AI, Baidu ERNIE (Qianfan) and Ollama, ElevenLabs for speech, Deepgram for speech to text, Tavily for web search, TypeSafe and Cloudflare Workers AI for decision models, Voyage AI, Jina AI and Nomic for embeddings, plus a mock provider for tests and demos.
 `POST /v1/moderations` relays OpenAI's moderation models (`omni-moderation-latest` when no model is named), after
 the same policy, PII and guardrail checks as a chat call. Only text input is accepted. In `/v1/models`, a moderation
 model carries `supports_moderation: true`.
@@ -302,6 +311,8 @@ providers:
 | Perplexity | ✅ | — | — | — | — |
 | ElevenLabs (speech only, `ELEVENLABS_API_KEY`) | — | — | — | — | — |
 | Tavily (web search only, `TAVILY_API_KEY`) | — | — | — | — | — |
+| TypeSafe (decision models only, `TYPESAFE_API_KEY`; `TYPESAFE_BASE_URL` for another host of the same API) | — | — | — | — | — |
+| Cloudflare Workers AI (decision models only, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_BASE_URL`, `https://api.cloudflare.com/client/v4/accounts/<account id>/ai`) | — | — | — | — | — |
 | Databricks Model Serving | ✅ | ✅ | ✅ | ✅ | — |
 | Amazon SageMaker AI | ✅ | ✅ | ✅ | ✅ | — |
 | Baidu ERNIE (Qianfan) | ✅ | — | ✅ | — | — |

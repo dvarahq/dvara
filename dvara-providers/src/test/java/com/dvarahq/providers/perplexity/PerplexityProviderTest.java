@@ -148,7 +148,9 @@ class PerplexityProviderTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThat(provider.listModels()).extracting(m -> m.id())
-                .containsExactly("perplexity/some-model", PerplexityProvider.SEARCH_MODEL);
+                .containsExactly("perplexity/some-model", PerplexityProvider.SEARCH_MODEL,
+                        "perplexity/pplx-decider-latest", "perplexity/pplx-decider-v1.3",
+                        "perplexity/pplx-decider-flash-v1.3", "perplexity/guardian-1-decider");
     }
 
     private static ChatRequest.ChatRequestBuilder request(String model) {
