@@ -237,6 +237,21 @@ public class DefaultMcpToolSyncService implements McpToolSyncService {
         }
     }
 
+    /**
+     * Refuses the sync before anything is read, started or connected to, when the server's workspace refuses servers
+     * that are not pinned and this one is not.
+     */
+    private void refuseIfUnpinned(McpServer server) {
+        String unpinned = nativeConnector.refusesUnpinned(server);
+        if (unpinned != null) {
+            log.warn("MCP tool sync refused: server={} is not pinned ({}), and its workspace refuses unpinned servers",
+                    server.getServerId(), unpinned);
+            throw new com.dvarahq.core.exception.GatewayException(
+                    com.dvarahq.mcp.core.upstream.UnpinnedServerRefusal.SYNC_CODE,
+                    com.dvarahq.mcp.core.upstream.UnpinnedServerRefusal.message(server.getServerId(), unpinned));
+        }
+    }
+
     /** What a fetch read, before any guard. */
     private record Fetched(List<McpToolDefinition> tools, NativeMcpUpstreamConnector.ToolList hints) {
     }
@@ -249,7 +264,10 @@ public class DefaultMcpToolSyncService implements McpToolSyncService {
         NativeMcpUpstreamConnector.ToolList hints = null;
         List<McpToolDefinition> tools;
         switch (transport) {
-            case REST_BRIDGE -> tools = fromOpenApiSpec(server);
+            case REST_BRIDGE -> {
+                refuseIfUnpinned(server);
+                tools = fromOpenApiSpec(server);
+            }
             case STREAMABLE_HTTP, SSE, STDIO -> {
                 if (transport == McpTransport.STDIO) {
                     // A STDIO server runs only on a gateway. On the control plane the sync is refused here, before
@@ -273,6 +291,8 @@ public class DefaultMcpToolSyncService implements McpToolSyncService {
                     // taken again. The connector checks the pin before it starts the process.
                     server.setPins(com.dvarahq.mcp.core.upstream.StdioFingerprints.refresh(server));
                 }
+                // Read after a STDIO command is pinned here, so a pin this sync takes counts.
+                refuseIfUnpinned(server);
                 String credential = resolveCredential(server, suppliedPullToken);
                 // The sync authenticates as a call does, with the server's static headers.
                 McpServer connectTo = withSyncHeaders(server, credential);
@@ -290,6 +310,7 @@ public class DefaultMcpToolSyncService implements McpToolSyncService {
                 }
             }
             case REST -> {
+                refuseIfUnpinned(server);
                 Map<String, Object> parsed = fetchRest(server, suppliedPullToken);
                 tools = fromRestResponse(server, parsed);
                 hints = restHints(parsed);

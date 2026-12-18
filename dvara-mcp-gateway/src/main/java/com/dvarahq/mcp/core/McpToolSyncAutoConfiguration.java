@@ -94,6 +94,8 @@ public class McpToolSyncAutoConfiguration {
         // A result type an extension adds is accepted on a call where that extension is in use.
         connector.setRelays(extensionRelays);
         connector.setClockSkew(clockSkew.getIfAvailable());
+        // A workspace may refuse servers that are not pinned; every start and connection asks first.
+        connector.setUnpinnedRefusal(new com.dvarahq.mcp.core.upstream.UnpinnedServerRefusal(workspaces.getIfAvailable()));
         // The operator may turn STDIO servers off; while they are on, the gateway warns once.
         connector.setStdioEnabled(stdioEnabled);
         com.dvarahq.mcp.core.upstream.StdioSwitch.logAtStartup(stdioEnabled);
