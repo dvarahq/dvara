@@ -45,15 +45,23 @@ READMES = (
 )
 
 
-def current_release() -> str:
-    """The newest release tag. A missing tag is a hard failure, not a skip.
+def current_release(rev: str = "HEAD") -> str:
+    """The newest release tag this commit builds on. A missing tag is a hard failure, not a skip.
+
+    Only tags in the commit's own history count, and not a tag on the commit itself. A pull request's
+    check runs on the merge commit made when the request was opened; a release tagged after that is
+    in the clone's tags but not in the commit, whose README rightly names the release before it.
+    Comparing against every tag turned each open pull request red at each release, for a README it
+    never changed. A release commit's own README names the release before it too, since the README
+    moves on in the next commit (scripts/cut-release.sh), so a tag on the commit is left out.
 
     Passing when the version cannot be determined would make this check
     unfailable, which is the defect it exists to prevent rather than a safe
     default.
     """
     out = subprocess.run(
-        ["git", "tag", "-l"], capture_output=True, text=True, check=True,
+        ["git", "tag", "-l", "--merged", rev, "--no-contains", rev],
+        capture_output=True, text=True, check=True,
     ).stdout.split()
 
     # The ordering is done here rather than with `git tag --sort=-v:refname`,
