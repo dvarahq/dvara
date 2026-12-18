@@ -678,7 +678,8 @@ public class MessagesController {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException ex, HttpServletResponse response) {
-        return anthropicError(HttpStatusCode.valueOf(400), null, ERRORS.handleUnreadable(ex, response));
+        ResponseEntity<ErrorResponse> base = ERRORS.handleUnreadableBody(ex, response);
+        return anthropicError(base.getStatusCode(), null, base.getBody());
     }
 
     /** Anything else that escapes: a 500, in Anthropic's envelope rather than the container's. */

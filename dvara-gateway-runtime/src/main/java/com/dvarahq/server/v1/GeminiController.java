@@ -651,8 +651,9 @@ public class GeminiController {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException ex, HttpServletResponse response) {
-        ErrorResponse.ErrorDetail detail = ERRORS.handleUnreadable(ex, response).getError();
-        return googleError(HttpStatusCode.valueOf(400), null, detail.getCode(), detail.getMessage(), detail.getTraceId());
+        ResponseEntity<ErrorResponse> base = ERRORS.handleUnreadableBody(ex, response);
+        ErrorResponse.ErrorDetail detail = base.getBody().getError();
+        return googleError(base.getStatusCode(), null, detail.getCode(), detail.getMessage(), detail.getTraceId());
     }
 
     /** Anything else that escapes: a 500, in Google's envelope rather than the container's. */

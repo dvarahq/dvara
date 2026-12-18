@@ -78,10 +78,24 @@ public class GlobalExceptionHandler {
                 .build();
     }
 
+    /**
+     * A body that cannot be read: a {@code 400}. One that stopped at {@code dvara.llm-gateway.max-request-size}
+     * while being read (a chunked body has no length to check first) is a {@code 413}, like an oversized upload.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleUnreadable(HttpMessageNotReadableException ex,
-                                          HttpServletResponse response) {
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex,
+                                                              HttpServletResponse response) {
+        if (RequestSizeLimitFilter.isRequestTooLarge(ex)) {
+            response.setHeader("Connection", "close");
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ErrorResponse.of(
+                    "The request body exceeds the gateway's size limit", "input_size_error",
+                    RequestSizeLimitFilter.CODE, response.getHeader(TraceIdFilter.HEADER)));
+        }
+        return ResponseEntity.badRequest().body(handleUnreadable(ex, response));
+    }
+
+    /** The {@code 400} body for a body that cannot be read. */
+    public ErrorResponse handleUnreadable(HttpMessageNotReadableException ex, HttpServletResponse response) {
         String traceId = response.getHeader(TraceIdFilter.HEADER);
         return ErrorResponse.of(describeUnreadable(ex), "invalid_request_error", "invalid_json", traceId);
     }

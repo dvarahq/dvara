@@ -363,6 +363,35 @@ class GlobalExceptionHandlerTest {
         assertThat(result.getError().getTraceId()).isEqualTo("trace-7");
     }
 
+    @Test
+    void handleUnreadableBody_isA413WhenTheBodyStoppedAtTheSizeLimit() {
+        HttpServletResponse response = mockResponse("trace-8");
+        org.springframework.http.converter.HttpMessageNotReadableException ex =
+                new org.springframework.http.converter.HttpMessageNotReadableException("I/O error",
+                        new RequestSizeLimitFilter.RequestTooLargeException(1024),
+                        (org.springframework.http.HttpInputMessage) null);
+
+        var result = handler.handleUnreadableBody(ex, response);
+
+        assertThat(result.getStatusCode().value()).isEqualTo(413);
+        assertThat(result.getBody().getError().getType()).isEqualTo("input_size_error");
+        assertThat(result.getBody().getError().getCode()).isEqualTo("request_too_large");
+        assertThat(result.getBody().getError().getTraceId()).isEqualTo("trace-8");
+    }
+
+    @Test
+    void handleUnreadableBody_isA400Otherwise() {
+        HttpServletResponse response = mockResponse("trace-9");
+        org.springframework.http.converter.HttpMessageNotReadableException ex =
+                new org.springframework.http.converter.HttpMessageNotReadableException(
+                        "JSON parse error", (org.springframework.http.HttpInputMessage) null);
+
+        var result = handler.handleUnreadableBody(ex, response);
+
+        assertThat(result.getStatusCode().value()).isEqualTo(400);
+        assertThat(result.getBody().getError().getCode()).isEqualTo("invalid_json");
+    }
+
     // -------------------------------------------------------------------------
     // Code lowercasing
     // -------------------------------------------------------------------------
