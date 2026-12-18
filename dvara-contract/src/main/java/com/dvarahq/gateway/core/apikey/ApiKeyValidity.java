@@ -26,9 +26,8 @@ import java.time.Instant;
  * <p>{@code /v1} checks a key in the open runtime's {@code ApiKeyAuthFilter}: a key that is not
  * {@code ACTIVE} is revoked, and then a key whose {@code expiresAt} has passed is expired. Both planes
  * checked the status only, so an expired key worked on {@code /mcp} and {@code /a2a}. This is the same rule,
- * in the same order, in one place. Both plane authenticators call it, {@code ApiKeyValidityMatchesV1Test}
- * holds it to the open filter, and {@code EveryPlaneUsesApiKeyValidityTest} fails the build if a plane
- * authenticator stops calling it.
+ * in the same order, in one place, and both plane authenticators call it. {@code ApiKeyValidityTest} covers
+ * the rule.
  *
  * <p>A key has no "valid from" time, so there is nothing else to check.
  */
