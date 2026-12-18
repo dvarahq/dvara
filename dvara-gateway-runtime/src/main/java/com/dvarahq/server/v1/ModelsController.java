@@ -281,6 +281,7 @@ public class ModelsController {
             case SEARCH -> builder.supportsSearch(true);
             case VIDEO_GENERATION -> builder.supportsVideoGeneration(true);
             case OCR -> builder.supportsOcr(true);
+            case DECISIONS -> builder.supportsDecisions(true);
             case EMBEDDINGS -> { }
         }
     }

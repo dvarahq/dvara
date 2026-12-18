@@ -17,6 +17,8 @@ package com.dvarahq.providers.perplexity;
 
 import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.model.ChatRequest;
+import com.dvarahq.core.model.DecisionRequest;
+import com.dvarahq.core.model.DecisionResponse;
 import com.dvarahq.core.model.ResponseFormat;
 import com.dvarahq.core.model.SearchRequest;
 import com.dvarahq.core.model.SearchResponse;
@@ -25,6 +27,7 @@ import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.openai.AbstractOpenAiCompatibleProvider;
 import com.dvarahq.providers.support.CredentialInterceptor;
+import com.dvarahq.providers.support.DecisionWire;
 import com.dvarahq.providers.support.ProviderErrors;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.http.MediaType;
@@ -71,6 +74,10 @@ public class PerplexityProvider extends AbstractOpenAiCompatibleProvider {
         if (request.getResponseFormat() instanceof ResponseFormat.JsonSchema) {
             throw new GatewayException("UNSUPPORTED_RESPONSE_FORMAT",
                     "Perplexity provider does not support json_schema response format. Supported formats: [text]");
+        }
+        if (supportsDecisions(request.getModel())) {
+            throw new GatewayException("UNSUPPORTED_CAPABILITY", request.getModel() + " is a Perplexity decision "
+                    + "model, which answers /v1/decisions, not a chat call. Name a chat model such as perplexity/sonar.");
         }
         if (SEARCH_MODEL.equals(request.getModel())) {
             throw new GatewayException("UNSUPPORTED_CAPABILITY", SEARCH_MODEL + " is Perplexity's Search API, "
@@ -133,6 +140,27 @@ public class PerplexityProvider extends AbstractOpenAiCompatibleProvider {
         return new SearchResponse(results, null, List.of());
     }
 
+    /** The decision models Perplexity lists, so {@code /v1/models} shows them. */
+    static final List<String> DECISION_MODELS = List.of("perplexity/pplx-decider-latest",
+            "perplexity/pplx-decider-v1.3", "perplexity/pplx-decider-flash-v1.3", "perplexity/guardian-1-decider");
+
+    /** A Perplexity decision model: a name with {@code decider} in it, such as {@code perplexity/pplx-decider-v1.3}. */
+    @Override
+    public boolean supportsDecisions(String model) {
+        return model != null && model.startsWith("perplexity/") && model.contains("decider");
+    }
+
+    /**
+     * Perplexity's Decisions API, {@code POST /v1/decisions}, with the model named without its prefix. The caller's
+     * body goes as written, so {@code mode: "web_grounding"} and the {@code locate} question type work; Perplexity
+     * refuses a field it does not take with its own 400.
+     */
+    @Override
+    public DecisionResponse decide(DecisionRequest request) {
+        return DecisionWire.post(restClient, "/v1/decisions",
+                DecisionWire.withModel(request, stripPrefix(request.getModel())), request, upstreamLabel());
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PplxSearchResponse(List<PplxResult> results) {}
 
@@ -170,6 +198,10 @@ public class PerplexityProvider extends AbstractOpenAiCompatibleProvider {
                 .map(m -> new ModelInfo("perplexity/" + m.id(), m.ownedBy(), m.created()))
                 .toList());
         models.add(new ModelInfo(SEARCH_MODEL, "perplexity"));
+        // Nor are the decision models, which answer /v1/decisions.
+        DECISION_MODELS.stream()
+                .filter(m -> models.stream().noneMatch(listed -> m.equals(listed.id())))
+                .forEach(m -> models.add(new ModelInfo(m, "perplexity")));
         return models;
     }
 }

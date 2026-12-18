@@ -709,6 +709,59 @@ public class ProviderDispatcher {
         });
     }
 
+    /**
+     * Sends a decision call to the first provider that serves its model. When that provider fails in a way another
+     * may not, the call goes to the next healthy provider that serves the same model, as an embedding does: the same
+     * model on another host gives the same kind of answer, billed the same way, in input tokens.
+     */
+    public com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {
+        LlmProvider provider = registry.current().stream()
+                .filter(p -> ProviderOperation.DECISIONS.servedBy(p, request.getModel()))
+                .findFirst()
+                .orElseThrow(() -> new GatewayException("NO_PROVIDER",
+                        "No provider configured for decision model: " + request.getModel()
+                        + ". Configure dvara.llm-gateway.providers.typesafe.api-key, .perplexity.api-key or "
+                        + ".cloudflare.api-key to enable decision models."));
+        Observation obs = Observation.createNotStarted("gateway.provider.decide", observationRegistry)
+                .lowCardinalityKeyValue("provider", provider.name())
+                .lowCardinalityKeyValue("model", request.getModel());
+        addGenAiRequestAttrs(obs, provider.name(), request.getModel(),
+                ProviderOperation.DECISIONS.operationName(), null, null);
+        return obs.observe(() -> {
+            setProviderAttribute(provider.name());
+            try {
+                return provider.decide(request);
+            } catch (GatewayException e) {
+                if (isFallbackEligible(e)) {
+                    List<LlmProvider> fallbacks = registry.current().stream()
+                            .filter(p -> ProviderOperation.DECISIONS.servedBy(p, request.getModel()))
+                            .filter(p -> !p.name().equals(provider.name()))
+                            .filter(p -> healthRegistry.isAvailable(p.name()))
+                            .toList();
+                    for (LlmProvider fallback : fallbacks) {
+                        try {
+                            log.info("Decision fallback from [{}] to [{}]", provider.name(), fallback.name());
+                            setProviderAttribute(fallback.name());
+                            clearCredentialFingerprint();
+                            com.dvarahq.core.model.DecisionResponse served = fallback.decide(request);
+                            nameServingProvider(obs, fallback.name());
+                            return served;
+                        } catch (GatewayException fe) {
+                            log.warn("Decision fallback provider [{}] also failed: {}", fallback.name(), fe.getMessage());
+                        }
+                    }
+                }
+                throw e;
+            }
+        });
+    }
+
+    /** Whether some configured provider answers questions with the decision model {@code model}. */
+    public boolean servesDecisions(String model) {
+        return model != null
+                && registry.current().stream().anyMatch(p -> ProviderOperation.DECISIONS.servedBy(p, model));
+    }
+
     /** Whether some configured provider reads documents with {@code model}. */
     public boolean servesOcr(String model) {
         return model != null && registry.current().stream().anyMatch(p -> ProviderOperation.OCR.servedBy(p, model));

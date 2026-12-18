@@ -74,6 +74,13 @@ public class GatewayProperties {
         private ProviderConfig voyage       = new ProviderConfig();
         private ProviderConfig jina         = new ProviderConfig();
         private ProviderConfig nomic        = new ProviderConfig();
+        /** Decision models only: TypeSafe's System One API, or a host that serves it, such as OpenJev. */
+        private ProviderConfig typesafe     = new ProviderConfig();
+        /**
+         * Decision models only: Cloudflare Workers AI's Clef. The base URL names the account,
+         * {@code https://api.cloudflare.com/client/v4/accounts/<account id>/ai}, and is needed to register.
+         */
+        private ProviderConfig cloudflare   = new ProviderConfig();
         private ErnieConfig    ernie        = new ErnieConfig();
         private OllamaConfig   ollama       = new OllamaConfig();
         private BedrockConfig  bedrock      = new BedrockConfig();

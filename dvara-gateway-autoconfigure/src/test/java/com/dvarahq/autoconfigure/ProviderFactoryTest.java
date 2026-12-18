@@ -47,6 +47,7 @@ class ProviderFactoryTest {
                     case "azure-ai" -> "https://example.services.ai.azure.com/models";
                     case "vllm" -> "http://vllm.test:8000/v1";
                     case "databricks" -> "https://adb-1.2.azuredatabricks.net";
+                    case "cloudflare" -> "https://api.cloudflare.com/client/v4/accounts/acct/ai";
                     default -> null;
                 };
                 LlmProvider provider = factory.create(new ProviderFactory.Spec(type, url, null, null));
@@ -68,6 +69,9 @@ class ProviderFactoryTest {
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("vllm", null, null, null)))
                     .withMessageContaining("vLLM needs a base URL");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> factory.create(new ProviderFactory.Spec("cloudflare", null, null, null)))
+                    .withMessageContaining("cloudflare needs a base_url that names the account");
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> factory.create(new ProviderFactory.Spec("acme", null, null, null)))
                     .withMessageContaining("Unknown provider type 'acme'");

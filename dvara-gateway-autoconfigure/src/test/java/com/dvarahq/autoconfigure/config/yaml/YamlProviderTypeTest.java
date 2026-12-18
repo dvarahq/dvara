@@ -88,7 +88,7 @@ class YamlProviderTypeTest {
         for (YamlProviderType t : YamlProviderType.values()) table.put(t.type(), t.switchedOn());
         assertThat(table).as("the file accepts exactly the providers the auto-configuration registers, switched the way each condition reads")
                 .isEqualTo(registered);
-        assertThat(registered).hasSize(36);
+        assertThat(registered).hasSize(38);
     }
 
     /** Three providers have a fixed endpoint; the table must say so, or a file base_url maps into nothing. */
@@ -108,7 +108,7 @@ class YamlProviderTypeTest {
      * default address; the table says so, and only for those.
      */
     @Test
-    void onlyAzureAndSelfHostedProvidersNeedABaseUrlToRegister() {
+    void onlyAzureSelfHostedAndAccountScopedProvidersNeedABaseUrlToRegister() {
         for (Method m : ProviderAutoConfiguration.class.getDeclaredMethods()) {
             ConditionalOnExpression expr = m.getAnnotation(ConditionalOnExpression.class);
             if (expr == null) continue;
@@ -120,7 +120,7 @@ class YamlProviderTypeTest {
         }
         assertThat(java.util.Arrays.stream(YamlProviderType.values()).filter(YamlProviderType::baseUrlRequiredToRegister))
                 .containsExactly(YamlProviderType.AZURE_OPENAI, YamlProviderType.AZURE_AI, YamlProviderType.VLLM,
-                        YamlProviderType.DATABRICKS);
+                        YamlProviderType.DATABRICKS, YamlProviderType.CLOUDFLARE);
     }
 
     /** The file is judged only on what it alone can decide: a base_url a fixed-endpoint provider would never read. */

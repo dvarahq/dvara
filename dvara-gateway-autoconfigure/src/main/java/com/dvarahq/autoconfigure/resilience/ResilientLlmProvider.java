@@ -251,6 +251,17 @@ public class ResilientLlmProvider implements LlmProvider {
     }
 
     @Override
+    public boolean supportsDecisions(String model) {
+        return delegate.supportsDecisions(model);
+    }
+
+    /** Billed in input tokens, as a chat call is, so retried as a chat call is. */
+    @Override
+    public com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {
+        return executeWithResilience(() -> delegate.decide(request), false);
+    }
+
+    @Override
     public boolean supportsOcr(String model) {
         return delegate.supportsOcr(model);
     }

@@ -42,6 +42,7 @@ class ProviderOperationTest {
         @Override public boolean supportsSearch(String model) { return "SEARCH".equals(model); }
         @Override public boolean supportsVideoGeneration(String model) { return "VIDEO_GENERATION".equals(model); }
         @Override public boolean supportsOcr(String model) { return "OCR".equals(model); }
+        @Override public boolean supportsDecisions(String model) { return "DECISIONS".equals(model); }
     };
 
     private final LlmProvider chatOnly = new LlmProvider() {
@@ -91,5 +92,6 @@ class ProviderOperationTest {
         assertThat(ProviderOperation.SEARCH.operationName()).isEqualTo("search");
         assertThat(ProviderOperation.VIDEO_GENERATION.operationName()).isEqualTo("video_generation");
         assertThat(ProviderOperation.OCR.operationName()).isEqualTo("ocr");
+        assertThat(ProviderOperation.DECISIONS.operationName()).isEqualTo("decisions");
     }
 }

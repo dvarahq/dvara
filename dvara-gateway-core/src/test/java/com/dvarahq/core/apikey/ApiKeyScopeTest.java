@@ -177,4 +177,13 @@ class ApiKeyScopeTest {
         assertThat(ApiKeyScope.permits(java.util.List.of("embeddings:write"), "/v1/ocr")).isFalse();
         assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), "/v1/ocr")).isTrue();
     }
+
+    @Test
+    void theDecisionsDoorway_takesTheCompletionsScope_onBothItsPaths() {
+        for (String path : java.util.List.of("/v1/decisions", "/v1/systemone")) {
+            assertThat(ApiKeyScope.forPath(path)).contains(ApiKeyScope.COMPLETIONS_WRITE);
+            assertThat(ApiKeyScope.permits(java.util.List.of("embeddings:write"), path)).isFalse();
+            assertThat(ApiKeyScope.permits(java.util.List.of("completions:write"), path)).isTrue();
+        }
+    }
 }

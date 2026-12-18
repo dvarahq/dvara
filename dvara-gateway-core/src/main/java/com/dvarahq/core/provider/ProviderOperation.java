@@ -46,7 +46,12 @@ public enum ProviderOperation {
     /** {@code /v1/videos}, a job on the provider, metered once in seconds of video when it completes. */
     VIDEO_GENERATION("/v1/videos", "video_generation"),
     /** {@code /v1/ocr}, a document or an image read as markdown, metered in pages. */
-    OCR("/v1/ocr", "ocr");
+    OCR("/v1/ocr", "ocr"),
+    /**
+     * {@code /v1/decisions} (also served at {@code /v1/systemone}), a decision model's answers to questions about a
+     * state, metered in input tokens.
+     */
+    DECISIONS("/v1/decisions", "decisions");
 
     private final String endpoint;
     private final String operationName;
@@ -80,6 +85,7 @@ public enum ProviderOperation {
             case SEARCH -> provider.supportsSearch(model);
             case VIDEO_GENERATION -> provider.supportsVideoGeneration(model);
             case OCR -> provider.supportsOcr(model);
+            case DECISIONS -> provider.supportsDecisions(model);
         };
     }
 }

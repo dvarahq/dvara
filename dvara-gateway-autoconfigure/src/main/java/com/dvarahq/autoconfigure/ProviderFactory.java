@@ -33,6 +33,8 @@ import com.dvarahq.providers.grok.GrokProvider;
 import com.dvarahq.providers.groq.GroqProvider;
 import com.dvarahq.providers.mistral.MistralProvider;
 import com.dvarahq.providers.ernie.ErnieProvider;
+import com.dvarahq.providers.cloudflare.CloudflareProvider;
+import com.dvarahq.providers.typesafe.TypeSafeProvider;
 import com.dvarahq.providers.moonshot.MoonshotProvider;
 import com.dvarahq.providers.nvidianim.NvidiaNimProvider;
 import com.dvarahq.providers.ollama.OllamaProvider;
@@ -206,6 +208,15 @@ public class ProviderFactory {
                     keyed(type, base));
             case "nomic" -> new NomicProvider(secret(), or(url, ProviderAutoConfiguration.NOMIC_BASE_URL),
                     keyed(type, base));
+            case "typesafe" -> new TypeSafeProvider(secret(), or(url, ProviderAutoConfiguration.TYPESAFE_BASE_URL),
+                    keyed(type, base));
+            case "cloudflare" -> {
+                if (url == null || url.isBlank()) {
+                    throw new IllegalArgumentException("cloudflare needs a base_url that names the account: "
+                            + "https://api.cloudflare.com/client/v4/accounts/<account id>/ai");
+                }
+                yield new CloudflareProvider(secret(), url, keyed(type, base));
+            }
             case "ernie" -> new ErnieProvider(secret(), or(url, ErnieProvider.V2_BASE_URL),
                     props.getProviders().getErnie().getAppId(), keyed(type, base));
             case "ollama" -> {

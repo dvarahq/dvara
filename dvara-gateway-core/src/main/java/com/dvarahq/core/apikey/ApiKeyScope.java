@@ -138,6 +138,11 @@ public enum ApiKeyScope {
         if (under(path, "/v1/ocr")) {
             return Optional.of(COMPLETIONS_WRITE);
         }
+        // A decision model's call sends the caller's state to a provider's model and is billed in its tokens, like a
+        // completion, so a key needs the same scope. It is served on two paths.
+        if (under(path, "/v1/decisions") || under(path, "/v1/systemone")) {
+            return Optional.of(COMPLETIONS_WRITE);
+        }
         if (under(path, "/v1/embeddings")) {
             return Optional.of(EMBEDDINGS_WRITE);
         }
