@@ -103,8 +103,7 @@ cd "$ROOT" || die "cannot enter $ROOT"
 # Every commit and the tag are made as grabdoc whatever this machine's git configuration says. The
 # gate rejects any other pusher, and a release commit by somebody else would be refused after the
 # tag had already been pushed.
-# Both commits are signed off (-s): the gate refuses a pull request with a commit that has no
-# Signed-off-by line.
+# Both commits are signed off (-s). The gate no longer asks for it; the line does no harm.
 GIT_NAME="grabdoc"
 GIT_EMAIL="grabdoc@users.noreply.github.com"
 GIT=(git -c "user.name=$GIT_NAME" -c "user.email=$GIT_EMAIL")
