@@ -17,6 +17,7 @@ package com.dvarahq.a2a.core;
 
 import com.dvarahq.gateway.core.a2a.A2aResponse;
 
+import java.util.Locale;
 import java.util.Map;
 
 /** Builds a fail-closed {@link A2aResponse} error for the A2A filter chain. */
@@ -31,7 +32,7 @@ public final class A2aErrors {
                 .body(Map.of("error", Map.of(
                         "message", message,
                         "type", "a2a_error",
-                        "code", code.toLowerCase())))
+                        "code", code.toLowerCase(Locale.ROOT))))
                 .errorCode(code)
                 .errorMessage(message)
                 .build();

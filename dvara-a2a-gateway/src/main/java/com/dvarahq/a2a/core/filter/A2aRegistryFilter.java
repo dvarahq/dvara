@@ -28,6 +28,7 @@ import com.dvarahq.core.secret.SecretProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -111,7 +112,7 @@ public class A2aRegistryFilter implements A2aFilter {
             log.warn("A2A agent unavailable: agentId={} status={} trace_id={}",
                     request.getTargetAgentId(), agent.getStatus(), request.getTraceId());
             return A2aErrors.error(503, "A2A_AGENT_UNAVAILABLE",
-                    "A2A agent is " + agent.getStatus().name().toLowerCase() + ": " + request.getTargetAgentId());
+                    "A2A agent is " + agent.getStatus().name().toLowerCase(Locale.ROOT) + ": " + request.getTargetAgentId());
         }
 
         // An agent served by several agent runtimes: the copy pointed at the one that takes this hop.
