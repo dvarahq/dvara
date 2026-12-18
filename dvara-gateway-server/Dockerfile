@@ -36,6 +36,7 @@ java.security.jgss
 java.sql
 jdk.jfr
 jdk.management          # process and OS metrics (Micrometer)
+jdk.net                 # extended socket options (Apache HttpClient 5, the MCP and A2A planes' client)
 jdk.unsupported         # sun.misc.Unsafe
 
 # Loaded at run time only.
