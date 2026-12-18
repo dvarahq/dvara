@@ -346,22 +346,40 @@ class InProcessRateLimiterTest extends RateLimiterContract {
      */
     @Test
     void theErrorCounterIsExportedAtZeroBeforeAnyFailure() {
-        io.micrometer.core.instrument.simple.SimpleMeterRegistry registry =
-                new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
-        TimeMeter broken = new TimeMeter() {
-            @Override public long currentTimeNanos() { throw new IllegalStateException("clock failed"); }
-            @Override public boolean isWallClockBased() { return true; }
-        };
-        RateLimiter limiter = new InProcessRateLimiter(true, 1, 1, registry, broken);
+    io.micrometer.core.instrument.simple.SimpleMeterRegistry registry =
+            new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    TimeMeter broken = new TimeMeter() {
+        @Override public long currentTimeNanos() { throw new IllegalStateException("clock failed"); }
+        @Override public boolean isWallClockBased() { return true; }
+    };
+    RateLimiter limiter = new InProcessRateLimiter(true, 1, 1, registry, broken);
 
-        io.micrometer.core.instrument.Counter errors =
-                registry.find("gateway_rate_limit_errors_total").counter();
-        assertThat(errors).as("registered at construction, not on the first failure").isNotNull();
-        assertThat(errors.count()).isZero();
+    io.micrometer.core.instrument.Counter allowed =
+            registry.find("gateway_rate_limit_allowed_total").counter();
+    io.micrometer.core.instrument.Counter deniedRequest =
+            registry.find("gateway_rate_limit_denied_total").tag("reason", "request").counter();
+    io.micrometer.core.instrument.Counter deniedToken =
+            registry.find("gateway_rate_limit_denied_total").tag("reason", "token").counter();
+    io.micrometer.core.instrument.Counter errors =
+            registry.find("gateway_rate_limit_errors_total").counter();
 
-        limiter.checkLimit("k");
-        assertThat(errors.count()).as("a failure counts on the counter that was already there").isEqualTo(1.0);
-    }
+    assertThat(allowed).isNotNull();
+    assertThat(deniedRequest).isNotNull();
+    assertThat(deniedToken).isNotNull();
+    assertThat(errors).isNotNull();
+
+    assertThat(allowed.getId().getDescription()).isNotBlank();
+    assertThat(deniedRequest.getId().getDescription()).isNotBlank();
+    assertThat(deniedToken.getId().getDescription()).isNotBlank();
+    assertThat(errors.getId().getDescription()).isNotBlank();
+
+    assertThat(errors.count()).isZero();
+
+    limiter.checkLimit("k");
+    assertThat(errors.count())
+            .as("a failure counts on the counter that was already there")
+            .isEqualTo(1.0);
+}
 
     /**
      * A caller told to wait N seconds is not refused when it waits N seconds.

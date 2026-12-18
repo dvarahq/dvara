@@ -123,15 +123,21 @@ public class InProcessRateLimiter implements RateLimiter {
         this.defaultTokenBurst = tokenBurst <= 0 ? defaultTokenLimit : tokenBurst;
         this.clock = clock;
         this.allowed = meterRegistry == null ? null
-                : Counter.builder("gateway_rate_limit_allowed_total").register(meterRegistry);
-        this.deniedRequest = meterRegistry == null ? null
-                : Counter.builder("gateway_rate_limit_denied_total").tag("reason", "request")
-                        .register(meterRegistry);
-        this.deniedToken = meterRegistry == null ? null
-                : Counter.builder("gateway_rate_limit_denied_total").tag("reason", "token")
-                        .register(meterRegistry);
+        : Counter.builder("gateway_rate_limit_allowed_total")
+                .description("Total requests allowed by the rate limiter")
+                .register(meterRegistry);
+       this.deniedRequest = meterRegistry == null ? null
+        : Counter.builder("gateway_rate_limit_denied_total").tag("reason", "request")
+                .description("Total requests denied by the rate limiter")
+                .register(meterRegistry);
+       this.deniedToken = meterRegistry == null ? null
+        : Counter.builder("gateway_rate_limit_denied_total").tag("reason", "token")
+                .description("Total requests denied by the rate limiter")
+                .register(meterRegistry);
         this.errors = meterRegistry == null ? null
-                : Counter.builder("gateway_rate_limit_errors_total").register(meterRegistry);
+        : Counter.builder("gateway_rate_limit_errors_total")
+                .description("Total errors encountered by the rate limiter")
+                .register(meterRegistry);
 
         if (enabled) {
             log.warn("Rate limiting is on: token bucket, {} requests/min and {} tokens/min,"
