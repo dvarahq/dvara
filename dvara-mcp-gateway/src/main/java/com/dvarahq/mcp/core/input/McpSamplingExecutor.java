@@ -47,9 +47,22 @@ public interface McpSamplingExecutor {
      * @param stop        the server's {@code stopSequences}, or null
      * @param metadata    marks the call as server-originated: {@code dvara_origin}, {@code mcp_server_id},
      *                    {@code mcp_tool_name}
+     * @param tools       the server's tools as chat-call tools, when the workspace allows tool use; empty otherwise
+     * @param toolChoice  the chat call's {@code tool_choice}, or null
      */
     record Call(String model, List<Map<String, Object>> messages, int maxTokens, Double temperature,
-                List<String> stop, Map<String, Object> metadata) {
+                List<String> stop, Map<String, Object> metadata, List<Map<String, Object>> tools,
+                String toolChoice) {
+
+        /** A call with no tools. */
+        public Call(String model, List<Map<String, Object>> messages, int maxTokens, Double temperature,
+                    List<String> stop, Map<String, Object> metadata) {
+            this(model, messages, maxTokens, temperature, stop, metadata, List.of(), null);
+        }
+
+        public Call {
+            tools = tools != null ? tools : List.of();
+        }
     }
 
     /**
@@ -57,7 +70,9 @@ public interface McpSamplingExecutor {
      *
      * @param status       its HTTP status, or 0 when it could not be reached
      * @param result       on success, the {@code CreateMessageResult} for the server: {@code role}, {@code content},
-     *                     {@code model}, {@code stopReason}; null otherwise
+     *                     {@code model}, {@code stopReason}; null otherwise. When the model asked for tools,
+     *                     {@code content} is a list of blocks holding its {@code tool_use} blocks and
+     *                     {@code stopReason} is {@code toolUse}
      * @param errorCode    on failure, the LLM plane's error code (or the gateway's own when it could not be reached)
      * @param errorMessage on failure, its message
      * @param tokensTotal  the tokens the call used, when the answer says

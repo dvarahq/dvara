@@ -205,4 +205,49 @@ class LoopbackSamplingExecutorTest {
 
         assertThat(headers.get().getFirst(McpSamplingTickets.HEADER)).isNull();
     }
+
+    /** With tool use, the server's tools go out as chat tools and the model's tool calls come back as tool_use. */
+    @Test
+    void toolsGoOutAsChatTools_andToolCallsComeBackAsToolUse() {
+        answer = """
+                {"id":"c1","model":"m-1","choices":[{"index":0,"message":{"role":"assistant","content":null,
+                "tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_weather",
+                "arguments":"{\\"city\\":\\"Paris\\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"total_tokens":9}}""";
+        List<Map<String, Object>> tools = List.of(Map.of("type", "function",
+                "function", Map.of("name", "get_weather", "parameters", Map.of("type", "object"))));
+
+        McpSamplingExecutor.Outcome outcome = executor().complete(request(), new McpSamplingExecutor.Call("ws-model",
+                List.of(Map.of("role", "user", "content", "Weather?")), 100, null, null,
+                Map.of("dvara_origin", "mcp_sampling"), tools, "auto"));
+
+        assertThat(sent.get()).containsEntry("tools", tools).containsEntry("tool_choice", "auto");
+        assertThat(outcome.succeeded()).isTrue();
+        assertThat(outcome.result()).containsEntry("stopReason", "toolUse").containsEntry("content",
+                List.of(Map.of("type", "tool_use", "id", "call_1", "name", "get_weather",
+                        "input", Map.of("city", "Paris"))));
+    }
+
+    @Test
+    void withoutTools_noToolFieldsGoOut() {
+        answer = """
+                {"id":"c1","model":"m","choices":[{"index":0,"message":{"role":"assistant",
+                "content":"ok"},"finish_reason":"stop"}],"usage":{"total_tokens":3}}""";
+
+        executor().complete(request(), call());
+
+        assertThat(sent.get()).doesNotContainKeys("tools", "tool_choice");
+    }
+
+    @Test
+    void toolCallArgumentsThatAreNotAnObject_failTheCall() {
+        answer = """
+                {"id":"c1","model":"m","choices":[{"index":0,"message":{"role":"assistant","content":null,
+                "tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_weather",
+                "arguments":"[1,2]"}}]},"finish_reason":"tool_calls"}]}""";
+
+        McpSamplingExecutor.Outcome outcome = executor().complete(request(), call());
+
+        assertThat(outcome.succeeded()).isFalse();
+        assertThat(outcome.status()).isEqualTo(502);
+    }
 }

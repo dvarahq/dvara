@@ -271,6 +271,12 @@ public class McpPiiArgsFilter implements McpFilter {
         return 600;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     private List<PiiEntity> scanMap(Map<String, Object> map, Map<String, String> customPatterns) {
         List<StringLocation> strings = extractStrings(map, "");
         List<PiiEntity> allEntities = new ArrayList<>();

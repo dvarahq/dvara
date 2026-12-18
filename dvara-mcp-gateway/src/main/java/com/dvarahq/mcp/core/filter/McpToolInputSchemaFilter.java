@@ -121,6 +121,12 @@ public class McpToolInputSchemaFilter implements McpFilter {
         return 480;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     /**
      * The call's arguments: {@code body.arguments}. A REST_BRIDGE call may send them flat, as its connector
      * accepts; anything else without {@code arguments} is validated as no arguments, which is what the

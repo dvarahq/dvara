@@ -127,6 +127,12 @@ public class McpArgumentsSizeFilter implements McpFilter {
         return 410;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     /** The workspace's own limit where it sets a positive whole number, otherwise the fleet limit. */
     long limitFor(String workspaceId) {
         if (workspaces == null || workspaceId == null) {

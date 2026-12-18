@@ -342,9 +342,25 @@ public class McpGatewayAutoConfiguration {
             org.springframework.beans.factory.ObjectProvider<WorkspaceRepository> workspaces,
             org.springframework.beans.factory.ObjectProvider<PolicyEngine> policyEngine,
             org.springframework.beans.factory.ObjectProvider<AuditWriter> auditWriter,
-            org.springframework.beans.factory.ObjectProvider<com.dvarahq.mcp.core.input.McpSamplingExecutor> sampling) {
+            org.springframework.beans.factory.ObjectProvider<com.dvarahq.mcp.core.input.McpSamplingExecutor> sampling,
+            org.springframework.beans.factory.ObjectProvider<com.dvarahq.mcp.core.input.McpSampledToolChecks> toolChecks) {
         return new com.dvarahq.mcp.core.input.McpInputRequestFilter(properties, workspaces.getIfAvailable(),
-                policyEngine.getIfAvailable(), auditWriter.getIfAvailable(), sampling.getIfAvailable());
+                policyEngine.getIfAvailable(), auditWriter.getIfAvailable(), sampling.getIfAvailable(),
+                toolChecks.getIfAvailable());
+    }
+
+    /**
+     * Checks a tool in a sampling exchange through the same MCP filters as a {@code tools/call}: the tools a server
+     * offers the model, and each tool call the model asks for. The filters are read at each check, so this bean does
+     * not depend on the filter list it is part of.
+     */
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+    public com.dvarahq.mcp.core.input.McpSampledToolChecks mcpSampledToolChecks(
+            org.springframework.beans.factory.ObjectProvider<McpFilter> filters,
+            org.springframework.beans.factory.ObjectProvider<com.dvarahq.mcp.core.filter.McpApprovalHolds> holds) {
+        return new com.dvarahq.mcp.core.input.McpSampledToolChecks(() -> filters.orderedStream().toList(),
+                holds.getIfAvailable());
     }
 
     /**

@@ -85,6 +85,12 @@ public class McpInputRequestFilter implements McpFilter {
     public static final String SAMPLING_FAILED = "MCP_SAMPLING_FAILED";
     /** One model call the gateway made for a server's sampling request. */
     public static final String SAMPLING_EVENT = "MCP_SAMPLING_CALL";
+    /** One tool call a model asked for in sampling, checked as a {@code tools/call} of that tool would be. */
+    public static final String SAMPLING_TOOL_CALL_EVENT = "MCP_SAMPLING_TOOL_CALL";
+    /** A model's tool call in sampling failed a check: the answer is not sent to the server. */
+    public static final String SAMPLING_TOOL_CALL_REFUSED = "MCP_SAMPLING_TOOL_CALL_REFUSED";
+    /** The workspace setting: {@code allow} lets the model use the asking server's tools in sampling. */
+    public static final String SAMPLING_TOOLS_KEY = McpSamplingSettings.TOOLS_KEY;
     /** The workspace setting: {@code gateway} has the gateway answer sampling; anything else refuses it. */
     public static final String SAMPLING_MODE_KEY = McpSamplingSettings.MODE_KEY;
     /** The workspace setting naming the model a sampling call asks the LLM plane for. */
@@ -113,6 +119,7 @@ public class McpInputRequestFilter implements McpFilter {
     private final PolicyEngine policyEngine;
     private final AuditWriter auditWriter;
     private final McpSamplingExecutor samplingExecutor;
+    private final McpSampledToolChecks toolChecks;
 
     /** Without a sampling executor: every sampling request is refused, whatever the workspace says. */
     public McpInputRequestFilter(McpInputRequestProperties properties, WorkspaceRepository workspaces,
@@ -130,6 +137,17 @@ public class McpInputRequestFilter implements McpFilter {
     public McpInputRequestFilter(McpInputRequestProperties properties, WorkspaceRepository workspaces,
                                  PolicyEngine policyEngine, AuditWriter auditWriter,
                                  McpSamplingExecutor samplingExecutor) {
+        this(properties, workspaces, policyEngine, auditWriter, samplingExecutor, null);
+    }
+
+    /**
+     * @param toolChecks checks the tools a server offers in sampling and the tool calls the model asks for; null
+     *                   refuses tool use in sampling everywhere, whatever the workspace says
+     */
+    public McpInputRequestFilter(McpInputRequestProperties properties, WorkspaceRepository workspaces,
+                                 PolicyEngine policyEngine, AuditWriter auditWriter,
+                                 McpSamplingExecutor samplingExecutor, McpSampledToolChecks toolChecks) {
+        this.toolChecks = toolChecks;
         this.properties = properties;
         this.workspaces = workspaces;
         this.policyEngine = policyEngine;
@@ -148,6 +166,7 @@ public class McpInputRequestFilter implements McpFilter {
         if (samplingExecutor != null && SAMPLING_OPERATIONS.contains(request.getOperation())) {
             settings = workspaceSettings(request.getWorkspaceId());
             request.setSamplingByGateway(samplingOn(settings));
+            request.setSamplingToolsByGateway(toolChecks != null && samplingOn(settings) && samplingToolsOn(settings));
         }
         McpResponse response = chain.doFilter(request);
         if (response == null || response.getBody() == null || !asksForInput(request, response.getBody())) {
@@ -200,6 +219,12 @@ public class McpInputRequestFilter implements McpFilter {
     static boolean samplingOn(Map<String, Object> settings) {
         Object mode = settings.get(SAMPLING_MODE_KEY);
         return mode != null && SAMPLING_BY_GATEWAY.equalsIgnoreCase(String.valueOf(mode).trim());
+    }
+
+    /** Whether the workspace lets the model use the server's tools in sampling: {@value #SAMPLING_TOOLS_KEY} is {@code allow}. */
+    static boolean samplingToolsOn(Map<String, Object> settings) {
+        Object tools = settings.get(SAMPLING_TOOLS_KEY);
+        return tools != null && McpSamplingSettings.ALLOW.equalsIgnoreCase(String.valueOf(tools).trim());
     }
 
     /** Whether every input request in the result is a sampling request (one at least, at most the cap). */
@@ -370,7 +395,9 @@ public class McpInputRequestFilter implements McpFilter {
             case "no_api_key" -> " The gateway makes that model call with the caller's API key, and this call "
                     + "was not made with one.";
             case "policy_denied", "policy_error" -> " A workspace policy does not allow it.";
-            case McpSamplingRequest.TOOLS -> " It asked for tool use, which the gateway does not offer in sampling.";
+            case McpSamplingRequest.TOOLS -> " It asked for tool use, which this workspace does not allow in sampling ("
+                    + SAMPLING_TOOLS_KEY + ").";
+            case TOOL_NOT_PERMITTED -> " It offered the model a tool the caller may not call.";
             case McpSamplingRequest.CONTEXT -> " It asked for context from MCP servers (includeContext), which the "
                     + "gateway does not give.";
             case McpSamplingRequest.CONTENT -> " It sent content other than text.";
@@ -425,12 +452,21 @@ public class McpInputRequestFilter implements McpFilter {
                 boolean refused = roundRefusal != null;
                 for (Map.Entry<?, ?> e : requests.entrySet()) {
                     String key = String.valueOf(e.getKey());
-                    McpSamplingRequest sampling = McpSamplingRequest.of(e.getValue(), bounds.getMaxTokens());
+                    McpSamplingRequest sampling = McpSamplingRequest.of(e.getValue(), bounds.getMaxTokens(),
+                            request.isSamplingToolsByGateway());
                     parsed.put(key, sampling);
                     Map<String, Object> decision = new LinkedHashMap<>();
                     decision.put("key", clean(key));
                     decision.put("method", SAMPLING);
                     String reason = roundRefusal != null ? roundRefusal : sampling.refusal();
+                    if (reason == null && sampling.usesTools()) {
+                        decision.put("tools", sampling.toolNames().stream().map(McpInputRequestFilter::clean).toList());
+                        String refusedTool = refusedOffer(request, sampling);
+                        if (refusedTool != null) {
+                            reason = TOOL_NOT_PERMITTED;
+                            decision.put("refused_tool", clean(refusedTool));
+                        }
+                    }
                     refused |= reason != null;
                     decision.put("decision", "pending");
                     if (reason != null) {
@@ -475,8 +511,25 @@ public class McpInputRequestFilter implements McpFilter {
                     modelCalls++;
                     McpSamplingExecutor.Outcome outcome = samplingExecutor.complete(request,
                             new McpSamplingExecutor.Call(model, sampling.messages(), sampling.maxTokens(),
-                                    sampling.temperature(), sampling.stop(), origin(request)));
+                                    sampling.temperature(), sampling.stop(), origin(request), sampling.tools(),
+                                    sampling.toolChoice()));
                     recordModelCall(request, key, round, model, sampling, outcome);
+                    if (outcome.succeeded() && sampling.usesTools()) {
+                        McpResponse toolRefusal = checkToolCalls(request, key, round, sampling, outcome);
+                        if (toolRefusal != null) {
+                            decision.put("decision", "refused");
+                            decision.put("reason", "tool_call_refused");
+                            decisions.stream().filter(d -> "pending".equals(d.get("decision"))).forEach(d -> {
+                                d.put("decision", "refused");
+                                d.put("reason", "tool_call_refused");
+                            });
+                            payload.put("outcome", "refused");
+                            payload.put("error_code", SAMPLING_TOOL_CALL_REFUSED);
+                            record(request, REQUESTED_EVENT, payload);
+                            toolRefusal.setLatencyMs(current.getLatencyMs());
+                            return toolRefusal;
+                        }
+                    }
                     if (!outcome.succeeded()) {
                         decision.put("decision", "failed");
                         decision.put("reason", "model_call_failed");
@@ -593,6 +646,83 @@ public class McpInputRequestFilter implements McpFilter {
             return decision == POLICY_FAILED ? "policy_error" : "policy_denied";
         }
         return null;
+    }
+
+    /** The reason a round is refused when the server offered the model a tool the caller may not call. */
+    static final String TOOL_NOT_PERMITTED = "tool_not_permitted";
+
+    /** The first tool the server offers that the caller may not call, or null when it may call them all. */
+    private String refusedOffer(McpRequest request, McpSamplingRequest sampling) {
+        for (String tool : sampling.toolNames()) {
+            if (!toolChecks.offer(request, tool).allowed()) {
+                return tool;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks each tool call in the model's answer as a {@code tools/call} of that tool would be checked, and records
+     * each. A call of a tool the server did not offer is refused too. A check may rewrite a call's arguments (a PII
+     * redaction): the answer then carries the rewritten ones, as an upstream would have received them. Returns the
+     * refusal that ends the caller's request when one fails, or null when the answer may go to the server.
+     */
+    @SuppressWarnings("unchecked")
+    private McpResponse checkToolCalls(McpRequest request, String key, int round, McpSamplingRequest sampling,
+                                       McpSamplingExecutor.Outcome outcome) {
+        if (!(outcome.result().get("content") instanceof List<?> blocks)) {
+            return null;
+        }
+        for (Object b : blocks) {
+            if (!(b instanceof Map<?, ?> raw) || !"tool_use".equals(raw.get("type"))) {
+                continue;
+            }
+            Map<String, Object> block = (Map<String, Object>) raw;
+            String tool = String.valueOf(block.get("name"));
+            Map<String, Object> input = block.get("input") instanceof Map<?, ?> i
+                    ? (Map<String, Object>) i : new LinkedHashMap<>();
+            McpSampledToolChecks.Checked checked = sampling.toolNames().contains(tool)
+                    ? toolChecks.call(request, tool, input)
+                    : new McpSampledToolChecks.Checked(refusal(403, "MCP_SAMPLING_TOOL_NOT_OFFERED",
+                            "The model asked for tool '" + tool + "', which the server did not offer."), null);
+            Map<String, Object> payload = basePayload(request);
+            payload.put("key", key);
+            payload.put("round", round);
+            payload.put("sampled_tool_name", clean(tool));
+            payload.put("tool_use_id", clean(String.valueOf(block.get("id"))));
+            payload.put("outcome", checked.allowed() ? "allowed" : "refused");
+            if (!checked.allowed()) {
+                payload.put("error_code", SAMPLING_TOOL_CALL_REFUSED);
+                payload.put("check_error_code", checked.code() != null ? clean(checked.code()) : "unknown");
+            } else if (checked.arguments() != null && !checked.arguments().equals(input)) {
+                payload.put("arguments_rewritten", true);
+                block.put("input", checked.arguments());
+            }
+            record(request, SAMPLING_TOOL_CALL_EVENT, payload);
+            if (!checked.allowed()) {
+                log.warn("MCP server '{}' (workspace {}): the model asked in sampling for tool call '{}', refused "
+                        + "by {}", request.getServerId(), request.getWorkspaceId(), tool, checked.code());
+                return toolCallRefused(tool, checked, callName(request));
+            }
+        }
+        return null;
+    }
+
+    /** The typed error for a model tool call that failed a check: the check's status and code ride along. */
+    @SuppressWarnings("unchecked")
+    private static McpResponse toolCallRefused(String tool, McpSampledToolChecks.Checked checked, String call) {
+        McpResponse check = checked.refusal();
+        int status = check.getHttpStatus() >= 400 && check.getHttpStatus() < 500 ? check.getHttpStatus() : 403;
+        String checkCode = check.getErrorCode() != null ? clean(check.getErrorCode()) : "unknown";
+        String message = "The MCP server asked for a model call (sampling). The model asked to call tool '"
+                + clean(tool) + "', which a tools/call of that tool would not be allowed (" + checkCode + "): "
+                + sentence(check.getErrorMessage()) + " The answer was not sent to the server, and the " + call
+                + " was not completed.";
+        McpResponse refusal = refusal(status, SAMPLING_TOOL_CALL_REFUSED, message);
+        Map<String, Object> error = new LinkedHashMap<>((Map<String, Object>) refusal.getBody().get("error"));
+        error.put("check_error_code", checkCode.toLowerCase(java.util.Locale.ROOT));
+        refusal.setBody(Map.of("error", error));
+        return refusal;
     }
 
     /** Marks the model call as asked for by an MCP server: {@code metadata} on the {@code /v1} request. */

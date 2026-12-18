@@ -139,6 +139,12 @@ public class McpCommandInjectionFilter implements McpFilter {
         return 490;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     private static McpResponse refusal(int status, String code, String message) {
         return McpResponse.builder()
                 .httpStatus(status)

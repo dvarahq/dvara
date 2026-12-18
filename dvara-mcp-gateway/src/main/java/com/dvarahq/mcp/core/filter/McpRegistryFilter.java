@@ -183,6 +183,11 @@ public class McpRegistryFilter implements McpFilter {
                 return errorResponse(403, "MCP_BUSINESS_AUTHORITY_REQUIRED", "Current business stream authority is required");
             }
             request.setResolvedServer(server);
+            if (request.getSampledToolCheck() != null) {
+                // A tool in a sampling exchange is checked, never sent: the server runs it. Its catalog entry, the
+                // server's state and the caller's access are what count; no credential is resolved for it.
+                return chain.doFilter(request);
+            }
 
             // DELEGATED (on-behalf-of) — forward the caller's own token instead of the server's
             // stored credential, so the upstream enforces that end user's permissions. The connectors
@@ -384,6 +389,20 @@ public class McpRegistryFilter implements McpFilter {
     @Override
     public int order() {
         return 400;
+    }
+
+    /**
+     * A tool a server offers a model in sampling, and each tool call the model asks for, must be a tool of that
+     * server, in its catalog, which the caller may call.
+     */
+    @Override
+    public boolean checksSampledToolOffers() {
+        return true;
+    }
+
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
     }
 
     /**

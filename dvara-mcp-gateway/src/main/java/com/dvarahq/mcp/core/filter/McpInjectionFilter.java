@@ -150,6 +150,12 @@ public class McpInjectionFilter implements McpFilter {
         return 650;
     }
 
+    /** A tool call a model asks for in sampling gets this check too, as a {@code tools/call} of that tool would. */
+    @Override
+    public boolean checksSampledToolCalls() {
+        return true;
+    }
+
     /**
      * How a progress message from the upstream server is screened, with the workspace's injection settings, as
      * a tool result is: BLOCK removes a flagged message (the progress values still go), SANITIZE removes what was
