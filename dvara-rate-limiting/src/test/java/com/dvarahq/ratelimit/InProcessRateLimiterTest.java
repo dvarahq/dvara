@@ -354,9 +354,27 @@ class InProcessRateLimiterTest extends RateLimiterContract {
         };
         RateLimiter limiter = new InProcessRateLimiter(true, 1, 1, registry, broken);
 
+        io.micrometer.core.instrument.Counter allowed =
+            registry.find("gateway_rate_limit_allowed_total").counter();
+        io.micrometer.core.instrument.Counter deniedRequest =
+            registry.find("gateway_rate_limit_denied_total")
+                    .tag("reason", "request").counter();
+        io.micrometer.core.instrument.Counter deniedToken =
+            registry.find("gateway_rate_limit_denied_total")
+                    .tag("reason", "token").counter();
         io.micrometer.core.instrument.Counter errors =
-                registry.find("gateway_rate_limit_errors_total").counter();
+            registry.find("gateway_rate_limit_errors_total").counter();
+
+        assertThat(allowed).isNotNull();
+        assertThat(deniedRequest).isNotNull();
+        assertThat(deniedToken).isNotNull();
         assertThat(errors).as("registered at construction, not on the first failure").isNotNull();
+
+        assertThat(allowed.getId().getDescription()).isNotBlank();
+        assertThat(deniedRequest.getId().getDescription()).isNotBlank();
+        assertThat(deniedToken.getId().getDescription()).isNotBlank();
+        assertThat(errors.getId().getDescription()).isNotBlank();
+
         assertThat(errors.count()).isZero();
 
         limiter.checkLimit("k");
