@@ -401,6 +401,7 @@ requestMappingHandlerAdapter | org.springframework.web.servlet.mvc.method.annota
 requestMappingHandlerMapping | org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 requestPipeline | com.dvarahq.core.filter.RequestPipeline
 requestPipelineConfig | com.dvarahq.server.filter.RequestPipelineConfig
+requestSizeLimitFilter | com.dvarahq.server.web.RequestSizeLimitFilter
 requestTypeToIgnoreConverter | org.springdoc.core.converters.JavaTypeToIgnoreConverter
 rerankController | com.dvarahq.server.v1.RerankController
 resilienceSettings | com.dvarahq.autoconfigure.resilience.ResilienceSettings

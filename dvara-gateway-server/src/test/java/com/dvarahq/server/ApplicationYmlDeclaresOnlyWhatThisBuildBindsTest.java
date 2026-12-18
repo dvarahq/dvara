@@ -49,7 +49,8 @@ class ApplicationYmlDeclaresOnlyWhatThisBuildBindsTest {
             "dvara.encryption.", "dvara.actuator.", "dvara.region.",
             "dvara.llm-gateway.providers.", "dvara.llm-gateway.upstream-http.",
             "dvara.llm-gateway.pii.", "dvara.llm-gateway.guardrail.", "dvara.llm-gateway.rate-limit.",
-            "dvara.llm-gateway.cache.", "dvara.llm-gateway.routes", "dvara.llm-gateway.resilience.");
+            "dvara.llm-gateway.cache.", "dvara.llm-gateway.routes", "dvara.llm-gateway.resilience.",
+            "dvara.llm-gateway.max-request-size");
 
     @Test
     void everyKeyBindsInThisBuild() throws Exception {

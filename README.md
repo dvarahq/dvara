@@ -184,6 +184,11 @@ gateway key.
 - **One file**, `gateway.yaml`, with `${VAR}` from the environment, so no secret is written to disk.
 - **Keys as fingerprints**: the file holds a SHA-256 of each key, never the key.
 - **Prometheus metrics and OpenTelemetry tracing.**
+- **Request size limits**: a JSON request on `/v1` larger than `DVARA_MAX_REQUEST_SIZE` (default `50MB`) is refused
+  with `413` before it is read, whether or not it states its length; `0` turns the check off. Uploads (`/v1/files`
+  and the audio, image and video uploads) have their own limit, `DVARA_BATCH_MAX_FILE_SIZE` (default `100MB`), which
+  also covers a file part sent with no file name. The default JSON limit fits a chat call with inline images and
+  files at the sizes providers take. `/mcp` keeps its own `dvara.mcp-gateway.limits.max-request-bytes`.
 - **Embeddable**: the engines and the `/v1` API are Spring Boot starters.
 
 ## Supported providers

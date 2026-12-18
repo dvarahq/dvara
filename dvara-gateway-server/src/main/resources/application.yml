@@ -80,6 +80,10 @@ dvara:
     name: ${DVARA_REGION_NAME:}
 
   llm-gateway:
+    # The largest JSON request body on /v1, refused with a 413 before it is read. Uploads keep their own
+    # limit, DVARA_BATCH_MAX_FILE_SIZE. 50MB fits a chat call with inline images and files at the size
+    # providers take; 0 turns the check off.
+    max-request-size: ${DVARA_MAX_REQUEST_SIZE:50MB}
     providers:
       openai:
         enabled: ${OPENAI_ENABLED:false}
