@@ -167,8 +167,20 @@ merge_pr() { # <pr> <subject>
   return 1
 }
 
-# The READMEs that quote a version: the root one and the two starters.
-READMES=(README.md dvara-spring-boot-starter/README.md dvara-spring-boot-starter-gateway/README.md)
+# The READMEs that quote a version: the root one, the two starters and the Helm chart's.
+READMES=(README.md dvara-spring-boot-starter/README.md dvara-spring-boot-starter-gateway/README.md
+  charts/dvara-ai-gateway/README.md)
+
+# The Helm chart carries its own version and the gateway version it installs. The release commit sets
+# both to the release; the next commit moves the chart's own version on and leaves appVersion at the
+# release, so the chart on main installs the newest released image.
+CHART=charts/dvara-ai-gateway/Chart.yaml
+set_chart_version() {
+  V="$1" perl -pi -e 's{^version: .*}{version: $ENV{V}}' "$CHART"
+}
+set_chart_app_version() {
+  V="$1" perl -pi -e 's{^appVersion: .*}{appVersion: "$ENV{V}"}' "$CHART"
+}
 
 # README lines that name a concrete release, rewritten to name $TAG. An image's `latest` and its
 # major.minor stream are left alone, as check-readme-versions.py accepts both.
@@ -271,6 +283,8 @@ run git checkout -q --detach "$MAIN_SHA"
 step "Set every pom to $TAG"
 run ./mvnw -q versions:set -DnewVersion="$TAG" -DgenerateBackupPoms=false
 run scripts/check-version-matches-tag.sh "$TAG"
+run set_chart_version "$TAG"
+run set_chart_app_version "$TAG"
 
 # The jar names prove the bump took, not the exit code. The build cache is off because it leaves the
 # version out of its input hash, and a cache hit would restore the previous version's jars. It
@@ -285,11 +299,11 @@ if [ "$EXECUTE" = "1" ]; then
 fi
 
 step "Commit $RELEASE_TITLE"
-run "${GIT[@]}" add -- "${POMS[@]}"
+run "${GIT[@]}" add -- "${POMS[@]}" "$CHART"
 if [ "$EXECUTE" = "1" ]; then
   staged="$(git diff --cached --name-only)"
   [ -n "$staged" ] || die "the version change staged nothing"
-  echo "$staged" | grep -qv 'pom\.xml$' && die "something other than a pom is staged: $staged"
+  echo "$staged" | grep -qvE '(^|/)pom\.xml$|^charts/dvara-ai-gateway/Chart\.yaml$' && die "something other than the poms and the chart is staged: $staged"
 fi
 run "${GIT[@]}" commit -q -s -m "$RELEASE_TITLE"
 # In plan mode nothing is committed; the placeholder keeps the printed steps readable.
@@ -300,13 +314,14 @@ RELEASE_COMMIT="<the Release commit>"
 step "Commit: $NEXT_TITLE"
 run ./mvnw -q versions:set -DnewVersion="$NEXT" -DgenerateBackupPoms=false
 run scripts/check-version-matches-tag.sh "$NEXT" --no-maven
+run set_chart_version "$NEXT"
 run rewrite_readme
 # The README is checked against the release it will name, before that release is tagged.
 run python3 scripts/check-readme-versions.py --release "$TAG"
-run "${GIT[@]}" add -- "${READMES[@]}" "${POMS[@]}"
+run "${GIT[@]}" add -- "${READMES[@]}" "${POMS[@]}" "$CHART"
 if [ "$EXECUTE" = "1" ]; then
   staged="$(git diff --cached --name-only)"
-  echo "$staged" | grep -qvE '(^|/)pom\.xml$|(^|/)README\.md$' && die "something other than the poms and README is staged: $staged"
+  echo "$staged" | grep -qvE '(^|/)pom\.xml$|(^|/)README\.md$|^charts/dvara-ai-gateway/Chart\.yaml$' && die "something other than the poms, the READMEs and the chart is staged: $staged"
 fi
 run "${GIT[@]}" commit -q -s -m "$NEXT_TITLE"
 NEXT_COMMIT="<the README and snapshot commit>"
@@ -318,7 +333,7 @@ NEXT_COMMIT="<the README and snapshot commit>"
 # ------------------------------------------------------------ release PR -----
 step "Pull request: $RELEASE_TITLE"
 act git push -q origin "$RELEASE_COMMIT:refs/heads/$RELEASE_BRANCH"
-RELEASE_BODY="Sets the root pom and every module pom to $TAG. Once merged, the merge commit is tagged
+RELEASE_BODY="Sets the root pom, every module pom and the Helm chart (version and appVersion) to $TAG. Once merged, the merge commit is tagged
 \`$TAG\`, so the poms at the tag carry the tag's version; \`release.yml\` checks that before it builds
 or publishes anything.
 
@@ -377,7 +392,7 @@ act git push -q origin "HEAD:refs/heads/$NEXT_BRANCH"
 NEXT_BODY="$TAG is tagged on the \"$RELEASE_TITLE\" commit, whose poms say $TAG.
 
 - The README names $TAG, so \`scripts/check-readme-versions.py\` passes again.
-- The root pom and every module pom move to $NEXT."
+- The root pom, every module pom and the Helm chart's own version move to $NEXT; the chart keeps installing $TAG."
 NEXT_PR=""
 if [ "$EXECUTE" = "1" ]; then
   NEXT_PR="$(open_pr "$NEXT_BRANCH" "$NEXT_TITLE" "$NEXT_BODY")" \
