@@ -24,7 +24,7 @@ no licence, no database and no control plane.
 1. Make an API key. The command prints a `gw_...` key for your callers and a `sha256:...` hash for the gateway:
 
    ```bash
-   docker run --rm ghcr.io/dvarahq/dvara-ai-gateway:1.44.0 --generate-key --name app --workspace default
+   docker run --rm ghcr.io/dvarahq/dvara-ai-gateway:1.45.0 --generate-key --name app --workspace default
    ```
 
 2. Install the chart with the hash:
