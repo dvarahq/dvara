@@ -15,6 +15,8 @@
  */
 package com.dvarahq.gateway.core.a2a;
 
+import java.util.Locale;
+
 /**
  * The security scheme DVARA uses to authenticate to a peer A2A agent — the five
  * schemes the A2A protocol's Agent Card can declare, and AWS SigV4 for a peer behind
@@ -46,7 +48,7 @@ public enum A2aAuthScheme {
             return API_KEY;
         }
         try {
-            return valueOf(value.trim().toUpperCase());
+            return valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return API_KEY;
         }

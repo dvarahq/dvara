@@ -21,6 +21,7 @@ import com.dvarahq.core.routing.RouteRepository;
 import com.dvarahq.core.routing.RouteVersion;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -47,7 +48,7 @@ public class YamlRouteRepository implements RouteRepository {
      * canary's settings, so validation refuses it and points to the startup properties.
      */
     public static RouteConfig.Strategy toStrategy(String strategy) {
-        return switch (strategy == null ? "" : strategy.toLowerCase()) {
+        return switch (strategy == null ? "" : strategy.toLowerCase(Locale.ROOT)) {
             case "round-robin" -> RouteConfig.Strategy.ROUND_ROBIN;
             case "weighted" -> RouteConfig.Strategy.WEIGHTED;
             default -> RouteConfig.Strategy.MODEL_PREFIX;

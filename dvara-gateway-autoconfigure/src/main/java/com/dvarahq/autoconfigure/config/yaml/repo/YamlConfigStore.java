@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -289,7 +290,7 @@ public final class YamlConfigStore {
                     // (PROMPT_TEMPLATE_NOT_ACTIVE) until a field nobody knew about was set.
                     .status(entry.getStatus() == null
                             ? PromptTemplateStatus.ACTIVE
-                            : PromptTemplateStatus.valueOf(entry.getStatus().toUpperCase()))
+                            : PromptTemplateStatus.valueOf(entry.getStatus().toUpperCase(Locale.ROOT)))
                     .version(1)
                     .tags(entry.getTags() != null ? List.copyOf(entry.getTags()) : List.of())
                     .createdAt(now)

@@ -20,6 +20,7 @@ import com.dvarahq.core.pii.PiiDegradedAction;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -203,5 +204,18 @@ class PiiSettingsTest {
 
         assertThat(merged.enabled()).isFalse();
         assertThat(merged.scanResponses()).isFalse();
+    }
+
+    @Test
+    void parseAction_andFromMetadata_parseTokenizeUnderTurkishLocale() {
+        Locale saved = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(PiiSettings.parseAction("tokenize")).isEqualTo(PiiAction.TOKENIZE);
+            assertThat(PiiSettings.fromMetadata("t1", metadata("pii.action", "tokenize")).action())
+                    .isEqualTo(PiiAction.TOKENIZE);
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 }
