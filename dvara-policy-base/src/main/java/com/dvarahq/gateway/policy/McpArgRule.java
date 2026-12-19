@@ -28,6 +28,13 @@ import java.util.regex.Pattern;
 
 public final class McpArgRule implements PolicyRule {
 
+    /**
+     * The policy context attribute that says the tool's arguments are not known yet: a tool a server offers a model in
+     * sampling, checked before the model has called it. A missing argument counts as a match, so this rule would deny
+     * every offered tool it names; it does not match then, and is applied when the model calls the tool.
+     */
+    public static final String ARGUMENTS_NOT_YET_KNOWN = "mcp.args.not_yet_known";
+
     private final List<CompiledArgConstraint> constraints;
 
     McpArgRule(List<CompiledArgConstraint> constraints) {
@@ -50,6 +57,7 @@ public final class McpArgRule implements PolicyRule {
     public boolean matches(PolicyContext context, ChatRequest request) {
         if (context.attributes() == null) return false;
         if (context.attributes().get("mcp.server_id") == null) return false;
+        if (Boolean.TRUE.equals(context.attributes().get(ARGUMENTS_NOT_YET_KNOWN))) return false;
 
         Map<String, Object> args = null;
         if (request.getMetadata() != null) {

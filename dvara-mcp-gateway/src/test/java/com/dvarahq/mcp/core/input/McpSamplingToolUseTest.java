@@ -389,8 +389,28 @@ class McpSamplingToolUseTest {
     // --- A3: a model tool call that fails a check ----------------------------------------------------
 
     @Test
-    void aToolCallPolicyDenies_endsTheCallerRequest_andTheServerGetsNoAnswer() {
+    void aToolAPolicyDenies_isNeverOfferedToTheModel_theRequestIsRefusedBeforeAnyModelCall() {
         when(toolPolicy.evaluate(any(), any())).thenReturn(PolicyDecision.deny("no weather lookups"));
+        StubServer server = new StubServer(n -> inputRequired(withTools()));
+
+        McpResponse response = filter.filter(call(), server);
+
+        assertThat(response.getErrorCode()).isEqualTo("MCP_SAMPLING_REFUSED");
+        assertThat(executor.calls).as("no model call").isEmpty();
+        assertThat(server.bodies).hasSize(1);
+        assertThat(firstRequest(events("MCP_INPUT_REQUESTED").get(0)))
+                .containsEntry("reason", "tool_not_permitted").containsEntry("refused_tool", "get_weather");
+    }
+
+    @Test
+    void aToolCallPolicyDenies_endsTheCallerRequest_andTheServerGetsNoAnswer() {
+        // A rule that needs the call's arguments: it cannot judge the offer, and denies the model's call.
+        when(toolPolicy.evaluate(any(), any())).thenAnswer(inv -> {
+            com.dvarahq.core.policy.PolicyContext context = inv.getArgument(0);
+            return Boolean.TRUE.equals(context.attributes().get(
+                    com.dvarahq.gateway.policy.McpArgRule.ARGUMENTS_NOT_YET_KNOWN))
+                    ? PolicyDecision.ALLOW : PolicyDecision.deny("no weather lookups");
+        });
         StubServer server = new StubServer(n -> n == 1 ? inputRequired(withTools()) : done());
 
         McpResponse response = filter.filter(call(), server);

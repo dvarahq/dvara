@@ -116,4 +116,64 @@ class McpPolicyFilterArgumentsTest {
         assertThat(filter.filter(request, req -> McpResponse.builder().httpStatus(200).build()).getHttpStatus())
                 .isEqualTo(403);
     }
+
+    /** A tool a server offers a model in sampling: no arguments yet. */
+    private static McpRequest offer(String tool) {
+        return McpRequest.builder()
+                .serverId("filesystem").workspaceId("w1").operation("tools/call").toolName(tool)
+                .sampledToolCheck(McpRequest.SAMPLED_TOOL_OFFER)
+                .traceId("t-offer-" + tool)
+                .build();
+    }
+
+    @Test
+    void theFilterAndTheArgumentRuleNameTheSameAttribute() {
+        assertThat(McpPolicyFilter.ARGUMENTS_NOT_YET_KNOWN).isEqualTo(McpArgRule.ARGUMENTS_NOT_YET_KNOWN);
+    }
+
+    @Test
+    void anOfferedToolIsNotRefusedByARuleOnItsArguments_whichAreNotKnownYet() {
+        McpPolicyFilter filter = new McpPolicyFilter(engineWith(pathRule()),
+                Mockito.mock(com.dvarahq.core.audit.AuditWriter.class), ObservationRegistry.NOOP);
+        assertThat(filter.checksSampledToolOffers()).isTrue();
+        assertThat(filter.filter(offer("read_file"), req -> McpResponse.builder().httpStatus(200).build())
+                .getHttpStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void anOfferedToolAPolicyDenies_isRefused_auditedAsAnOffer_withNoToolCallRow() {
+        PolicyEngine denyReadFile = Mockito.mock(PolicyEngine.class);
+        Mockito.when(denyReadFile.evaluate(Mockito.any(PolicyContext.class), Mockito.any(ChatRequest.class)))
+                .thenReturn(PolicyDecision.deny("read_file is not allowed", "p1", "r1"));
+        com.dvarahq.core.audit.AuditWriter audit = Mockito.mock(com.dvarahq.core.audit.AuditWriter.class);
+        com.dvarahq.gateway.core.mcp.McpToolCallRepository rows =
+                Mockito.mock(com.dvarahq.gateway.core.mcp.McpToolCallRepository.class);
+        McpPolicyFilter filter = new McpPolicyFilter(denyReadFile, audit, ObservationRegistry.NOOP, rows);
+
+        McpResponse response = filter.filter(offer("read_file"),
+                req -> { throw new AssertionError("a refused offer goes no further"); });
+
+        assertThat(response.getHttpStatus()).isEqualTo(403);
+        assertThat(response.getErrorCode()).isEqualTo("MCP_POLICY_DENIED");
+        var event = org.mockito.ArgumentCaptor.forClass(com.dvarahq.core.audit.AuditEvent.class);
+        Mockito.verify(audit).write(event.capture());
+        assertThat(event.getValue().eventType()).isEqualTo("MCP_POLICY_DENIED");
+        assertThat(event.getValue().payload()).containsEntry("sampled_tool_check", "offer")
+                .containsEntry("tool_name", "read_file");
+        Mockito.verifyNoInteractions(rows);
+    }
+
+    @Test
+    void anOfferedToolARuleWouldHold_isNotRefusedAtTheOffer() {
+        PolicyEngine hold = Mockito.mock(PolicyEngine.class);
+        Mockito.when(hold.evaluate(Mockito.any(PolicyContext.class), Mockito.any(ChatRequest.class)))
+                .thenReturn(PolicyDecision.approvalRequired("needs a person", "p1", "r1", List.of()));
+        McpPolicyFilter filter = new McpPolicyFilter(hold,
+                Mockito.mock(com.dvarahq.core.audit.AuditWriter.class), ObservationRegistry.NOOP);
+        McpRequest offered = offer("read_file");
+
+        assertThat(filter.filter(offered, req -> McpResponse.builder().httpStatus(200).build()).getHttpStatus())
+                .isEqualTo(200);
+        assertThat(offered.getPolicyHold()).as("a hold is decided when the model calls the tool").isNull();
+    }
 }
