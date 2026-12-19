@@ -17,6 +17,8 @@ package com.dvarahq.core.routing;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PriorityTierTest {
@@ -24,6 +26,17 @@ class PriorityTierTest {
     @Test
     void fromString_premium_returnsPremium() {
         assertThat(PriorityTier.fromString("premium")).isEqualTo(PriorityTier.PREMIUM);
+    }
+
+    @Test
+    void fromString_premium_returnsPremiumUnderTurkishLocale() {
+        Locale saved = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(PriorityTier.fromString("premium")).isEqualTo(PriorityTier.PREMIUM);
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 
     @Test

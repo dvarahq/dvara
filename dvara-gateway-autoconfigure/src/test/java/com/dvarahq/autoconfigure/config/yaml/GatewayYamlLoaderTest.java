@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -776,5 +777,52 @@ class GatewayYamlLoaderTest {
                 .containsEntry("provider.openai.api-key", "acme-openai")
                 .containsEntry("provider.bedrock.access-key", "acme-access")
                 .containsEntry("provider.bedrock.secret-key", "acme-secret");
+    }
+
+    @Test
+    void load_acceptsActiveStatusesAndStrategiesUnderTurkishLocale() throws IOException {
+        Locale saved = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            Path configFile = tempDir.resolve("gateway-tr.yaml");
+            Files.writeString(configFile, """
+                    workspaces:
+                      - id: acme
+                        name: Acme
+                        status: active
+                    policies:
+                      - id: allow-all
+                        name: Allow All
+                        status: active
+                        action: allow
+                    prompt_templates:
+                      - id: greet
+                        name: Greet
+                        status: active
+                        template: "Hello {{name}}"
+                    routes:
+                      - id: balanced
+                        model: "gpt*"
+                        strategy: WEIGHTED
+                        providers:
+                          - provider: openai
+                            weight: 100
+                    """);
+
+            GatewayYamlConfig config = GatewayYamlLoader.load(
+                    Map.of("GATEWAY_CONFIG_FILE", configFile.toString())::get).orElseThrow();
+            var store = new com.dvarahq.autoconfigure.config.yaml.repo.YamlConfigStore(config);
+
+            assertThat(store.workspacesById()).containsKey("acme");
+            assertThat(store.policies()).hasSize(1);
+            assertThat(store.templates()).hasSize(1);
+            assertThat(store.templates().get(0).getStatus())
+                    .isEqualTo(com.dvarahq.core.prompt.PromptTemplateStatus.ACTIVE);
+            assertThat(com.dvarahq.autoconfigure.config.yaml.repo.YamlRouteRepository.toStrategy(
+                    store.routes().get(0).getStrategy()))
+                    .isEqualTo(com.dvarahq.core.routing.RouteConfig.Strategy.WEIGHTED);
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 }
