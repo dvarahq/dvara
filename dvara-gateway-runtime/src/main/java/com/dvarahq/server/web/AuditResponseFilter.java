@@ -69,6 +69,13 @@ public class AuditResponseFilter extends OncePerRequestFilter {
      */
     public static final String ATTR_SEARCH = "gateway.audit.search";
 
+    /**
+     * Set by the Responses endpoint when the provider ran tools itself (web search, code interpreter, a remote MCP
+     * server): each use with what identifies it, and how many of each type, for this record. Hashes of queries, code
+     * and arguments, never the text.
+     */
+    public static final String ATTR_HOSTED_TOOLS = "gateway.audit.hosted_tools";
+
     /** Set by the videos endpoints: the job, its parameters and a SHA-256 of what was sent or downloaded. */
     public static final String ATTR_VIDEOS = "gateway.audit.videos";
 
@@ -125,6 +132,8 @@ public class AuditResponseFilter extends OncePerRequestFilter {
             putIfPresent(payload, "audio", request.getAttribute(ATTR_AUDIO));
             // A search's query hash, domain lists and result URLs, never the query or the snippets.
             putIfPresent(payload, "search", request.getAttribute(ATTR_SEARCH));
+            // The tools the provider ran itself, use by use, with hashes of what they ran, never the text.
+            putIfPresent(payload, "hosted_tools", request.getAttribute(ATTR_HOSTED_TOOLS));
             // A video call's job and parameters, and a hash of what passed through, never the video.
             putIfPresent(payload, "videos", request.getAttribute(ATTR_VIDEOS));
             // An OCR call's model, document type, a hash of how the document was named and the pages, never the text.

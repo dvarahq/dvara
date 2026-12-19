@@ -93,6 +93,10 @@ import java.util.stream.Collectors;
  * (reasoning summaries, encrypted reasoning, reasoning input items) is accepted and left out, because
  * the gateway calls chat completions, which returns none. Stateful conversation, built-in tools,
  * background mode, and file/audio input are rejected with {@code UNSUPPORTED_CAPABILITY} (400).
+ *
+ * <p>A workspace may allow some built-in tools ({@link com.dvarahq.core.workspace.ResponsesHostedToolsSettings}).
+ * They go on as they came on a direct route to OpenAI or Azure OpenAI, and each use the provider reports in its
+ * answer is put on the call's audit record ({@link HostedToolAudit}) and counted on its usage.
  */
 @RestController
 @RequestMapping("/v1")
@@ -116,6 +120,10 @@ public class ResponsesController {
     private final com.dvarahq.server.service.StreamStops streamStops;
     /** How many streams a workspace may have open, and how long one write to the client may take. */
     private final com.dvarahq.server.service.StreamSlots streamSlots;
+    /** Where a workspace's provider-run tool setting is read; none in a build without workspaces. */
+    private final org.springframework.beans.factory.ObjectProvider<com.dvarahq.core.workspace.WorkspaceRepository> workspaces;
+    /** This gateway's own MCP endpoint as a provider reaches it; blank when not configured. */
+    private final String gatewayMcpUrl;
 
     public ResponsesController(ProviderDispatcher dispatcher,
                                RequestPipeline requestPipeline,
@@ -134,10 +142,16 @@ public class ResponsesController {
                               org.springframework.beans.factory.ObjectProvider<CallOutcomeListener> outcomeListeners,
                                     org.springframework.beans.factory.ObjectProvider<com.dvarahq.core.filter.StreamStopCheck> streamStopChecks,
                                     org.springframework.beans.factory.ObjectProvider<com.dvarahq.server.service.StreamSlots> streamSlots,
+                                    org.springframework.beans.factory.ObjectProvider<com.dvarahq.core.workspace.WorkspaceRepository> workspaces,
+                                    @org.springframework.beans.factory.annotation.Value(
+                                            "${dvara.llm-gateway.responses.gateway-mcp-url:${dvara.mcp-gateway.oauth.resource:}}")
+                                    String gatewayMcpUrl,
                                     @org.springframework.beans.factory.annotation.Value(
                                             "${dvara.llm-gateway.resilience.timeout.streaming-timeout-ms:120000}")
                                     long streamingTimeoutMs) {
         this.streamingTimeoutMs = streamingTimeoutMs;
+        this.workspaces = workspaces;
+        this.gatewayMcpUrl = gatewayMcpUrl;
         this.streamStops = com.dvarahq.server.service.StreamStops.of(streamStopChecks);
         this.streamSlots = com.dvarahq.server.service.StreamSlots.of(streamSlots);
         this.executionService = new ChatExecutionService(dispatcher, requestPipeline, responseCache,
@@ -168,9 +182,14 @@ public class ResponsesController {
         httpRequest.setAttribute(AccessLogFilter.ATTR_MODEL, request.getModel());
         httpRequest.setAttribute(AccessLogFilter.ATTR_STREAM, String.valueOf(stream));
 
-        ChatRequest internal = governable(raw, request);
+        // The workspace is read only when the request carries a provider-run tool.
+        ResponsesTools.HostedTools hosted = ResponsesTools.anyBuiltIn(request.getTools())
+                || ResponsesTools.anyBuiltIn(addedTools(request))
+                ? hostedTools((String) httpRequest.getAttribute("workspaceId"))
+                : new ResponsesTools.HostedTools(java.util.Set.of(), gatewayMcpUrl);
+        ChatRequest internal = governable(raw, request, hosted);
         OpenAiResponsesBody passthrough = internal.getOpenAiResponses();
-        ResponsesTools.Names names = readTools(request).names();
+        ResponsesTools.Names names = readTools(request, hosted).names();
 
         if (stream) {
             // Taken first, so a workspace at its limit is refused before anything else is done for the stream.
@@ -199,6 +218,11 @@ public class ResponsesController {
                 response.getGatewayHeaders().forEach(builder::header);
             }
             ContextResponseHeaders.apply(builder, ctx, policyDecision);
+            if (passthrough != null && passthrough.upstreamResponse() != null && !result.cacheHit()) {
+                HostedToolAudit hostedUses = new HostedToolAudit();
+                hostedUses.fromOutput(passthrough.upstreamResponse().path("output"));
+                hostedUses.record(httpRequest);
+            }
             String asSent = asOpenAiSentIt(passthrough, response);
             if (asSent != null) {
                 return builder.contentType(MediaType.APPLICATION_JSON).body(asSent);
@@ -206,6 +230,35 @@ public class ResponsesController {
             return builder.body(toResponseResult(response, names));
         } finally {
             executionService.releasePriority(ctx);
+        }
+    }
+
+    /**
+     * The provider-run tools the workspace allows ({@code responses.hosted_tools}), and this gateway's MCP endpoint.
+     * None when the request names no workspace, no workspace store is present, or the setting cannot be read: the
+     * tools are then refused, as they are by default.
+     */
+    ResponsesTools.HostedTools hostedTools(String workspaceId) {
+        com.dvarahq.core.workspace.WorkspaceRepository repository = workspaces == null ? null : workspaces.getIfAvailable();
+        if (workspaceId == null || repository == null) {
+            return new ResponsesTools.HostedTools(java.util.Set.of(), gatewayMcpUrl);
+        }
+        try {
+            Object value = repository.findById(workspaceId)
+                    .map(com.dvarahq.core.workspace.Workspace::governanceSettings)
+                    .map(settings -> settings.get(com.dvarahq.core.workspace.ResponsesHostedToolsSettings.KEY))
+                    .orElse(null);
+            List<String> unknown = com.dvarahq.core.workspace.ResponsesHostedToolsSettings.unknown(value);
+            if (!unknown.isEmpty()) {
+                log.warn("Ignoring {} entries {} for workspace {}: not provider-run tool types it can allow",
+                        com.dvarahq.core.workspace.ResponsesHostedToolsSettings.KEY, unknown, workspaceId);
+            }
+            return new ResponsesTools.HostedTools(
+                    com.dvarahq.core.workspace.ResponsesHostedToolsSettings.allowed(value), gatewayMcpUrl);
+        } catch (RuntimeException e) {
+            log.warn("Could not read the provider-run tool setting of workspace {}, so none are allowed: {}",
+                    workspaceId, e.toString());
+            return new ResponsesTools.HostedTools(java.util.Set.of(), gatewayMcpUrl);
         }
     }
 
@@ -338,6 +391,7 @@ public class ResponsesController {
             ChatExecutionService.Attribution who = openedBy;
             Relay relay = new Relay(emitter, seq);
             boolean recorded = false;
+            HostedToolAudit hostedUses = new HostedToolAudit();
             try {
                 Iterator<SseChunk> reading = resumed;
 
@@ -363,6 +417,7 @@ public class ResponsesController {
                 while (!completed.get() && reading.hasNext()) {   // cancellation first; see ChatCompletionController
                     SseChunk chunk = reading.next();
                     AccessLogFilter.noteProviderAnswer(httpRequest, chunk);
+                    hostedUses.fromEvent(chunk.getResponsesEvent());
                     // Before the chunk is written: a stream that must end does not send it.
                     stopProbe.checkpoint(chunk);
                     // the exact usage arrives on the final chunk. Hold the last non-null
@@ -473,6 +528,8 @@ public class ResponsesController {
                             traceId, closeEx.getMessage());
                 }
             }
+            // Before the emitter completes, which starts the async dispatch that writes the audit record.
+            hostedUses.record(httpRequest);
             // the tail runs before the emitter completes; a whole stream was recorded before its last
             // event. See ChatCompletionController.
             if (!recorded) {
@@ -828,10 +885,26 @@ public class ResponsesController {
      * route translates.
      */
     static ChatRequest governable(com.fasterxml.jackson.databind.node.ObjectNode raw, ResponseRequest request) {
+        return governable(raw, request, ResponsesTools.HostedTools.NONE);
+    }
+
+    /**
+     * As {@link #governable(com.fasterxml.jackson.databind.node.ObjectNode, ResponseRequest)}, with the provider-run
+     * tools the workspace allows. A request that carries one is refused when its body cannot be kept as it came:
+     * a translation would leave the tool out.
+     */
+    static ChatRequest governable(com.fasterxml.jackson.databind.node.ObjectNode raw, ResponseRequest request,
+                                  ResponsesTools.HostedTools hosted) {
         rejectUnsupported(request);
-        ChatRequest internal = toInternal(request);
+        ChatRequest internal = toInternal(request, hosted);
         OpenAiResponsesBody passthrough = ResponsesSlots.body(raw, internal.getMessages());
         if (passthrough == null) {
+            boolean carriesHosted = internal.getResponsesApiOnly() != null && internal.getResponsesApiOnly().stream()
+                    .anyMatch(what -> what.startsWith(ResponsesTools.HOSTED_PREFIX));
+            if (carriesHosted) {
+                throw unsupported("This request carries a provider-run tool, which goes on only as the request came, "
+                        + "on a direct route to OpenAI or Azure OpenAI, and the gateway could not keep it as it came.");
+            }
             log.warn("A Responses API request could not be kept as it came; it is translated on every route");
         }
         return internal.toBuilder().openAiResponses(passthrough).build();
@@ -912,6 +985,10 @@ public class ResponsesController {
     // -------------------------------------------------------------------------
 
     static ChatRequest toInternal(ResponseRequest r) {
+        return toInternal(r, ResponsesTools.HostedTools.NONE);
+    }
+
+    static ChatRequest toInternal(ResponseRequest r, ResponsesTools.HostedTools hosted) {
         List<MultimodalMessage> messages = new ArrayList<>();
         if (r.getInstructions() != null && !r.getInstructions().isBlank()) {
             messages.add(MultimodalMessage.builder()
@@ -923,7 +1000,7 @@ public class ResponsesController {
         if (messages.isEmpty()) {
             throw new GatewayException("INVALID_REQUEST", "input is required");
         }
-        ResponsesTools.Read read = readTools(r);
+        ResponsesTools.Read read = readTools(r, hosted);
         List<com.dvarahq.core.model.ToolDefinition> tools = read.tools();
         return ChatRequest.builder()
                 .responsesApiOnly(read.responsesApiOnly())
@@ -948,6 +1025,15 @@ public class ResponsesController {
 
     /** The request's tools, with the tools its input items add: {@code additional_tools} and tool search results. */
     static ResponsesTools.Read readTools(ResponseRequest r) {
+        return readTools(r, ResponsesTools.HostedTools.NONE);
+    }
+
+    static ResponsesTools.Read readTools(ResponseRequest r, ResponsesTools.HostedTools hosted) {
+        return ResponsesTools.read(r.getTools(), addedTools(r), hosted);
+    }
+
+    /** The tools the request's input items add: {@code additional_tools} and tool search results. */
+    private static List<Object> addedTools(ResponseRequest r) {
         List<Object> added = new ArrayList<>();
         if (r.getInput() instanceof List<?> items) {
             for (Object item : items) {
@@ -957,7 +1043,7 @@ public class ResponsesController {
                 }
             }
         }
-        return ResponsesTools.read(r.getTools(), added);
+        return added;
     }
 
     /** The end-user id: {@code safety_identifier} if sent, else {@code user}; blank is none (#54). */

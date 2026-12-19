@@ -42,7 +42,8 @@ import java.util.Set;
  * opening item and {@code response.function_call_arguments.delta} as tool-call fragments; a custom tool call's
  * input as the arguments {@code {"input": "..."}}, opened with the item, escaped as it streams and closed when
  * the item is done. {@code response.completed} is the terminal chunk and carries the usage, cached input and
- * reasoning tokens included; {@code response.incomplete} ends the stream with the finish reason {@code length}.
+ * reasoning tokens included, and the tools the provider ran itself counted from the response's output;
+ * {@code response.incomplete} ends the stream with the finish reason {@code length}.
  * {@code response.failed} and {@code error} are a {@code PROVIDER_ERROR}, as is a stream that ends before its
  * terminal event. Every other event is a chunk with no content.</p>
  */
@@ -160,11 +161,11 @@ public final class OpenAiResponsesStreamDecoder implements Iterator<SseChunk>, A
             case "response.completed" -> chunk.done(true)
                     .id(event.path("response").path("id").asText(null))
                     .finishReason(callIndexes.isEmpty() ? "stop" : "tool_calls")
-                    .usage(OpenAiResponsesBody.usage(event.path("response").get("usage")));
+                    .usage(OpenAiResponsesBody.responseUsage(event.path("response")));
             case "response.incomplete" -> chunk.done(true)
                     .id(event.path("response").path("id").asText(null))
                     .finishReason("length")
-                    .usage(OpenAiResponsesBody.usage(event.path("response").get("usage")));
+                    .usage(OpenAiResponsesBody.responseUsage(event.path("response")));
             case "response.failed", "error" -> throw failure(type, event, data);
             default -> { }
         }

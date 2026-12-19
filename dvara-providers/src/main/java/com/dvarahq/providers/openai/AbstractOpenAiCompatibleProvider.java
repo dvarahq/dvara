@@ -207,7 +207,7 @@ public abstract class AbstractOpenAiCompatibleProvider extends AbstractLlmProvid
                 .created(response.path("created_at").asLong(java.time.Instant.now().getEpochSecond()))
                 .model(request.getModel())
                 .choices(List.of(ChatResponse.Choice.builder().index(0).message(message).finishReason(finish).build()))
-                .usage(OpenAiResponsesBody.usage(response.get("usage")))
+                .usage(OpenAiResponsesBody.responseUsage(response))
                 .build();
         passthrough.upstreamResponse(response);
         return out;
