@@ -29,6 +29,9 @@ import java.util.Map;
  * level on a scale ({@code score}), and on some providers a region of an image. The body is carried as the caller sent
  * it, every field but {@code model}, so a field or a question type the gateway does not know reaches the provider
  * unchanged. Only {@code state} may differ: it is what the input checks left of it.
+ *
+ * <p>In OpenAI's shape ({@link DecisionShape#OPENAI}) the body is {@code input}, {@code instructions} and a list of
+ * {@code questions} instead; there the text in {@code input} and {@code instructions} is what the checks left of it.
  */
 @Data
 @Builder(toBuilder = true)
@@ -46,4 +49,8 @@ public class DecisionRequest {
      */
     @Builder.Default
     private Map<String, String> headers = Map.of();
+
+    /** The shape of {@link #body}: System One's, unless the caller wrote OpenAI's. */
+    @Builder.Default
+    private DecisionShape shape = DecisionShape.SYSTEM_ONE;
 }

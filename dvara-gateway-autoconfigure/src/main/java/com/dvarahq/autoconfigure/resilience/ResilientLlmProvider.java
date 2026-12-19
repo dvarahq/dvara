@@ -255,6 +255,11 @@ public class ResilientLlmProvider implements LlmProvider {
         return delegate.supportsDecisions(model);
     }
 
+    @Override
+    public com.dvarahq.core.model.DecisionShape decisionShape(String model) {
+        return delegate.decisionShape(model);
+    }
+
     /** Billed in input tokens, as a chat call is, so retried as a chat call is. */
     @Override
     public com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {

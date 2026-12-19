@@ -16,6 +16,7 @@
 package com.dvarahq.providers.ollama;
 
 import com.dvarahq.providers.support.CredentialInterceptor;
+import com.dvarahq.providers.support.DecisionWire;
 import com.dvarahq.providers.support.ImageFetcher;
 import com.dvarahq.providers.support.ProviderErrors;
 
@@ -23,6 +24,8 @@ import com.dvarahq.core.exception.GatewayException;
 import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ChatResponse;
 import com.dvarahq.core.model.ContentBlock;
+import com.dvarahq.core.model.DecisionRequest;
+import com.dvarahq.core.model.DecisionResponse;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
 import com.dvarahq.core.model.MultimodalMessage;
@@ -232,6 +235,46 @@ public class OllamaProvider extends AbstractLlmProvider {
                         .totalTokens(resp.getUsage() != null ? resp.getUsage().getTotalTokens() : 0)
                         .build())
                 .build();
+    }
+
+    // -------------------------------------------------------------------------
+    // Decisions
+    // -------------------------------------------------------------------------
+
+    /** The name every Ollama decision model starts with, as in {@code ollama/d1-omni:600m}. */
+    static final String DECISION_MODEL_PREFIX = "ollama/d1-";
+
+    /** Ollama's decision models: the d1 family, such as {@code ollama/d1-omni:600m} and {@code ollama/d1-omni:2b}. */
+    @Override
+    public boolean supportsDecisions(String model) {
+        return model != null && model.startsWith(DECISION_MODEL_PREFIX)
+                && model.length() > DECISION_MODEL_PREFIX.length();
+    }
+
+    /**
+     * Ollama's System One endpoint, {@code POST /v1/systemone}, with the model named without its prefix, on the same
+     * endpoint a chat call would use. The caller's body goes as written. Ollama takes no key; a workspace's own
+     * endpoint gets the key registered with it.
+     */
+    @Override
+    public DecisionResponse decide(DecisionRequest request) {
+        Target target = target();
+        java.util.Map<String, String> headers = request.getHeaders() == null ? Map.of() : request.getHeaders();
+        com.fasterxml.jackson.databind.JsonNode answer = target.post("/v1/systemone")
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(h -> headers.forEach(h::set))
+                .body(DecisionWire.withModel(request, stripPrefix(request.getModel())))
+                .retrieve()
+                .onStatus(OllamaProvider::refusedRedirect, (req, res) -> {
+                    throw new GatewayException("PROVIDER_ERROR",
+                            "The Ollama endpoint answered with a redirect, which is not followed");
+                })
+                .onStatus(status -> status.isError(), (req, res) -> {
+                    throw ProviderErrors.refusal("Ollama", res, "Ollama decision error",
+                            " for model " + stripPrefix(request.getModel()));
+                })
+                .body(com.fasterxml.jackson.databind.JsonNode.class);
+        return DecisionWire.read(answer, "Ollama");
     }
 
     // -------------------------------------------------------------------------

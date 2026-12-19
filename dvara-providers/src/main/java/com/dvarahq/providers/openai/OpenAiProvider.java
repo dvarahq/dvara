@@ -18,6 +18,9 @@ package com.dvarahq.providers.openai;
 import com.dvarahq.providers.support.ProviderErrors;
 
 import com.dvarahq.core.model.ChatRequest;
+import com.dvarahq.core.model.DecisionRequest;
+import com.dvarahq.core.model.DecisionResponse;
+import com.dvarahq.core.model.DecisionShape;
 import com.dvarahq.core.model.EmbeddingRequest;
 import com.dvarahq.core.model.EmbeddingResponse;
 import com.dvarahq.core.model.ImageRequest;
@@ -29,6 +32,7 @@ import com.dvarahq.core.model.SpeechResponse;
 import com.dvarahq.core.provider.ProviderCapabilities;
 import com.dvarahq.core.secret.SecretProvider;
 import com.dvarahq.providers.support.CredentialInterceptor;
+import com.dvarahq.providers.support.DecisionWire;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
@@ -182,6 +186,36 @@ public class OpenAiProvider extends AbstractOpenAiCompatibleProvider {
                         .totalTokens(oai.getUsage()  != null ? oai.getUsage().getTotalTokens()  : 0)
                         .build())
                 .build();
+    }
+
+    // -------------------------------------------------------------------------
+    // Decisions: the luna family
+    // -------------------------------------------------------------------------
+
+    /** The marker in the name of an OpenAI decision model, such as {@code gpt-6-luna} or {@code gpt-5.6-luna}. */
+    static final String DECISION_MODEL_MARKER = "-luna";
+
+    /** OpenAI's decision models: a GPT model whose name has {@code -luna} in it, such as {@code gpt-6-luna}. */
+    @Override
+    public boolean supportsDecisions(String model) {
+        return model != null && model.startsWith("gpt") && model.contains(DECISION_MODEL_MARKER);
+    }
+
+    /** OpenAI's decision models take OpenAI's body: {@code input}, {@code instructions} and a list of questions. */
+    @Override
+    public DecisionShape decisionShape(String model) {
+        return DecisionShape.OPENAI;
+    }
+
+    /**
+     * OpenAI's Decisions API, {@code POST /decisions} under the API's {@code /v1}. The caller's body goes as written,
+     * with {@code model} set, so {@code safety_identifier}, {@code prompt_cache_key} and any field OpenAI adds later
+     * work; OpenAI refuses a field it does not take with its own 400.
+     */
+    @Override
+    public DecisionResponse decide(DecisionRequest request) {
+        return DecisionWire.post(restClient, "/decisions", DecisionWire.withModel(request, request.getModel()),
+                request, upstreamLabel());
     }
 
     // -------------------------------------------------------------------------
