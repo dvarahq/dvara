@@ -476,6 +476,33 @@ class GatewayYamlLoaderTest {
     }
 
     @Test
+    void validate_statusActiveIsAcceptedWhateverTheDefaultLocale() throws IOException {
+        // In Turkish, "active".toUpperCase() is "ACTİVE" (dotted capital I), which matches no status.
+        GatewayYamlConfig config = parse("""
+                workspaces:
+                  - id: acme
+                    status: active
+                policies:
+                  - id: p
+                    dsl: "rules: []"
+                    workspace: acme
+                    status: active
+                prompt_templates:
+                  - id: t
+                    template: Hello
+                    workspace: acme
+                    status: active
+                """);
+        java.util.Locale saved = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(GatewayYamlLoader.validate(config)).isEmpty();
+        } finally {
+            java.util.Locale.setDefault(saved);
+        }
+    }
+
+    @Test
     void validate_promptTemplateWithBraceShapedTextThatIsNotAPlaceholder_returnsError() {
         // Left alone it is not extracted as a variable, not substituted, and delivered to the model
         // as literal braces — so the author's first evidence is a customer reading it in a reply.
