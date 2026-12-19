@@ -177,6 +177,14 @@ public interface LlmProvider {
         return false;
     }
 
+    /**
+     * The shape of body the decision model {@code model} takes: System One's {@code state} and {@code questions}, or
+     * OpenAI's {@code input} and list of {@code questions}. A call in the other shape is refused before it is sent.
+     */
+    default com.dvarahq.core.model.DecisionShape decisionShape(String model) {
+        return com.dvarahq.core.model.DecisionShape.SYSTEM_ONE;
+    }
+
     /** The answers {@code model} gives to the request's questions about its state, with the tokens it counted. */
     default com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {
         throw new UnsupportedOperationException("Decisions not supported by provider: " + name());
