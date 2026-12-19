@@ -169,6 +169,34 @@ class OpenAiResponsesRouteTest {
     }
 
     @Test
+    void theToolsOpenAiRanItself_areCountedOnTheUsage_wholeAndStreamed() {
+        String answer = """
+                {"id":"resp_3","status":"completed","output":[
+                  {"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"q"}},
+                  {"type":"code_interpreter_call","id":"ci_1","status":"completed","code":"1+1","container_id":"c"},
+                  {"type":"message","id":"msg_1","role":"assistant","content":[{"type":"output_text","text":"2"}]}],
+                 "usage":{"input_tokens":10,"output_tokens":2,"total_tokens":12}}
+                """;
+        server.expect(requestTo("https://api.openai.com/v1/responses"))
+                .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.openai.com/v1/responses"))
+                .andRespond(withSuccess("event: response.completed\ndata: {\"type\":\"response.completed\","
+                        + "\"sequence_number\":0,\"response\":" + answer.replace("\n", "") + "}\n\n",
+                        MediaType.TEXT_EVENT_STREAM));
+
+        ChatResponse whole = provider.chat(request("gpt-5.5"));
+        List<SseChunk> chunks = new ArrayList<>();
+        provider.streamChat(request("gpt-5.5")).forEachRemaining(chunks::add);
+
+        server.verify();
+        assertThat(whole.getUsage().getUnits().hostedToolCalls())
+                .containsExactly(java.util.Map.entry("web_search_call", 1), java.util.Map.entry("code_interpreter_call", 1));
+        assertThat(chunks.get(chunks.size() - 1).getUsage().getUnits().hostedToolCalls())
+                .isEqualTo(whole.getUsage().getUnits().hostedToolCalls());
+        assertThat(whole.getUsage().getTotalTokens()).isEqualTo(12);
+    }
+
+    @Test
     void aStreamThatEndsBeforeItCompletes_isAProviderError() {
         server.expect(requestTo("https://api.openai.com/v1/responses"))
                 .andRespond(withSuccess("""

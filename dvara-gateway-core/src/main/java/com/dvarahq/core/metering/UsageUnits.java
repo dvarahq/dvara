@@ -40,6 +40,9 @@ import java.util.Map;
  * @param videoResolution  the resolution of the generated video, such as {@code 720p}; null when none or not known
  * @param searches         searches run, such as rerank queries
  * @param pages            document pages read, such as an OCR call's
+ * @param hostedToolCalls  the tools the provider ran itself during the call, by the output item type it reported
+ *                         ({@code web_search_call}, {@code code_interpreter_call}, ...), each with how many times it
+ *                         ran; empty when it ran none. Counted, not priced in tokens
  */
 public record UsageUnits(int imageInputTokens,
                          int images, String imageSize, String imageQuality,
@@ -47,7 +50,10 @@ public record UsageUnits(int imageInputTokens,
                          long characters, BigDecimal speechSeconds,
                          BigDecimal videoSeconds, String videoResolution,
                          int searches,
-                         int pages) {
+                         int pages,
+                         @com.fasterxml.jackson.annotation.JsonInclude(
+                                 com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                         Map<String, Integer> hostedToolCalls) {
 
     /**
      * The attribute that holds the units a call plans to consume, set before the request filters run: on the servlet
@@ -62,9 +68,24 @@ public record UsageUnits(int imageInputTokens,
 
     public UsageUnits {
         if (imageInputTokens < 0 || images < 0 || characters < 0 || searches < 0 || pages < 0
-                || negative(audioSeconds) || negative(speechSeconds) || negative(videoSeconds)) {
+                || negative(audioSeconds) || negative(speechSeconds) || negative(videoSeconds)
+                || (hostedToolCalls != null && hostedToolCalls.values().stream().anyMatch(n -> n == null || n < 0))) {
             throw new IllegalArgumentException("a usage unit cannot be negative");
         }
+        hostedToolCalls = hostedToolCalls == null ? Map.of()
+                : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(hostedToolCalls));
+    }
+
+    /** The units of a call in which the provider ran no tools of its own, as they were before those were counted. */
+    public UsageUnits(int imageInputTokens,
+                      int images, String imageSize, String imageQuality,
+                      BigDecimal audioSeconds,
+                      long characters, BigDecimal speechSeconds,
+                      BigDecimal videoSeconds, String videoResolution,
+                      int searches,
+                      int pages) {
+        this(imageInputTokens, images, imageSize, imageQuality, audioSeconds, characters, speechSeconds,
+                videoSeconds, videoResolution, searches, pages, Map.of());
     }
 
     /** The units of a call that read no document pages, as they were before pages were counted. */
@@ -75,7 +96,7 @@ public record UsageUnits(int imageInputTokens,
                       BigDecimal videoSeconds, String videoResolution,
                       int searches) {
         this(imageInputTokens, images, imageSize, imageQuality, audioSeconds, characters, speechSeconds,
-                videoSeconds, videoResolution, searches, 0);
+                videoSeconds, videoResolution, searches, 0, Map.of());
     }
 
     /** {@code pages} document pages read, and nothing else. */
@@ -83,17 +104,26 @@ public record UsageUnits(int imageInputTokens,
         return new UsageUnits(0, 0, null, null, null, 0, null, null, null, 0, pages);
     }
 
+    /** These units with the tools the provider ran itself, by output item type; the same units when there are none. */
+    public UsageUnits withHostedToolCalls(Map<String, Integer> calls) {
+        if (calls == null || calls.isEmpty()) {
+            return this;
+        }
+        return new UsageUnits(imageInputTokens, images, imageSize, imageQuality, audioSeconds, characters,
+                speechSeconds, videoSeconds, videoResolution, searches, pages, calls);
+    }
+
     /** Whether the call consumed none of these units. */
     public boolean isEmpty() {
         return imageInputTokens == 0 && images == 0 && characters == 0 && searches == 0 && pages == 0
-                && zero(audioSeconds) && zero(speechSeconds) && zero(videoSeconds);
+                && zero(audioSeconds) && zero(speechSeconds) && zero(videoSeconds) && hostedToolCalls.isEmpty();
     }
 
     /**
      * The units the call consumed, by their wire names, as a usage row or an audit event records them:
      * {@code image_input_tokens}, {@code images}, {@code image_size}, {@code image_quality},
      * {@code audio_seconds}, {@code characters}, {@code speech_seconds}, {@code video_seconds},
-     * {@code video_resolution}, {@code searches} and {@code pages}. Only the units consumed appear, with the size,
+     * {@code video_resolution}, {@code searches}, {@code pages} and {@code hosted_tool_calls}. Only the units consumed appear, with the size,
      * quality or resolution of what they describe; empty for {@link #NONE}.
      */
     public Map<String, Object> asMap() {
@@ -124,6 +154,9 @@ public record UsageUnits(int imageInputTokens,
         }
         if (pages > 0) {
             map.put("pages", pages);
+        }
+        if (!hostedToolCalls.isEmpty()) {
+            map.put("hosted_tool_calls", hostedToolCalls);
         }
         return map;
     }

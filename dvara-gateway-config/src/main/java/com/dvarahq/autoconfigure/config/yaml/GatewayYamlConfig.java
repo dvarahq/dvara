@@ -194,8 +194,9 @@ public class GatewayYamlConfig {
      * need {@link #metadata}.
      *
      * <p>{@code metadata} is where per-workspace enforcement lives: {@code pii.action},
-     * {@code guardrail.action}, {@code rate-limit.requests-per-minute} and the rest. The typed
-     * settings repositories are injected as {@code ObjectProvider} and fall back to this map when
+     * {@code guardrail.action}, {@code rate-limit.requests-per-minute}, {@code responses.hosted_tools} (the
+     * provider-run tools a {@code /v1/responses} call may use, for example {@code [web_search]}) and the rest.
+     * The typed settings repositories are injected as {@code ObjectProvider} and fall back to this map when
      * absent, so a workspace can be fully governed from the file without any of them.
      */
     @Data

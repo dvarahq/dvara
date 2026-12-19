@@ -1678,6 +1678,28 @@ class ProviderDispatcherTest {
         verify(openai).chat(any());
     }
 
+    @Test
+    void aProviderRunTool_isRefusedOnARouteThatIsNotADirectResponsesApi_sayingWhatItNeeds() {
+        ChatRequest request = chatRequest("claude-sonnet").toBuilder().responsesApiOnly(List.of(
+                "the provider-run tool web_search, which runs only on a direct route to OpenAI or Azure OpenAI")).build();
+        LlmProvider anthropic = mock(LlmProvider.class);
+        when(anthropic.supports(any())).thenReturn(true);
+        when(anthropic.name()).thenReturn("anthropic");
+        when(anthropic.capabilities()).thenReturn(fullCaps());
+
+        assertThatThrownBy(() -> dispatcher(List.of(anthropic)).chat(request))
+                .isInstanceOf(GatewayException.class)
+                .satisfies(e -> assertThat(((GatewayException) e).getCode()).isEqualTo("UNSUPPORTED_CAPABILITY"))
+                .hasMessageContaining("anthropic")
+                .hasMessageContaining("the provider-run tool web_search")
+                .hasMessageContaining("direct route to OpenAI or Azure OpenAI");
+        assertThatThrownBy(() -> dispatcher(List.of(anthropic)).streamChat(request.toBuilder().stream(true).build()))
+                .isInstanceOf(GatewayException.class)
+                .hasMessageContaining("the provider-run tool web_search");
+        verify(anthropic, org.mockito.Mockito.never()).chat(any());
+        verify(anthropic, org.mockito.Mockito.never()).streamChat(any());
+    }
+
     /** A Messages API request whose tools are the given JSON, as the doorway hands it to the dispatcher. */
     private static ChatRequest messagesRequest(String tools) {
         com.dvarahq.core.model.AnthropicMessagesBody body = com.dvarahq.core.model.AnthropicMessagesBody.parse(("""

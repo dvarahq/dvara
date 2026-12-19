@@ -20,6 +20,7 @@ import com.dvarahq.core.model.ContentBlock;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.model.ToolCall;
 import com.dvarahq.core.model.ToolDefinition;
+import com.dvarahq.core.workspace.ResponsesHostedToolsSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,8 +48,12 @@ import java.util.Map;
  * </ul>
  *
  * <p>A built-in tool type (web search, file search, code interpreter, computer use, image generation,
- * a remote MCP server, a shell) runs at the provider, where nothing it reads or returns passes the
- * gateway's checks, so it is refused with {@code UNSUPPORTED_CAPABILITY}.</p>
+ * a remote MCP server) runs at the provider, where nothing it reads or returns passes the
+ * gateway's checks, so it is refused with {@code UNSUPPORTED_CAPABILITY}, unless the workspace allows it
+ * ({@link HostedTools}). An allowed type goes on as it came, only on a direct route to OpenAI's or Azure OpenAI's
+ * Responses API, and is refused on any other route. A remote MCP server is allowed only when it is this gateway's
+ * own MCP endpoint, so each call OpenAI makes to it passes the gateway's MCP checks; an OpenAI connector
+ * ({@code connector_id}) never is. A computer-use tool is refused whatever the workspace says.</p>
  *
  * <p>A tool with {@code defer_loading: true}, and a {@code tool_search} the provider runs, go on as they came on a
  * route to OpenAI's Responses API, and are refused on any other route, naming the field and the provider. A
@@ -113,21 +118,60 @@ final class ResponsesTools {
     record Read(List<ToolDefinition> tools, Names names, List<String> responsesApiOnly) {
     }
 
-    /** Built-in tools: run by the provider, outside the gateway's checks. Refused on every route. */
+    /** How a provider-run tool is named in {@link Read#responsesApiOnly()}, and in the refusal on another route. */
+    static final String HOSTED_PREFIX = "the provider-run tool ";
+
+    /** The property naming this gateway's own MCP endpoint, as a provider reaches it. */
+    static final String GATEWAY_MCP_URL_PROPERTY = "dvara.llm-gateway.responses.gateway-mcp-url";
+
+    /**
+     * The provider-run tools a workspace allows ({@link ResponsesHostedToolsSettings}), and this gateway's own MCP
+     * endpoint, the only remote MCP server a provider may be sent to; null or blank when it is not configured.
+     */
+    record HostedTools(java.util.Set<String> allowed, String gatewayMcpUrl) {
+        static final HostedTools NONE = new HostedTools(java.util.Set.of(), null);
+
+        HostedTools {
+            allowed = allowed == null ? java.util.Set.of() : java.util.Set.copyOf(allowed);
+        }
+    }
+
+    /** Built-in tools: run by the provider, outside the gateway's checks. Refused unless the workspace allows them. */
     static boolean builtIn(String type) {
         return type.startsWith("web_search") || type.startsWith("computer_use")
                 || java.util.Set.of("file_search", "code_interpreter", "image_generation", "mcp").contains(type);
+    }
+
+    /** Whether any of these tools, or of a namespace among them, is a built-in tool type. */
+    static boolean anyBuiltIn(List<?> tools) {
+        if (tools == null) {
+            return false;
+        }
+        for (Object t : tools) {
+            if (t instanceof Map<?, ?> tool) {
+                String type = string(tool.get("type"));
+                if (builtIn(type) || ("namespace".equals(type) && tool.get("tools") instanceof List<?> inner
+                        && anyBuiltIn(inner))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static Read read(List<Object> tools) {
         return read(tools, List.of());
     }
 
+    static Read read(List<Object> tools, List<Object> added) {
+        return read(tools, added, HostedTools.NONE);
+    }
+
     /**
      * Reads the request's {@code tools}, then the tools input items add ({@code additional_tools}, and the tools a
      * {@code tool_search_output} found), skipping a name already read.
      */
-    static Read read(List<Object> tools, List<Object> added) {
+    static Read read(List<Object> tools, List<Object> added, HostedTools hosted) {
         List<Object> all = new ArrayList<>(tools == null ? List.of() : tools);
         int declared = all.size();
         all.addAll(added);
@@ -157,14 +201,14 @@ final class ResponsesTools {
                     if (!fromInput) {
                         deferred(innerTool, "tools." + i + ".tools." + j, responsesOnly);
                     }
-                    ToolDefinition d = one(innerTool, namespace, names, responsesOnly);
+                    ToolDefinition d = one(innerTool, namespace, names, responsesOnly, hosted);
                     if (d != null) read.add(d);
                 }
             } else {
                 if (!fromInput) {
                     deferred(tool, "tools." + i, responsesOnly);
                 }
-                ToolDefinition d = one(tool, null, names, responsesOnly);
+                ToolDefinition d = one(tool, null, names, responsesOnly, hosted);
                 if (d != null) read.add(d);
             }
             for (ToolDefinition d : read) {
@@ -194,12 +238,30 @@ final class ResponsesTools {
     /**
      * One tool under the name it travels by: a function, a custom tool, or a client-run tool search (a function
      * named {@code tool_search}). Null for a tool type the gateway cannot translate, which is named in
-     * {@code responsesOnly}: a provider with OpenAI's Responses API is sent it as it came, any other refuses it.
+     * {@code responsesOnly}: a provider with OpenAI's Responses API is sent it as it came, any other refuses it. A
+     * provider-run tool the workspace allows is named there too.
      */
-    private static ToolDefinition one(Map<?, ?> tool, String namespace, Names names, List<String> responsesOnly) {
+    private static ToolDefinition one(Map<?, ?> tool, String namespace, Names names, List<String> responsesOnly,
+                                      HostedTools hosted) {
         String type = string(tool.get("type"));
-        if (type.isBlank() || builtIn(type)) {
+        if (type.isBlank()) {
             throw unsupported(builtInToolMessage(type));
+        }
+        if (builtIn(type)) {
+            String setting = ResponsesHostedToolsSettings.settingFor(type);
+            if (ResponsesHostedToolsSettings.neverAllowed(type) || setting == null) {
+                throw unsupported(builtInToolMessage(type));
+            }
+            if (!hosted.allowed().contains(setting)) {
+                throw unsupported(builtInToolMessage(type) + " A workspace can allow it on a direct route to OpenAI "
+                        + "or Azure OpenAI by listing " + setting + " in its setting "
+                        + ResponsesHostedToolsSettings.KEY + ".");
+            }
+            if (ResponsesHostedToolsSettings.MCP.equals(setting)) {
+                checkGatewayMcp(tool, hosted.gatewayMcpUrl());
+            }
+            responsesOnly.add(HOSTED_PREFIX + type + ", which runs only on a direct route to OpenAI or Azure OpenAI");
+            return null;
         }
         if ("tool_search".equals(type)) {
             if (!"client".equals(string(tool.get("execution")))) {
@@ -260,9 +322,87 @@ final class ResponsesTools {
                 .build();
     }
 
+    /**
+     * A remote MCP tool goes on only when its {@code server_url} is this gateway's own MCP endpoint: same scheme,
+     * host and port, and a path at or under the endpoint's. OpenAI then calls the gateway, and each call passes the
+     * gateway's MCP checks. An OpenAI connector runs at OpenAI, so it is refused.
+     */
+    private static void checkGatewayMcp(Map<?, ?> tool, String gatewayMcpUrl) {
+        if (tool.get("connector_id") != null) {
+            throw unsupported("an mcp tool with connector_id is not supported on /v1/responses: the connector runs at "
+                    + "OpenAI, outside the gateway's checks. Use server_url with this gateway's own MCP endpoint.");
+        }
+        if (gatewayMcpUrl == null || gatewayMcpUrl.isBlank()) {
+            throw unsupported("an mcp tool on /v1/responses is sent on only when its server_url is this gateway's own "
+                    + "MCP endpoint, and this gateway does not know that address. Set " + GATEWAY_MCP_URL_PROPERTY
+                    + " to the URL a provider reaches this gateway's MCP endpoint at, for example "
+                    + "https://gateway.example.com/mcp.");
+        }
+        String serverUrl = string(tool.get("server_url"));
+        if (serverUrl.isBlank()) {
+            throw invalid("an mcp tool needs a server_url");
+        }
+        if (!underGatewayMcp(serverUrl, gatewayMcpUrl)) {
+            throw unsupported("the server_url of an mcp tool on /v1/responses must be this gateway's own MCP endpoint, "
+                    + gatewayMcpUrl + ", so that every tool call passes the gateway's MCP checks; "
+                    + abbreviate(serverUrl) + " is not.");
+        }
+    }
+
+    /** Whether {@code url} names this gateway's MCP endpoint: same scheme, host and port, path at or under its path. */
+    static boolean underGatewayMcp(String url, String gatewayMcpUrl) {
+        java.net.URI target;
+        java.net.URI own;
+        try {
+            target = new java.net.URI(url.trim());
+            own = new java.net.URI(gatewayMcpUrl.trim());
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+        if (target.getScheme() == null || own.getScheme() == null || target.getHost() == null || own.getHost() == null
+                || target.getRawUserInfo() != null || target.getRawFragment() != null) {
+            return false;
+        }
+        String scheme = target.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals(own.getScheme().toLowerCase(java.util.Locale.ROOT))
+                || !("https".equals(scheme) || "http".equals(scheme))
+                || !target.getHost().equalsIgnoreCase(own.getHost())
+                || port(target) != port(own)) {
+            return false;
+        }
+        String path = target.getPath() == null ? "" : target.getPath();
+        if (path.contains("/./") || path.contains("/../") || path.endsWith("/..") || path.endsWith("/.")) {
+            return false;
+        }
+        String base = own.getPath() == null ? "" : own.getPath();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        if (base.isEmpty()) {
+            base = "/mcp";
+        }
+        return path.equals(base) || path.startsWith(base + "/");
+    }
+
+    private static int port(java.net.URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
+    private static String abbreviate(String value) {
+        return value.length() > 200 ? value.substring(0, 200) + "…" : value;
+    }
+
     private static String builtInToolMessage(String type) {
         if (type.isBlank()) {
             return "a tool on /v1/responses needs a type: function, custom or namespace.";
+        }
+        if (ResponsesHostedToolsSettings.neverAllowed(type)) {
+            return "the tool type " + type + " is not supported on /v1/responses: it runs at the provider, "
+                    + "outside the gateway's checks, and no setting allows it. Declare a function tool and run it "
+                    + "in your own code.";
         }
         if (type.startsWith("web_search")) {
             return "the tool type " + type + " is not supported on /v1/responses: it runs at the provider, "

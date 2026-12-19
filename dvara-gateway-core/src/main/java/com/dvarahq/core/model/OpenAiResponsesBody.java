@@ -270,6 +270,22 @@ public final class OpenAiResponsesBody {
     }
 
     /**
+     * A whole Responses API response's usage, as {@link #usage(JsonNode)} reads it, with the tools the provider ran
+     * itself during the call ({@link HostedToolUses}) counted on its units; null when it reported no usage.
+     */
+    public static ChatResponse.Usage responseUsage(JsonNode response) {
+        ChatResponse.Usage usage = usage(response == null ? null : response.get("usage"));
+        if (usage == null) {
+            return null;
+        }
+        java.util.Map<String, Integer> calls = HostedToolUses.counts(HostedToolUses.read(response.path("output")));
+        if (!calls.isEmpty()) {
+            usage.setUnits(com.dvarahq.core.metering.UsageUnits.of(usage.getUnits()).withHostedToolCalls(calls));
+        }
+        return usage;
+    }
+
+    /**
      * The provider's response with the governed message's text and tool-call input written back in place; every
      * other part (reasoning, ids, usage) as it came. Null when the governed message no longer lines up with the
      * response, and the caller renders the governed message instead.

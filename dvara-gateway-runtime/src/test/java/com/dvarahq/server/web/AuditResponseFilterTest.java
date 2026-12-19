@@ -181,4 +181,19 @@ class AuditResponseFilterTest {
         verify(auditWriter).write(event.capture());
         assertThat(event.getValue().payload()).containsEntry("doorway", doorway);
     }
+
+    @Test
+    void theToolsAProviderRanItself_areOnTheRecord() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/responses");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        java.util.Map<String, Object> hosted = java.util.Map.of("counts", java.util.Map.of("web_search_call", 1),
+                "uses", java.util.List.of(java.util.Map.of("type", "web_search_call", "id", "ws_1")));
+
+        filter.doFilter(request, response, (req, res) ->
+                req.setAttribute(AuditResponseFilter.ATTR_HOSTED_TOOLS, hosted));
+
+        ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(auditWriter).write(event.capture());
+        assertThat(event.getValue().payload()).containsEntry("hosted_tools", hosted);
+    }
 }
