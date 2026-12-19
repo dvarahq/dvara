@@ -70,6 +70,18 @@ public class McpPolicyFilter implements McpFilter {
             ChatRequest chatRequest = buildSyntheticChatRequest(request);
 
             PolicyDecision decision = policyEngine.evaluate(context, chatRequest);
+            if (McpRequest.SAMPLED_TOOL_OFFER.equals(request.getSampledToolCheck())) {
+                // A tool a server offers a model in sampling, before the model call. Only a DENY refuses it: a hold
+                // is decided when the model calls the tool, and an argument rule cannot be judged yet. No tool was
+                // called, so there is no tool-call row.
+                if (!decision.allowed() && !decision.approvalRequired()) {
+                    obs.lowCardinalityKeyValue("decision", "DENY");
+                    writeAuditEvent(request, decision, null);
+                    return deniedResponse(decision);
+                }
+                obs.lowCardinalityKeyValue("decision", "ALLOW");
+                return chain.doFilter(request);
+            }
             String proposalCallId = null;
             if (decision.allowed() || decision.approvalRequired()) {
                 // An after-the-answer rule matched the model's proposal this call carries out. Its DENY wins
@@ -100,15 +112,7 @@ public class McpPolicyFilter implements McpFilter {
                 // call carries it.
                 request.setPolicyDecision("DENY");
                 writeAuditEvent(request, decision, proposalCallId);
-                McpResponse denied = McpResponse.builder()
-                        .httpStatus(403)
-                        .errorCode("MCP_POLICY_DENIED")
-                        .errorMessage(decision.reason() != null ? decision.reason() : "Request denied by policy")
-                        .body(Map.of("error", Map.of(
-                                "message", decision.reason() != null ? decision.reason() : "Request denied by policy",
-                                "type", "mcp_policy_denied",
-                                "code", "mcp_policy_denied")))
-                        .build();
+                McpResponse denied = deniedResponse(decision);
                 recordDenied(request, denied);
                 return denied;
             } else {
@@ -148,6 +152,34 @@ public class McpPolicyFilter implements McpFilter {
     @Override
     public boolean checksSampledToolCalls() {
         return true;
+    }
+
+    /**
+     * A tool a server offers a model in sampling gets this check too, before the model call: a tool a policy denies is
+     * refused there, so the model is never shown it. Rules on the tool's arguments are left out, as there are none yet.
+     */
+    @Override
+    public boolean checksSampledToolOffers() {
+        return true;
+    }
+
+    /**
+     * The policy context attribute for a tool whose arguments are not known yet (an offered tool). An argument rule
+     * ({@code McpArgRule.ARGUMENTS_NOT_YET_KNOWN}, the same text) does not match while it is set.
+     */
+    static final String ARGUMENTS_NOT_YET_KNOWN = "mcp.args.not_yet_known";
+
+    private static McpResponse deniedResponse(PolicyDecision decision) {
+        String reason = decision.reason() != null ? decision.reason() : "Request denied by policy";
+        return McpResponse.builder()
+                .httpStatus(403)
+                .errorCode("MCP_POLICY_DENIED")
+                .errorMessage(reason)
+                .body(Map.of("error", Map.of(
+                        "message", reason,
+                        "type", "mcp_policy_denied",
+                        "code", "mcp_policy_denied")))
+                .build();
     }
 
     /** The rule name the approval gate records for a hold a policy rule asked for. */
@@ -293,6 +325,10 @@ public class McpPolicyFilter implements McpFilter {
         if (request.getAuthGroups() != null && !request.getAuthGroups().isEmpty()) {
             attributes.put(AUTH_GROUPS_ATTRIBUTE, List.copyOf(request.getAuthGroups()));
         }
+        // A tool offered in sampling has no arguments yet: a rule on them is left out until the model calls the tool.
+        if (McpRequest.SAMPLED_TOOL_OFFER.equals(request.getSampledToolCheck())) {
+            attributes.put(ARGUMENTS_NOT_YET_KNOWN, Boolean.TRUE);
+        }
         // Whether the arguments were validated against the tool's inputSchema (absent: no schema).
         if (request.getArgumentsSchemaValid() != null) {
             attributes.put("mcp.args.schema_valid", request.getArgumentsSchemaValid());
@@ -402,6 +438,10 @@ public class McpPolicyFilter implements McpFilter {
                 payload.put("rule_id", decision.ruleId());
             }
             payload.put("trace_id", request.getTraceId());
+            if (request.getSampledToolCheck() != null) {
+                // Checked for a sampling exchange: "offer" (before the model call) or "call" (the model's tool call).
+                payload.put("sampled_tool_check", request.getSampledToolCheck());
+            }
             if (proposalCallId != null) {
                 // Decided after the model's answer, on the proposal this call carries out.
                 payload.put("proposed_tool_call_id", proposalCallId);
