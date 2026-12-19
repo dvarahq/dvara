@@ -19,6 +19,7 @@ import com.dvarahq.core.pii.PiiAction;
 import com.dvarahq.core.pii.PiiDegradedAction;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -157,7 +158,7 @@ public record PiiSettings(String workspaceId,
             return null;
         }
         try {
-            return PiiAction.valueOf(raw.trim().toUpperCase());
+            return PiiAction.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Unknown PII action '" + raw + "'. Expected one of "
                     + java.util.Arrays.toString(PiiAction.values()));
@@ -174,7 +175,7 @@ public record PiiSettings(String workspaceId,
             return null;
         }
         try {
-            return PiiAction.valueOf(String.valueOf(value).toUpperCase());
+            return PiiAction.valueOf(String.valueOf(value).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return null;   // exactly what the map-reading code did: warn-and-inherit
         }
