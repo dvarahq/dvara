@@ -27,6 +27,17 @@ class PriorityTierTest {
     }
 
     @Test
+    void fromString_premium_returnsPremiumWhateverTheDefaultLocale() {
+        java.util.Locale saved = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(PriorityTier.fromString("premium")).isEqualTo(PriorityTier.PREMIUM);
+        } finally {
+            java.util.Locale.setDefault(saved);
+        }
+    }
+
+    @Test
     void fromString_upperCase_returnsCorrectTier() {
         assertThat(PriorityTier.fromString("STANDARD")).isEqualTo(PriorityTier.STANDARD);
     }

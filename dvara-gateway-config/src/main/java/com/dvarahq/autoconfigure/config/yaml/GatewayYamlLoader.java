@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.Optional;
 import java.util.function.Function;
@@ -447,7 +448,7 @@ public final class GatewayYamlLoader {
     }
 
     private static boolean isValidTemplateStatus(String status) {
-        return switch (status.toUpperCase()) {
+        return switch (status.toUpperCase(Locale.ROOT)) {
             case "DRAFT", "ACTIVE", "ARCHIVED" -> true;
             default -> false;
         };
@@ -459,14 +460,14 @@ public final class GatewayYamlLoader {
      * not apply. To switch a policy off, delete it or comment it out.
      */
     private static boolean isValidPolicyStatus(String status) {
-        return switch (status.toUpperCase()) {
+        return switch (status.toUpperCase(Locale.ROOT)) {
             case "ACTIVE" -> true;
             default -> false;
         };
     }
 
     private static boolean isValidWorkspaceStatus(String status) {
-        return switch (status.toUpperCase()) {
+        return switch (status.toUpperCase(Locale.ROOT)) {
             case "ACTIVE", "SUSPENDED" -> true;
             default -> false;
         };
@@ -486,7 +487,7 @@ public final class GatewayYamlLoader {
      * this list leaves out cannot be configured at all, and the error would call it unsupported.
      */
     private static boolean isValidStrategy(String strategy) {
-        return switch (strategy.toLowerCase()) {
+        return switch (strategy.toLowerCase(Locale.ROOT)) {
             case "model-prefix", "round-robin", "weighted" -> true;
             default -> false;
         };

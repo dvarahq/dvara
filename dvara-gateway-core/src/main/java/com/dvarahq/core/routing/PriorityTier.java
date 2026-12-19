@@ -15,6 +15,8 @@
  */
 package com.dvarahq.core.routing;
 
+import java.util.Locale;
+
 public enum PriorityTier {
 
     PREMIUM(100),
@@ -36,7 +38,7 @@ public enum PriorityTier {
             return STANDARD;
         }
         try {
-            return valueOf(value.trim().toUpperCase());
+            return valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return STANDARD;
         }

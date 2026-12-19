@@ -44,6 +44,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -404,7 +405,7 @@ public class BootstrapLoader implements ApplicationRunner {
             return WorkspaceStatus.ACTIVE;
         }
         try {
-            return WorkspaceStatus.valueOf(status.toUpperCase());
+            return WorkspaceStatus.valueOf(status.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             log.warn("Unknown workspace status '{}', defaulting to ACTIVE", status);
             return WorkspaceStatus.ACTIVE;

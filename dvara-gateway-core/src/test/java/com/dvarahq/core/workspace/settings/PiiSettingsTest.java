@@ -129,6 +129,17 @@ class PiiSettingsTest {
     }
 
     @Test
+    void parseAction_tokenize_returnsTokenizeWhateverTheDefaultLocale() {
+        java.util.Locale saved = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(PiiSettings.parseAction("tokenize")).isEqualTo(PiiAction.TOKENIZE);
+        } finally {
+            java.util.Locale.setDefault(saved);
+        }
+    }
+
+    @Test
     void parseAction_treatsBlankAsUnset() {
         assertThat(PiiSettings.parseAction(null)).isNull();
         assertThat(PiiSettings.parseAction("   ")).isNull();
