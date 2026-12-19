@@ -54,7 +54,7 @@ public final class SettingsBooleans {
             return b;
         }
         if (value instanceof Number n) {
-            return n.intValue() != 0;
+            return n.doubleValue() != 0;
         }
         return switch (String.valueOf(value).trim().toLowerCase()) {
             case "true", "t", "yes", "y", "on", "1" -> Boolean.TRUE;
