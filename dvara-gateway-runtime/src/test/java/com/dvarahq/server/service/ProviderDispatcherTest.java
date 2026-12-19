@@ -1282,6 +1282,29 @@ class ProviderDispatcherTest {
     }
 
     @Test
+    void decide_goesOnlyToAProviderThatTakesTheCallsShape_andNamesTheShapesTheModelIsServedIn() {
+        LlmProvider systemOne = mock(LlmProvider.class);
+        LlmProvider openAi = mock(LlmProvider.class);
+        when(systemOne.name()).thenReturn("typesafe");
+        when(openAi.name()).thenReturn("openai");
+        when(systemOne.supportsDecisions("gpt-6-luna")).thenReturn(true);
+        when(openAi.supportsDecisions("gpt-6-luna")).thenReturn(true);
+        when(openAi.decisionShape("gpt-6-luna")).thenReturn(com.dvarahq.core.model.DecisionShape.OPENAI);
+        com.dvarahq.core.model.DecisionResponse expected = com.dvarahq.core.model.DecisionResponse.builder()
+                .inputTokens(3).build();
+        when(openAi.decide(any())).thenReturn(expected);
+
+        ProviderDispatcher dispatcher = dispatcher(List.of(systemOne, openAi));
+
+        assertThat(dispatcher.decisionShapes("gpt-6-luna")).containsExactlyInAnyOrder(
+                com.dvarahq.core.model.DecisionShape.SYSTEM_ONE, com.dvarahq.core.model.DecisionShape.OPENAI);
+        assertThat(dispatcher.decisionShapes("gpt-4o")).isEmpty();
+        assertThat(dispatcher.decide(decisionRequest("gpt-6-luna").toBuilder()
+                .shape(com.dvarahq.core.model.DecisionShape.OPENAI).build())).isSameAs(expected);
+        verify(systemOne, never()).decide(any());
+    }
+
+    @Test
     void decide_aModelNoProviderServes_isNoProvider() {
         LlmProvider chatOnly = mock(LlmProvider.class);
         when(chatOnly.name()).thenReturn("openai");

@@ -716,12 +716,13 @@ public class ProviderDispatcher {
      */
     public com.dvarahq.core.model.DecisionResponse decide(com.dvarahq.core.model.DecisionRequest request) {
         LlmProvider provider = registry.current().stream()
-                .filter(p -> ProviderOperation.DECISIONS.servedBy(p, request.getModel()))
+                .filter(p -> servesDecisionIn(p, request))
                 .findFirst()
                 .orElseThrow(() -> new GatewayException("NO_PROVIDER",
                         "No provider configured for decision model: " + request.getModel()
-                        + ". Configure dvara.llm-gateway.providers.typesafe.api-key, .perplexity.api-key or "
-                        + ".cloudflare.api-key to enable decision models."));
+                        + " in " + shapeOf(request).displayName() + "'s shape"
+                        + ". Configure dvara.llm-gateway.providers.typesafe.api-key, .perplexity.api-key, "
+                        + ".cloudflare.api-key or .openai.api-key, or enable Ollama, to enable decision models."));
         Observation obs = Observation.createNotStarted("gateway.provider.decide", observationRegistry)
                 .lowCardinalityKeyValue("provider", provider.name())
                 .lowCardinalityKeyValue("model", request.getModel());
@@ -734,7 +735,7 @@ public class ProviderDispatcher {
             } catch (GatewayException e) {
                 if (isFallbackEligible(e)) {
                     List<LlmProvider> fallbacks = registry.current().stream()
-                            .filter(p -> ProviderOperation.DECISIONS.servedBy(p, request.getModel()))
+                            .filter(p -> servesDecisionIn(p, request))
                             .filter(p -> !p.name().equals(provider.name()))
                             .filter(p -> healthRegistry.isAvailable(p.name()))
                             .toList();
@@ -754,6 +755,37 @@ public class ProviderDispatcher {
                 throw e;
             }
         });
+    }
+
+    /** Whether {@code p} serves the request's decision model in the shape the request is written in. */
+    private static boolean servesDecisionIn(LlmProvider p, com.dvarahq.core.model.DecisionRequest request) {
+        return ProviderOperation.DECISIONS.servedBy(p, request.getModel())
+                && spokenShape(p, request.getModel()) == shapeOf(request);
+    }
+
+    /** The shape {@code p} takes for {@code model}; System One's when it names none. */
+    private static com.dvarahq.core.model.DecisionShape spokenShape(LlmProvider p, String model) {
+        com.dvarahq.core.model.DecisionShape shape = p.decisionShape(model);
+        return shape == null ? com.dvarahq.core.model.DecisionShape.SYSTEM_ONE : shape;
+    }
+
+    private static com.dvarahq.core.model.DecisionShape shapeOf(com.dvarahq.core.model.DecisionRequest request) {
+        return request.getShape() == null ? com.dvarahq.core.model.DecisionShape.SYSTEM_ONE : request.getShape();
+    }
+
+    /**
+     * The shapes of body the configured providers that serve the decision model {@code model} take; empty when none
+     * serves it.
+     */
+    public java.util.Set<com.dvarahq.core.model.DecisionShape> decisionShapes(String model) {
+        java.util.Set<com.dvarahq.core.model.DecisionShape> shapes =
+                java.util.EnumSet.noneOf(com.dvarahq.core.model.DecisionShape.class);
+        if (model != null) {
+            registry.current().stream()
+                    .filter(p -> ProviderOperation.DECISIONS.servedBy(p, model))
+                    .forEach(p -> shapes.add(spokenShape(p, model)));
+        }
+        return shapes;
     }
 
     /** Whether some configured provider answers questions with the decision model {@code model}. */

@@ -21,6 +21,7 @@ import com.dvarahq.core.model.ChatRequest;
 import com.dvarahq.core.model.ContentBlock;
 import com.dvarahq.core.model.DecisionRequest;
 import com.dvarahq.core.model.DecisionResponse;
+import com.dvarahq.core.model.DecisionShape;
 import com.dvarahq.core.model.MultimodalMessage;
 import com.dvarahq.core.ratelimit.RateLimiter;
 import com.dvarahq.core.util.JsonMapper;
@@ -49,12 +50,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * {@code POST /v1/decisions}, also served at {@code POST /v1/systemone}: a decision model's answers to questions about
@@ -66,6 +69,14 @@ import java.util.Map;
  * ({@code score}). Other question types, such as a region of an image, and any other field, such as a provider's
  * mode, reach the provider unchanged, so a provider's own extras work through the gateway. A model no configured
  * provider serves is refused before any check or call.
+ *
+ * <p><b>OpenAI's shape.</b> {@code /v1/decisions} also takes OpenAI's body: {@code {model, input, instructions,
+ * questions}}, with {@code input} text or a list of messages and parts ({@code input_text}, {@code input_image}), and
+ * {@code questions} a list of questions that each carry a {@code name}. A body with {@code input} and no
+ * {@code state} is read as OpenAI's. Each decision model speaks one shape ({@link DecisionShape}), and a call written
+ * in the other is refused with a 400 before any check or call: one shape is never translated into the other.
+ * {@code /v1/systemone} takes System One's shape only. In OpenAI's shape the checks read each piece of text in
+ * {@code input} and {@code instructions}, and the {@code input_image} parts as images.
  *
  * <p><b>Input checks.</b> The call runs the same policy, budget, rate, PII and guardrail checks as a chat call, via
  * {@link ChatExecutionService#prepare}. The state is what they read, as a prompt is: each piece of text in it is one
@@ -79,7 +90,8 @@ import java.util.Map;
  * <p><b>Metering.</b> A decision model is billed on its input tokens; its output tokens are free. The input tokens
  * the provider reports are written to the ledger and priced from the price table, as an embedding's are, and settled
  * against the rate limit's reservation. The audit record carries the model, a SHA-256 of the state, and each
- * question's id, type, chosen answer and confidence; never the state or the questions' text.
+ * question's id, type, chosen answer and confidence; never the state or the questions' text. In OpenAI's shape the
+ * hash is of {@code input}, and a question's id is its {@code name}.
  */
 @RestController
 @RequestMapping("/v1")
@@ -89,6 +101,10 @@ public class DecisionsController {
     /** The two body fields every decision call needs besides {@code model}. */
     static final String STATE = "state";
     static final String QUESTIONS = "questions";
+
+    /** OpenAI's body fields in place of {@code state}. */
+    static final String INPUT = "input";
+    static final String INSTRUCTIONS = "instructions";
 
     /** The fields a provider takes images in: TypeSafe's {@code assets} and Cloudflare's {@code images}. */
     static final List<String> IMAGE_FIELDS = List.of("assets", "images");
@@ -117,29 +133,52 @@ public class DecisionsController {
     public ResponseEntity<Map<String, Object>> decide(@RequestBody(required = false) byte[] rawBody,
                                            HttpServletRequest httpRequest,
                                            HttpServletResponse httpResponse) {
-        ObjectNode body = parse(readJson(rawBody));
+        JsonNode json = readJson(rawBody);
+        DecisionShape shape = shapeOf(json);
+        if (shape == DecisionShape.OPENAI && isSystemOnePath(httpRequest.getRequestURI())) {
+            throw new GatewayException("INVALID_REQUEST", "/v1/systemone takes System One's shape only "
+                    + "(state, and questions keyed by id). OpenAI's shape (input, and a list of questions) is served "
+                    + "at /v1/decisions: send it there.");
+        }
+        ObjectNode body = shape == DecisionShape.OPENAI ? parseOpenAi(json) : parse(json);
         String model = body.get("model").asText();
         if (!dispatcher.servesDecisions(model)) {
             throw new GatewayException("UNSUPPORTED_CAPABILITY",
                     "model " + model + " is no decision model on any configured provider; "
                     + "name a decision model, such as typesafe/jev-latest.");
         }
+        Set<DecisionShape> spoken = dispatcher.decisionShapes(model);
+        if (!spoken.isEmpty() && !spoken.contains(shape)) {
+            DecisionShape takes = spoken.iterator().next();
+            throw new GatewayException("INVALID_REQUEST", "model " + model + " takes " + takes.displayName()
+                    + "'s decision shape (" + describe(takes) + "), and this call is written in "
+                    + shape.displayName() + "'s shape (" + describe(shape) + "). Write it in "
+                    + takes.displayName() + "'s shape: the gateway does not translate one shape into the other.");
+        }
         ObjectNode sent = body.deepCopy();
         sent.remove("model");
 
-        List<JsonNode> leaves = textLeaves(sent.get(STATE));
-        List<ContentBlock.ImageBlock> images = images(sent);
+        List<TextSlot> slots = shape == DecisionShape.OPENAI ? openAiTextSlots(sent) : List.of();
+        List<JsonNode> leaves = shape == DecisionShape.OPENAI
+                ? slots.stream().map(TextSlot::node).toList() : textLeaves(sent.get(STATE));
+        List<ContentBlock.ImageBlock> images = shape == DecisionShape.OPENAI ? openAiImages(sent) : images(sent);
         String traceId = (String) httpRequest.getAttribute(TraceIdFilter.ATTR);
         ChatRequest governanceView = governanceView(model, leaves, images);
         ChatExecutionService.Prepared prep =
                 chatExecutionService.prepare(governanceView, httpRequest, httpResponse, traceId);
         FilterContext ctx = prep.ctx();
         try {
-            sent.set(STATE, governedState(sent.get(STATE), leaves, prep.request()));
+            if (shape == DecisionShape.OPENAI) {
+                governSlots(slots, prep.request());
+            } else {
+                sent.set(STATE, governedState(sent.get(STATE), leaves, prep.request()));
+            }
             DecisionRequest internal = DecisionRequest.builder()
                     .model(prep.request().getModel())
                     .body(sent)
-                    .headers(providerHeaders(httpRequest))
+                    // The provider headers are System One's, such as TypeSafe's danger-zone switches.
+                    .headers(shape == DecisionShape.OPENAI ? Map.of() : providerHeaders(httpRequest))
+                    .shape(shape)
                     .build();
             DecisionResponse answered = dispatcher.decide(internal);
 
@@ -213,6 +252,175 @@ public class DecisionsController {
             }
         }
         return (ObjectNode) body;
+    }
+
+    /** OpenAI's shape when the body has {@code input} and no {@code state}; System One's otherwise. */
+    static DecisionShape shapeOf(JsonNode body) {
+        if (body != null && body.isObject() && body.has(INPUT) && !body.has(STATE)) {
+            return DecisionShape.OPENAI;
+        }
+        return DecisionShape.SYSTEM_ONE;
+    }
+
+    private static boolean isSystemOnePath(String path) {
+        return path != null && path.endsWith("/systemone");
+    }
+
+    private static String describe(DecisionShape shape) {
+        return shape == DecisionShape.OPENAI ? "input, and a list of questions" : "state, and questions keyed by id";
+    }
+
+    /**
+     * The body in OpenAI's shape, checked: a model, an input that is text or a list of items, instructions when
+     * there are any as text, and questions as a list of question objects, each with its own name. Any other field is
+     * kept, to go to the provider as it is.
+     */
+    static ObjectNode parseOpenAi(JsonNode body) {
+        if (body == null || !body.isObject()) {
+            throw new GatewayException("INVALID_REQUEST", "the body must be a JSON object");
+        }
+        JsonNode model = body.get("model");
+        if (model == null || !model.isTextual() || model.asText().isBlank()) {
+            throw new GatewayException("INVALID_REQUEST", "model is required");
+        }
+        JsonNode input = body.get(INPUT);
+        boolean text = input != null && input.isTextual() && !input.asText().isBlank();
+        boolean items = input != null && input.isArray() && !input.isEmpty();
+        if (!text && !items) {
+            throw new GatewayException("INVALID_REQUEST",
+                    "input is required: text, or a list of messages and input parts");
+        }
+        if (items) {
+            for (int i = 0; i < input.size(); i++) {
+                if (!input.get(i).isObject()) {
+                    throw new GatewayException("INVALID_REQUEST", "input[" + i + "] must be an object");
+                }
+            }
+        }
+        JsonNode instructions = body.get(INSTRUCTIONS);
+        if (instructions != null && !instructions.isNull() && !instructions.isTextual()) {
+            throw new GatewayException("INVALID_REQUEST", "instructions must be a string");
+        }
+        JsonNode questions = body.get(QUESTIONS);
+        if (questions == null || !questions.isArray() || questions.isEmpty()) {
+            throw new GatewayException("INVALID_REQUEST",
+                    "questions is required: a list of questions, each with a name");
+        }
+        Set<String> names = new HashSet<>();
+        for (int i = 0; i < questions.size(); i++) {
+            JsonNode q = questions.get(i);
+            if (!q.isObject()) {
+                throw new GatewayException("INVALID_REQUEST", "questions[" + i + "] must be an object");
+            }
+            JsonNode name = q.get("name");
+            if (name == null || !name.isTextual() || name.asText().isBlank()) {
+                throw new GatewayException("INVALID_REQUEST", "questions[" + i + "].name is required");
+            }
+            if (!names.add(name.asText())) {
+                throw new GatewayException("INVALID_REQUEST",
+                        "questions[" + i + "].name " + name.asText() + " is used by another question");
+            }
+            JsonNode type = q.get("type");
+            if (type != null && !type.isTextual()) {
+                throw new GatewayException("INVALID_REQUEST", "questions[" + i + "].type must be a string");
+            }
+        }
+        return (ObjectNode) body;
+    }
+
+    /** One piece of text in an OpenAI-shaped body: a field of an object, which the input checks may rewrite. */
+    record TextSlot(ObjectNode parent, String field) {
+        JsonNode node() {
+            return parent.get(field);
+        }
+
+        void set(String text) {
+            parent.set(field, TextNode.valueOf(text));
+        }
+    }
+
+    /**
+     * Every piece of text in an OpenAI-shaped body, in order: {@code instructions}, then {@code input} when it is
+     * text, else each message's text content, each {@code input_text} part in a message, and each {@code input_text}
+     * item. Question descriptions are not among them, as a System One question's instructions are not.
+     */
+    static List<TextSlot> openAiTextSlots(ObjectNode body) {
+        List<TextSlot> out = new ArrayList<>();
+        if (body.path(INSTRUCTIONS).isTextual()) {
+            out.add(new TextSlot(body, INSTRUCTIONS));
+        }
+        JsonNode input = body.get(INPUT);
+        if (input != null && input.isTextual()) {
+            out.add(new TextSlot(body, INPUT));
+        } else if (input != null && input.isArray()) {
+            for (JsonNode item : input) {
+                if (!(item instanceof ObjectNode o)) {
+                    continue;
+                }
+                JsonNode content = o.get("content");
+                if (content != null && content.isTextual()) {
+                    out.add(new TextSlot(o, "content"));
+                } else if (content != null && content.isArray()) {
+                    for (JsonNode part : content) {
+                        addTextPart(part, out);
+                    }
+                } else {
+                    addTextPart(o, out);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void addTextPart(JsonNode part, List<TextSlot> out) {
+        if (part instanceof ObjectNode o && "input_text".equals(o.path("type").asText(null))
+                && o.path("text").isTextual()) {
+            out.add(new TextSlot(o, "text"));
+        }
+    }
+
+    /** The {@code input_image} items and parts of an OpenAI-shaped body, as images, in order. */
+    static List<ContentBlock.ImageBlock> openAiImages(JsonNode body) {
+        List<ContentBlock.ImageBlock> out = new ArrayList<>();
+        JsonNode input = body.get(INPUT);
+        if (input == null || !input.isArray()) {
+            return out;
+        }
+        for (JsonNode item : input) {
+            JsonNode content = item.get("content");
+            if (content != null && content.isArray()) {
+                for (JsonNode part : content) {
+                    addInputImage(part, out);
+                }
+            } else {
+                addInputImage(item, out);
+            }
+        }
+        return out;
+    }
+
+    private static void addInputImage(JsonNode part, List<ContentBlock.ImageBlock> out) {
+        if (part != null && part.isObject() && "input_image".equals(part.path("type").asText(null))) {
+            addImage(part, out);
+        }
+    }
+
+    /**
+     * Writes each piece of text as the input checks left it back where it was read. When the checks returned fewer
+     * messages than were sent, nothing can be matched back, and the body goes as it was, as a state does.
+     */
+    static void governSlots(List<TextSlot> slots, ChatRequest governed) {
+        if (slots.isEmpty() || governed == null || governed.getMessages() == null
+                || governed.getMessages().size() < slots.size()) {
+            return;
+        }
+        for (int i = 0; i < slots.size(); i++) {
+            String original = slots.get(i).node().asText();
+            String now = firstText(governed.getMessages().get(i), original);
+            if (!now.equals(original)) {
+                slots.get(i).set(now);
+            }
+        }
     }
 
     /** Every piece of text in the state, in order: the state itself when it is text. */
@@ -407,9 +615,12 @@ public class DecisionsController {
     static Map<String, Object> auditFields(DecisionRequest sent, String path, int images, DecisionResponse answered) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("operation", "decisions");
-        fields.put("path", path != null && path.endsWith("/systemone") ? "/v1/systemone" : "/v1/decisions");
+        fields.put("path", isSystemOnePath(path) ? "/v1/systemone" : "/v1/decisions");
         fields.put("model", sent.getModel());
-        JsonNode state = sent.getBody().get(STATE);
+        boolean openAi = sent.getShape() == DecisionShape.OPENAI;
+        fields.put("shape", (openAi ? DecisionShape.OPENAI : DecisionShape.SYSTEM_ONE).wireName());
+        // OpenAI's input is what a System One state is: what the model reads. Only its hash is kept.
+        JsonNode state = sent.getBody().get(openAi ? INPUT : STATE);
         fields.put("state_type", state.isTextual() ? "text" : state.isArray() ? "array" : state.isObject() ? "object"
                 : "value");
         fields.put("state_sha256", sha256(state.isTextual() ? state.asText() : canonical(state)));
@@ -419,9 +630,16 @@ public class DecisionsController {
         JsonNode questions = sent.getBody().get(QUESTIONS);
         JsonNode answers = answered.getBody() == null ? null : answered.getBody().get("answers");
         List<Map<String, Object>> asked = new ArrayList<>();
-        for (Iterator<Map.Entry<String, JsonNode>> it = questions.fields(); it.hasNext(); ) {
-            Map.Entry<String, JsonNode> q = it.next();
-            asked.add(answerFields(q.getKey(), q.getValue(), answerFor(answers, q.getKey())));
+        if (openAi) {
+            for (JsonNode q : questions) {
+                String name = q.path("name").asText();
+                asked.add(answerFields(name, q, answerFor(answers, name)));
+            }
+        } else {
+            for (Iterator<Map.Entry<String, JsonNode>> it = questions.fields(); it.hasNext(); ) {
+                Map.Entry<String, JsonNode> q = it.next();
+                asked.add(answerFields(q.getKey(), q.getValue(), answerFor(answers, q.getKey())));
+            }
         }
         fields.put("questions", asked);
         fields.put("input_tokens", answered.getInputTokens());
@@ -430,7 +648,10 @@ public class DecisionsController {
         return fields;
     }
 
-    /** The answer to question {@code id}: from an object keyed by id, or a list whose entries carry their id. */
+    /**
+     * The answer to question {@code id}: from an object keyed by id, or a list whose entries carry their id, or, in
+     * OpenAI's shape, their name.
+     */
     static JsonNode answerFor(JsonNode answers, String id) {
         if (answers == null) {
             return null;
@@ -440,7 +661,7 @@ public class DecisionsController {
         }
         if (answers.isArray()) {
             for (JsonNode a : answers) {
-                if (a.isObject() && id.equals(a.path("id").asText(null))) {
+                if (a.isObject() && (id.equals(a.path("id").asText(null)) || id.equals(a.path("name").asText(null)))) {
                     return a;
                 }
             }
@@ -449,7 +670,8 @@ public class DecisionsController {
     }
 
     /**
-     * One question in the record: its id and type, and what was chosen: a yes or no's probability, a choice's name, a
+     * One question in the record: its id and type, and what was chosen: a yes or no's probability (System One's
+     * {@code noul}, OpenAI's {@code predicate}), a choice's name, a
      * score's level, a box's corners; a span list is counted, never copied, since it holds the state's own words.
      */
     static Map<String, Object> answerFields(String id, JsonNode question, JsonNode answer) {
@@ -464,6 +686,7 @@ public class DecisionsController {
         }
         Object chosen = switch (type == null ? "" : type) {
             case "noul" -> number(answer.get("noul"));
+            case "predicate" -> number(answer.get("probability"));
             case "choice" -> answer.path("choice").isTextual() ? answer.get("choice").asText() : null;
             case "score" -> number(answer.get("score"));
             case "box" -> answer.path("box").isObject() ? JsonMapper.instance().convertValue(answer.get("box"), Map.class)
